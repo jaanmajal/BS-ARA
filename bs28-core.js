@@ -1,4 +1,4 @@
-/* BS-STYLE RC v28.7.12 - shared official draw helpers, random and performance-based.
+/* BS-STYLE RC v28.8.6 - shared draw helpers, validated manual external assignment and performance-based subsequent draws.
    State-changing transactions belong to the authorized Main Control browser. */
 (function(root,factory){
   const api=factory();
@@ -91,8 +91,9 @@
     const current=group.currentStage;
     const previousStage=current&&allResultsConfirmed(group,event,current)?current:
       (group.lastStage&&group.completedStages?.[group.lastStage]===true?group.lastStage:null);
-    // First SS, catch-up single-driver group, and legacy events use the exact
-    // v28.7.11 fair-random algorithm, without requiring any new plan field.
+    // A draw without a completed previous SS (including catch-up) uses the existing
+    // fair-random algorithm. Manual initial queues are pre-saved by Main Control
+    // and do not call this subsequent-stage draw function.
     if(mode!=='performance'||!previousStage||group.type==='CATCHUP'){
       const fair=fairShuffle(members,getFirstDriverCounts(group),random);
       return {order:fair.order,firstDriverId:fair.firstDriverId,
@@ -184,6 +185,54 @@
     updated.revision=(updated.revision||0)+1;
     return updated;
   }
+  function normaliseRaceNumber(value){
+    const raw=String(value??'').trim().replace(/^#/,'');
+    return /^\d+$/.test(raw)?String(Number(raw)):raw.toUpperCase();
+  }
+  function parseManualAssignments(groupIds,groupInputs,leaderInputs,drivers){
+    const groups=Array.isArray(groupIds)?groupIds.map(String):[];
+    const roster=drivers&&typeof drivers==='object'?Object.entries(drivers):[];
+    if(!groups.length)throw Error('Choose at least one group.');
+    if(roster.length<groups.length)throw Error('Register at least one driver for every group.');
+    const byNumber=new Map();
+    for(const [id,driver] of roster){
+      const key=normaliseRaceNumber(driver?.num);
+      if(!key)throw Error('A registered driver is missing a race number.');
+      if(byNumber.has(key))throw Error('Race number '+String(driver.num)+' is duplicated in the registered roster.');
+      byNumber.set(key,String(id));
+    }
+    const preparedGroups={},leaderSelections={},assigned=new Map();
+    for(const groupId of groups){
+      const raw=String(groupInputs?.[groupId]??'');
+      const tokens=raw.split(/[\s,;|]+/).map(x=>x.trim()).filter(Boolean);
+      if(!tokens.length)throw Error('Enter the driver order for Group '+groupId+'.');
+      const members=[];
+      for(const tokenValue of tokens){
+        const token=tokenValue.replace(/^#/,'');
+        const id=byNumber.get(normaliseRaceNumber(token));
+        if(!id)throw Error('Race number '+tokenValue+' in Group '+groupId+' is not registered.');
+        if(assigned.has(id))throw Error('Driver #'+String(drivers[id]?.num||token)+' appears more than once (Groups '+assigned.get(id)+' and '+groupId+').');
+        assigned.set(id,groupId);
+        members.push(id);
+      }
+      const leader=String(leaderInputs?.[groupId]??'');
+      if(!leader)throw Error('Select a group leader for Group '+groupId+'.');
+      if(!members.includes(leader))throw Error('The selected leader for Group '+groupId+' must belong to that group.');
+      preparedGroups[groupId]=members;
+      leaderSelections[groupId]=leader;
+    }
+    const missing=roster.filter(([id])=>!assigned.has(String(id))).map(([,driver])=>'#'+String(driver?.num||'?'));
+    if(missing.length)throw Error('These registered drivers have not been assigned: '+missing.join(', ')+'.');
+    if(assigned.size!==roster.length)throw Error('Every registered driver must be assigned exactly once.');
+    return {preparedGroups,leaderSelections};
+  }
+  function initialStartingOrder(mode,members,counts={},random){
+    const ids=Array.isArray(members)?members.map(String):[];
+    if(!ids.length)throw Error('A group must contain at least one driver.');
+    if(mode==='manual')return {order:ids.slice(),firstDriverId:ids[0],drawMethod:'MANUAL_EXTERNAL_ORDER'};
+    const fair=fairShuffle(ids,counts,random);
+    return {...fair,drawMethod:'FAIR_RANDOM_WEIGHTED'};
+  }
   function planStatus(plan){return plan?.enabled===true?'RACING':plan?.phase==='SETUP'?'SETUP':'NOT CONFIGURED'}
   function validatePlan(plan){
     if(!plan||!plan.enabled)return [];
@@ -200,5 +249,5 @@
     }
     return errors;
   }
-  return {ss,stageIndex,memberIds,stageNames,includedStages,shuffle,secureRandom,getFirstDriverCounts,fairShuffle,recordFirstStart,balancedGroups,statusFor,allResultsConfirmed,completeForDriver,groupForStage,availability,canChoose,nextDriver,makeDraw,nextStartingOrder,reserveForRequest,planStatus,validatePlan};
+  return {ss,stageIndex,memberIds,stageNames,includedStages,shuffle,secureRandom,getFirstDriverCounts,fairShuffle,recordFirstStart,balancedGroups,parseManualAssignments,initialStartingOrder,statusFor,allResultsConfirmed,completeForDriver,groupForStage,availability,canChoose,nextDriver,makeDraw,nextStartingOrder,reserveForRequest,planStatus,validatePlan};
 });
