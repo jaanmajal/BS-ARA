@@ -733,7 +733,7 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
     <button id="ldCloseShowcase" class="ld-close" type="button" disabled>CLOSE / NEXT DRAW</button>
   </div>
 </div>
-<nav aria-label="Event quick links" class="card" id="eventQuickLinks"><div class="event-link-row"><strong>MARSHAL</strong><div id="marshalQuickActions" class="event-link-actions"><a id="marshalLink" href="marshal.html?event=bs28-test&marshal=1" target="_blank" rel="noopener">Go to Marshal ↗</a><button type="button" id="copyMarshalLink" class="copy-link-button">Copy Marshal Link</button></div></div><div class="event-link-row"><strong>RESULTS</strong><div class="results-link-stack"><div id="resultsQuickActions" class="event-link-actions"><a id="publicResultsLink" href="results.html?event=bs28-test" target="_blank" rel="noopener">Go to Results ↗</a><button type="button" id="copyResultsLink">Copy Results Link</button></div><div class="results-access-controls"><span id="resultsAccessStatus" class="muted" role="status" aria-live="polite">ACCESS UNVERIFIED</span><div id="resultsSharePanel"><button type="button" id="closeResultsLink">Close Results Access</button></div><button type="button" id="showResultsLink" style="display:none">Open Results Access</button></div></div></div><div id="quickLinkFeedback" role="status" aria-live="polite"></div></nav>
+<nav aria-label="Event quick links" class="card" id="eventQuickLinks"><div class="event-link-row"><strong>MARSHAL</strong><div id="marshalQuickActions" class="event-link-actions"><a id="marshalLink" href="marshal.html?event=bs28-test&marshal=1" target="_blank" rel="noopener">Go to Marshal ↗</a><button type="button" id="copyMarshalLink" class="copy-link-button">Copy Marshal Link</button></div></div><div class="event-link-row"><strong>RESULTS</strong><div class="results-link-stack"><div id="resultsQuickActions" class="event-link-actions"><a id="publicResultsLink" href="results.html?event=bs28-test" target="_blank" rel="noopener">Go to Results ↗</a><button type="button" id="copyResultsLink">Copy Results Link</button></div><div class="results-access-controls"><span id="resultsAccessStatus" class="muted" role="status" aria-live="polite">ACCESS UNVERIFIED</span><div id="resultsSharePanel"><button type="button" id="closeResultsLink">Hide Race Results</button></div><button type="button" id="showResultsLink" style="display:none">Show Race Results</button></div></div></div><div id="quickLinkFeedback" role="status" aria-live="polite"></div></nav>
 
 
 
@@ -1134,8 +1134,8 @@ function soundAlarm(){if(!alarmEnabled)return;try{const ctx=audioCtx||new (windo
 
 function updateResultsAccessUI(){
  const enabled=data.publicResultsEnabled!==false,live=!!(online&&connectedToServer&&navigator.onLine!==false),status=$('resultsAccessStatus'),actions=$('resultsQuickActions'),close=$('closeResultsLink'),open=$('showResultsLink'),panel=$('resultsSharePanel');
- if(status){status.textContent=live?(enabled?'PUBLIC RESULTS ACCESS: OPEN':'PUBLIC RESULTS ACCESS: CLOSED'):(enabled?'OFFLINE · LAST SAVED STATE OPEN':'OFFLINE · LAST SAVED STATE CLOSED');status.className='sync-health '+(live?(enabled?'online':'error'):'offline')}
- if(actions)actions.style.display=enabled?'flex':'none';if(close)close.style.display=enabled?'inline-block':'none';if(open)open.style.display=enabled?'none':'inline-block';if(close)close.disabled=resultsAccessSaving;if(open)open.disabled=resultsAccessSaving;if(panel)panel.style.display=enabled?'block':'none';
+ if(status){status.textContent=live?(enabled?'RACE RESULTS: VISIBLE':'RACE RESULTS: HIDDEN'):(enabled?'OFFLINE · LAST SAVED STATE OPEN':'OFFLINE · LAST SAVED STATE CLOSED');status.className='sync-health '+(live?(enabled?'online':'error'):'offline')}
+ if(actions)actions.style.display='flex';if(close)close.style.display=enabled?'inline-block':'none';if(open)open.style.display=enabled?'none':'inline-block';if(close)close.disabled=resultsAccessSaving;if(open)open.disabled=resultsAccessSaving;if(panel)panel.style.display=enabled?'block':'none';
 }
 async function setPublicResultsAccess(enabled){
  if(resultsAccessSaving)return;
@@ -1143,7 +1143,7 @@ async function setPublicResultsAccess(enabled){
  if(!online||!connectedToServer||!dbRef||!navigator.onLine){alert('Connect Main Control to Firebase while online before opening or closing Public Results access.');return}
  if(!controlSessionOwner){alert('Only the active Main Control device can change Public Results access.');return}
  if(before===enabled){updateResultsAccessUI();return}
- const action=enabled?'OPEN':'CLOSE';if(!confirm(action+' Public Results access for Event ID '+eventId+'? '+(enabled?'Spectators will be able to view the live results page.':'The Public Results page will show an access-closed notice until reopened. Saved results will not be deleted.')))return;
+ const action=enabled?'OPEN':'CLOSE';if(!confirm(action+' Public Results access for Event ID '+eventId+'? '+(enabled?'Spectators will be able to view the live results page.':'Standings and driver results will be hidden. Event rules, stage queues and group rotation stay visible. Saved results will not be deleted.')))return;
  const setting=dbRef.child('publicResultsEnabled');
  resultsAccessSaving=true;updateResultsAccessUI();
  const feedback=$('quickLinkFeedback');feedback.textContent=enabled?'Opening public results…':'Closing public results…';
@@ -1160,7 +1160,6 @@ async function setPublicResultsAccess(enabled){
  const feedback=document.getElementById('quickLinkFeedback');
  const copyResultsButton=document.getElementById('copyResultsLink');
  if(copyResultsButton)copyResultsButton.addEventListener('click',async()=>{
-  if(data.publicResultsEnabled===false)return;
   const url=document.getElementById('publicResultsLink').href;
   try{await navigator.clipboard.writeText(url);if(feedback)feedback.textContent='Results link copied.';}
   catch(error){window.prompt('Copy results link:',url);}
