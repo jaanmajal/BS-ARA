@@ -1378,7 +1378,7 @@ body.marshal-view #marshalConnectionFields #publicResultsLink {display:none!impo
   if(syncMsg)host.appendChild(syncMsg);
 })();
 </script>
-<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=28.8.6"></script><script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=28.8.11"></script><script>
 /* Shared RC CRAWLER scoring engine. Keep this identical on Main Control, Marshal and Public Results. */
 (function (root) {
   'use strict';
@@ -2420,8 +2420,8 @@ function bs28ShowAutoDrawReveal(groupId,stageName,officialIds,drawMethod='FAIR_R
  const cover=document.createElement('div');cover.id='bs2854AutoDrawPopup';cover.className='bs-draw-pop';
  const firstText='#'+String(first.num||'?')+' '+String(first.name||'');
  const stageLabel=String(stageName||'SS?');
- const performance=drawMethod==='FASTEST_RAW_TIME'||drawMethod==='BEST_SORRCA_SCORE';
- const drawLabel=drawMethod==='BEST_SORRCA_SCORE'?'BEST SORRCA SCORE FIRST':drawMethod==='FASTEST_RAW_TIME'?'FASTEST TIME FIRST':'FAIR RANDOM DRAW';
+ const performance=drawMethod==='PREVIOUS_SS_RANK'||drawMethod==='FASTEST_RAW_TIME'||drawMethod==='BEST_SORRCA_SCORE';
+ const drawLabel=drawMethod==='PREVIOUS_SS_RANK'?'BEST PREVIOUS SS RANK FIRST':drawMethod==='BEST_SORRCA_SCORE'?'BEST SORRCA SCORE FIRST':drawMethod==='FASTEST_RAW_TIME'?'FASTEST TIME FIRST':'FAIR RANDOM DRAW';
  const list=order.map((id,i)=>{
    const d=data.drivers[id];
    return '<li>'+String(i+1)+'. #'+bs28Esc(d.num||'?')+' '+bs28Esc(d.name||'')+'</li>';
@@ -2822,7 +2822,7 @@ function bs28RenderMarshal(){
  const plan=bs28Plan();panel.style.display='block';
  const orderLabel=$('bs28StartOrderStatus');
  if(orderLabel){const ranking=plan?.startOrderMode==='performance';
-  orderLabel.textContent='NEXT SS ORDER: '+(ranking?(BS28_SCORING.isSorrca(data.scoringFormat)?'BEST SCORE FIRST (PREVIOUS SS)':'FASTEST TIME FIRST (PREVIOUS SS)'):'RANDOM DRAW (FAIR RANDOM)')+(plan?.assignmentMode==='manual'?' / FIRST SS: MANUAL GROUP ORDER':' / FIRST SS: RANDOM');
+  orderLabel.textContent='NEXT SS ORDER: '+(ranking?'BEST PREVIOUS SS RANK FIRST':'RANDOM DRAW (FAIR RANDOM)')+(plan?.assignmentMode==='manual'?' / FIRST SS: MANUAL GROUP ORDER':' / FIRST SS: RANDOM');
  }
  bs28RenderLiveStageBoard(plan,'',[]);
  bs28RenderCatchupAssignments();
@@ -3236,7 +3236,7 @@ async function bs28SelectSS(){
  if(!groupId||!dest||!bs28GroupDestinations(bs28Plan(),groupId,bs28RotationEvent()).includes(dest))return alert('Choose a group that has completed its stage and an OPEN/AVAILABLE SS.');
  if(!await verifyMarshalSessionOnline())return alert('Marshal session invalid or closed. Reopen the authorised marshal link.');
  const displayMode=bs28Plan()?.startOrderMode==='performance'?
-   (BS28_SCORING.isSorrca(data.scoringFormat)?'BEST SCORE FIRST (previous SS net points)':'FASTEST TIME FIRST (previous SS raw stopwatch time)'):
+   'BEST PREVIOUS SS RANK FIRST':
    'FAIR RANDOM DRAW';
  if(!confirm('MOVE '+bs28GroupName(groupId)+' to '+dest+'?\n\nOFFICIAL ORDER: '+displayMode+'\nFirst SS is always Fair Random. Firebase saves the official order; Main Control can be OFFLINE. START remains manual.'))return;
  const eid=activeEventId(),root=app.database().ref('events/'+eid),planRef=root.child('groupRotationV28'),now=Date.now();

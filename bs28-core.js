@@ -82,7 +82,7 @@
   function makeDraw(plan,groupId,stage,random){const group=plan?.groups?.[groupId];if(!group)throw Error('Unknown group.');const old=plan?.orders?.[groupId]?.[stage];if(old)return clone(old);const fair=fairShuffle(memberIds(group.members),getFirstDriverCounts(group),random);return {drawId:`${groupId}:${stage}:${group.visitIndex||0}`,order:fair.order,createdAt:Date.now(),drawMethod:'FAIR_RANDOM_WEIGHTED',queueFirstDriverId:fair.firstDriverId,firstDriverWeight:fair.firstDriverWeight,fairnessCountsAtDraw:fair.countsAtDraw}}
   // v28.7.12: one shared starting-order algorithm for Main and every Marshal.
   // The ranking is based only on the group's PREVIOUS saved SS, never the
-  // destination SS or cumulative event leaderboard. Ties use the old order.
+  // destination SS or cumulative event leaderboard. Ties use the official stage leaderboard rules.
   function nextStartingOrder(plan,groupId,event,scoring,random){
     const group=plan?.groups?.[groupId];
     if(!group)throw Error('Cannot draw: group does not exist.');
@@ -100,66 +100,56 @@
         firstDriverWeight:fair.firstDriverWeight,fairnessCountsAtDraw:fair.countsAtDraw,
         drawMethod:'FAIR_RANDOM_WEIGHTED',sourceStage:null,sourceMetric:null};
     }
-    if(!scoring?.normalizeFormat||!scoring?.isSorrca||!scoring?.scoreStage||!scoring?.isBonusGateItem){
-      throw Error('Scoring engine unavailable. Official performance draw was NOT saved.');
+    if(typeof scoring?.compareStage!=='function'||!scoring.normalizeFormat(event?.scoringFormat)){
+      throw Error('Previous SS ranking requires a valid event scoring format.');
     }
-    const format=scoring.normalizeFormat(event?.scoringFormat);
-    if(!format)throw Error('The event scoring format is missing. Official draw was NOT saved.');
-    const sorrca=scoring.isSorrca(format),si=stageIndex(previousStage);
-    if(si<0)throw Error('Invalid previous SS for performance order.');
-    const asArray=value=>Array.isArray(value)?value:value&&typeof value==='object'?Object.values(value):[];
-    const rules=asArray(event?.penaltyRules);
-    const preset2024=sorrca&&rules.some(rule=>String(rule?.id||'')==='sorrcca-progress');
-    const rulesById=new Map(rules.map(r=>[String(r?.id||''),r]));
-    function itemPoints(item){
-      const direct=Number(item?.points);
-      if(item?.points!==undefined&&item?.points!==null&&Number.isFinite(direct))return direct;
-      const rule=rulesById.get(String(item?.ruleId||''))||rules.find(r=>
-        String(r?.name||'').toLowerCase()===String(item?.name||'').toLowerCase());
-      if(rule&&Number.isFinite(Number(rule.points)))return Number(rule.points);
-      const name=String(item?.name||'').toLowerCase();
+    const si=stageIndex(previousStage),format=event.scoringFormat;
+    const values=v=>Object.values(v||{});
+    const roster=Object.keys(event.drivers||{}),rules=values(event.penaltyRules);
+    const preset=scoring.isSorrca(format)&&rules.some(r=>r?.id==='sorrcca-progress');
+    const gateSetting=Number(event.gateTotals?.[si]);
+    const gateCount=Number.isInteger(gateSetting)&&gateSetting>=1&&gateSetting<=999?gateSetting:10;
+    const rate=event.dnfUnclearedGateMinutes;
+    const unclearedGateMinutes=rate!=null&&Number.isFinite(Number(rate))&&Number(rate)>=0?Number(rate):8;
+    const finishTime=r=>r?.status==='finish'?Math.max(0,Number(r.ms)||0):null;
+    const finishTimes=roster.map(id=>finishTime(event.results?.[id]?.[si])).filter(ms=>ms!==null);
+    function savedPoints(item){
+      if(Number.isFinite(Number(item.points)))return Number(item.points);
+      const name=String(item.name||'').trim().toLowerCase();
+      if(/jump\s*gate/.test(name))return 0;
       if(/touch/.test(name))return 15;
-      if(/outrack|out.?track/.test(name))return 10;
-      if(/gate|roll.?over/.test(name))return 5;
-      return 0;
+      if(/outrack|out\s*track|off[\s-]*track/.test(name))return 10;
+      if(/gate|roll[\s-]?over|rollover/.test(name))return 5;
+      return Math.max(0,Math.round(Math.abs(Number(item.seconds)||0)));
     }
-    function scoreFor(id,record){
-      const items=asArray(event?.penalties?.[id]?.[si]);
-      let penaltyValue=0,bonusPenaltyValue=0,progressPoints=0,bonusGates=0;
-      for(const item of items){
-        const count=Number(item?.count)||1,p=itemPoints(item);
+    const rows=members.map(id=>{
+      const r=event.results?.[id]?.[si]||{},time=finishTime(r),totalGates=Number(r.totalGates)||gateCount;
+      let penaltyValue=0,penalties=0,bonusPenaltyValue=0,bonusGates=0,progressPoints=0;
+      for(const item of values(event.penalties?.[id]?.[si]).filter(Boolean)){
+        const count=Number(item.count)||1,points=savedPoints(item);
         if(scoring.isBonusGateItem(item)){
-          const fallback=preset2024?Math.abs(Number(event?.sorrCaBonusPoints??-5)):10;
-          const value=item?.points!==undefined&&Number.isFinite(Number(item.points))?Math.abs(Number(item.points)):fallback;
-          bonusPenaltyValue+=value*Math.max(0,count);bonusGates+=Math.max(0,count);
+          bonusGates+=Math.max(0,count);
+          const saved=Number(item.points),fallback=preset?Math.abs(Number(event.sorrCaBonusPoints??-5)):10;
+          bonusPenaltyValue+=(Number.isFinite(saved)?Math.abs(saved):fallback)*Math.max(0,count);
         }else{
-          penaltyValue+=(preset2024?p:Math.max(0,p))*count;
-          if(String(item?.ruleId||'')==='sorrcca-progress'||String(item?.name||'').toLowerCase()==='progress'){
-            progressPoints+=Math.min(0,p)*count;
-          }
+          penalties+=count;
+          if(scoring.isPureTimeAttack(format)){
+            const raw=item.points!=null&&Number.isFinite(Number(item.points))?Number(item.points):Number(item.seconds)||0;
+            const inMinutes=['minute','minutes','min'].includes(String(item.unit||item.timeUnit||'').toLowerCase());
+            penaltyValue+=Math.max(0,raw)*(inMinutes?1:1/60)*Math.max(0,count);
+          }else penaltyValue+=(preset?points:Math.max(0,points))*count;
+          if(item.ruleId==='sorrcca-progress'||String(item.name||'').trim().toLowerCase()==='progress')progressPoints+=Math.min(0,points)*count;
         }
       }
-      const total=Number(event?.gateTotals?.[si]),totalGates=Number.isInteger(total)&&total>0?total:10;
-      const elapsed=Number(record?.ms);
-      const score=scoring.scoreStage({format,status:'finish',elapsedMs:Number.isFinite(elapsed)?elapsed:0,
-        cutoffMs:event?.cutoffs?.[si],totalGates,gatesCleared:record?.gatesCleared,
-        penaltyValue,bonusGates,bonusPenaltyValue,sorrCa2024:preset2024,progressPoints});
-      return Number.isFinite(Number(score))?Number(score):Infinity;
-    }
-    const oldOrder=asArray(plan?.orders?.[groupId]?.[previousStage]?.order).map(String);
-    const oldPositions=new Map(oldOrder.map((id,i)=>[id,i]));
-    const rows=members.map(id=>{
-      const r=event?.results?.[id]?.[si],status=String(r?.status||'').toLowerCase();
-      const priority=status==='finish'?0:status==='dnf'?1:status==='dns'?2:3;
-      const n=Number(r?.ms),time=status==='finish'&&Number.isFinite(n)&&n>=0?n:Infinity;
-      return {id,priority,time,metric:priority===0?(sorrca?scoreFor(id,r):time):Infinity,
-        prior:oldPositions.has(id)?oldPositions.get(id):Infinity};
+      const score=scoring.scoreStage({format,status:r.status,elapsedMs:time,cutoffMs:event.cutoffs?.[si],
+        place:1+finishTimes.filter(ms=>ms<time).length,rosterCount:roster.length,totalGates,gatesCleared:r.gatesCleared,
+        unclearedGateMinutes,penaltyValue,bonusGates,bonusPenaltyValue,sorrCa2024:preset,progressPoints});
+      const gates=r.status==='finish'?totalGates:r.status==='dnf'?Math.min(totalGates,Math.max(0,Math.floor(Number(r.gatesCleared)||0))):0;
+      return {id,score,status:r.status,time,gates,penalties,number:event.drivers?.[id]?.num};
     });
-    rows.sort((a,b)=>a.priority-b.priority||a.metric-b.metric||
-      (sorrca?a.time-b.time:0)||a.prior-b.prior||a.id.localeCompare(b.id));
+    rows.sort((a,b)=>scoring.compareStage(a,b,format));
     const order=rows.map(row=>row.id);
-    return {order,firstDriverId:order[0],drawMethod:sorrca?'BEST_SORRCA_SCORE':'FASTEST_RAW_TIME',
-      sourceStage:previousStage,sourceMetric:sorrca?'NET_POINTS':'RAW_STOPWATCH_MS'};
+    return {order,firstDriverId:order[0],drawMethod:'PREVIOUS_SS_RANK',sourceStage:previousStage,sourceMetric:'OFFICIAL_STAGE_RANK'};
   }
   function reserveForRequest(plan,request,proposedOrder,locks={},now=Date.now()){
     if(!plan?.enabled||!request?.requestId||!request?.groupId||!request?.destination)return null;
