@@ -761,7 +761,7 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
   <button type="button" id="drawPDF">Download draw list ⬇</button>
   <button type="button" id="resultPDF">Download results ⬇</button>
  </div>
- <p class="muted" id="pdfNote" role="status">Saved draw order and latest stage results by group. Times include penalties.</p>
+ <p class="muted" id="pdfNote" role="status">Saved draw order and latest stage results by group. Times include penalties.</p><div id="pdfLinks"></div>
 </section>
 
 
@@ -1055,30 +1055,31 @@ function updateConnectionIndicator(){const live=!!(online&&connectedToServer&&na
 function appliedPenalties(id,s){return data.penalties?.[id]?.[s]||[]}
 function legacyPenaltyPoints(name,legacyValue){const n=String(name||'').trim().toLowerCase();if(/jump\s*gate/.test(n))return 0;if(/touch/.test(n))return 15;if(/outrack|out\s*track|off[\s-]*track/.test(n))return 10;if(/gate/.test(n)||/roll[\s-]?over|rollover/.test(n))return 5;return Math.max(0,Math.round(Math.abs(Number(legacyValue)||0)))}
 const SORRCA_PROGRESS_RULE_ID='sorrcca-progress';
-function usesSorrca2024Preset(){return BS28_SCORING.isSorrca(data.scoringFormat)&&Array.isArray(data.penaltyRules)&&data.penaltyRules.some(rule=>String(rule?.id||'')===SORRCA_PROGRESS_RULE_ID)}
+function usesSorrca2024Preset(view=data){return BS28_SCORING.isSorrca(view.scoringFormat)&&Array.isArray(view.penaltyRules)&&view.penaltyRules.some(rule=>String(rule?.id||'')===SORRCA_PROGRESS_RULE_ID)}
 function penaltyItemPoints(item){const raw=Number(item?.points);return Number.isFinite(raw)?raw:legacyPenaltyPoints(item?.name,item?.seconds)}
 function sorrCaProgressPoints(items){return (items||[]).reduce((sum,item)=>{if(String(item?.ruleId||'')!==SORRCA_PROGRESS_RULE_ID&&String(item?.name||'').trim().toLowerCase()!=='progress')return sum;return sum+Math.min(0,penaltyItemPoints(item))*(Number(item?.count)||1)},0)}
-function sorrCaBonusPenaltyPoints(items){return (items||[]).reduce((sum,item)=>{if(!BS28_SCORING.isBonusGateItem(item))return sum;const raw=Number(item?.points),fallback=usesSorrca2024Preset()?Math.abs(Number(data.sorrCaBonusPoints??-5)):10,perTap=Number.isFinite(raw)?Math.abs(raw):fallback;return sum+perTap*Math.max(0,Number(item?.count)||1)},0)}
+function sorrCaBonusPenaltyPoints(items,view=data){return (items||[]).reduce((sum,item)=>{if(!BS28_SCORING.isBonusGateItem(item))return sum;const raw=Number(item?.points),fallback=usesSorrca2024Preset(view)?Math.abs(Number(view.sorrCaBonusPoints??-5)):10,perTap=Number.isFinite(raw)?Math.abs(raw):fallback;return sum+perTap*Math.max(0,Number(item?.count)||1)},0)}
 function sorrCaPointsAgainst(items){return (items||[]).reduce((sum,item)=>{if(BS28_SCORING.isBonusGateItem(item))return sum;return sum+Math.max(0,penaltyItemPoints(item))*(Number(item?.count)||1)},0)}
 function signedSorrcaPoints(value){const n=Number(value)||0;return (n<0?'-':'+')+Math.abs(n)}
-function scoringPenaltyValue(items){const signed=usesSorrca2024Preset();return (items||[]).reduce((sum,item)=>{if(BS28_SCORING.isBonusGateItem(item))return sum;const value=penaltyItemPoints(item);return sum+(signed?value:Math.max(0,value))*(Number(item?.count)||1)},0)}
+function scoringPenaltyValue(items,view=data){const signed=usesSorrca2024Preset(view);return (items||[]).reduce((sum,item)=>{if(BS28_SCORING.isBonusGateItem(item))return sum;const value=penaltyItemPoints(item);return sum+(signed?value:Math.max(0,value))*(Number(item?.count)||1)},0)}
 const pureTimeAttackItemMinutes=BS28_SCORING.pureTimeAttackItemMinutes;
 function pureTimeAttackPenaltyMinutes(items){return (items||[]).reduce((sum,item)=>sum+(BS28_SCORING.isBonusGateItem(item)?0:pureTimeAttackItemMinutes(item)),0)}
 function timePenaltyRuleMinutes(rule){const value=Math.max(0,Number(rule?.points)||0);return String(data.penaltyTimeUnit||'').toLowerCase()==='minutes'?value:value/60}
 function formatPenaltyMinutes(value){return String(Number(Math.max(0,Number(value)||0).toFixed(4)))}
 function ensurePureTimeAttackMinutes(){if(!BS28_SCORING.isPureTimeAttack(data.scoringFormat)||data.penaltyTimeUnit==='minutes')return false;data.penaltyRules=stageRules().map(rule=>({...rule,points:timePenaltyRuleMinutes(rule)}));data.penaltyTimeUnit='minutes';return true}
-function scoringPenaltyValueForFormat(items){return BS28_SCORING.isPureTimeAttack(data.scoringFormat)?pureTimeAttackPenaltyMinutes(items):scoringPenaltyValue(items)}
+function scoringPenaltyValueForFormat(items,view=data){return BS28_SCORING.isPureTimeAttack(view.scoringFormat)?pureTimeAttackPenaltyMinutes(items):scoringPenaltyValue(items,view)}
 function penaltyPointDeductions(id,s){const items=appliedPenalties(id,s);return BS28_SCORING.isPureTimeAttack(data.scoringFormat)?pureTimeAttackPenaltyMinutes(items):BS28_SCORING.isSorrca(data.scoringFormat)?sorrCaPointsAgainst(items):scoringPenaltyValue(items)}
 function rawElapsedMs(id,s,r=result(id,s)){if(!r||r.status!=='finish')return null;return Math.max(0,Number(r.ms||0))}
 const positionPoints=BS28_SCORING.positionPoints;
 function pointsForPlace(place){return BS28_SCORING.pointsForPlace(place)}
-function gateTotalForStage(s){const n=Number(data.gateTotals?.[s]);return Number.isInteger(n)&&n>=1&&n<=999?n:10}
+function gateTotalForStage(s,view=data){const n=Number(view.gateTotals?.[s]);return Number.isInteger(n)&&n>=1&&n<=999?n:10}
 function dnfPoints(){return BS28_SCORING.modifiedDnfBase(Object.keys(data.drivers||{}).length)}
 function dnfProgressBase(r,s){const raw=r?.gatesCleared;if(raw===undefined||raw===null||raw==='')return dnfPoints();const total=Math.max(1,Number(r.totalGates)||gateTotalForStage(s));const cleared=Math.min(total,Math.max(0,Math.floor(Number(raw)||0)));return Math.round(dnfPoints()*cleared/total)}
 function validDnfGateCount(item=pendingRun){if(!item||item.status!=='dnf'||usesSorrca2024Preset())return true;const raw=item.gatesCleared;if(raw===undefined||raw===null||raw==='')return false;const n=Number(raw),total=gateTotalForStage(item.s);return Number.isInteger(n)&&n>=0&&n<=total}
 function scoreDisplay(value){if(value===null||value===undefined)return '—';return BS28_SCORING.isPureTimeAttack(data.scoringFormat)?formatRaceDuration(value):String(value)+' pts'}
 function penaltyDisplay(value){if(!value)return '';return BS28_SCORING.isPureTimeAttack(data.scoringFormat)?'+'+formatRaceDuration(value*60000):BS28_SCORING.isSorrca(data.scoringFormat)?'+'+value+' penalty pts':'−'+value+' penalty pts'}
-function stagePoints(id,s){const r=result(id,s);if(!r)return null;const items=appliedPenalties(id,s),penaltyValue=scoringPenaltyValueForFormat(items),bonusGates=BS28_SCORING.bonusGateCount(items),mine=rawElapsedMs(id,s,r),better=Object.keys(data.drivers||{}).filter(other=>{const rr=result(other,s);return other!==id&&rr?.status==='finish'&&rawElapsedMs(other,s,rr)<mine}).length;return BS28_SCORING.scoreStage({format:data.scoringFormat,status:r.status,elapsedMs:mine,cutoffMs:data.cutoffs?.[s],place:better+1,rosterCount:Object.keys(data.drivers||{}).length,totalGates:Number(r.totalGates)||gateTotalForStage(s),gatesCleared:r.gatesCleared,unclearedGateMinutes:data.dnfUnclearedGateMinutes,penaltyValue,bonusGates,bonusPenaltyValue:sorrCaBonusPenaltyPoints(items),sorrCa2024:usesSorrca2024Preset(),progressPoints:sorrCaProgressPoints(items)})}
+function stagePoints(id,s){return snapshotStagePoints(data,id,s)}
+function snapshotStagePoints(data,id,s){const r=data.results?.[id]?.[s];if(!r)return null;const items=data.penalties?.[id]?.[s]||[],penaltyValue=scoringPenaltyValueForFormat(items,data),bonusGates=BS28_SCORING.bonusGateCount(items),mine=rawElapsedMs(id,s,r),better=Object.keys(data.drivers||{}).filter(other=>{const rr=data.results?.[other]?.[s];return other!==id&&rr?.status==='finish'&&rawElapsedMs(other,s,rr)<mine}).length;return BS28_SCORING.scoreStage({format:data.scoringFormat,status:r.status,elapsedMs:mine,cutoffMs:data.cutoffs?.[s],place:better+1,rosterCount:Object.keys(data.drivers||{}).length,totalGates:Number(r.totalGates)||gateTotalForStage(s,data),gatesCleared:r.gatesCleared,unclearedGateMinutes:data.dnfUnclearedGateMinutes,penaltyValue,bonusGates,bonusPenaltyValue:sorrCaBonusPenaltyPoints(items,data),sorrCa2024:usesSorrca2024Preset(data),progressPoints:sorrCaProgressPoints(items)})}
 function resultStatusPriority(r){return r?.status==='finish'?3:r?.status==='dnf'?2:r?.status==='dns'?1:0}
 function bs28OfficialScoreStage(si){const p=data.groupRotationV28,st=p?.stages?.['SS'+(si+1)];return !p?.enabled||!!(st?.included&&!st.cancelled)}function totalPoints(id){return data.cutoffs.reduce((sum,_,s)=>sum+(bs28OfficialScoreStage(s)?stagePoints(id,s)??0:0),0)}
 function stagesRecorded(id){return data.cutoffs.reduce((n,_,s)=>n+(bs28OfficialScoreStage(s)&&result(id,s)?1:0),0)}
@@ -1090,7 +1091,7 @@ function pointDeductionLabel(n){n=Math.max(0,Number(n)||0);return n?'−'+n+' pt
 function penaltyTarget(){return {id:running?.id||pendingRun?.id||selected(),s:running?.s??pendingRun?.s??stage}}function canEditPenaltyCounters(id,s){return !!((running&&running.id===id&&running.s===s)||(pendingRun&&pendingRun.id===id&&pendingRun.s===s)||!result(id,s))}
 function countForRule(items,ruleId,ruleName){const nameKey=String(ruleName||'').trim().toLowerCase();return items.filter(p=>String(p.ruleId||'')===String(ruleId)||(!p.ruleId&&String(p.name||'').trim().toLowerCase()===nameKey)).reduce((n,p)=>n+(Number(p.count)||1),0)}
 function pointsForRule(items,ruleId,ruleName){const nameKey=String(ruleName||'').trim().toLowerCase(),matching=items.filter(p=>String(p.ruleId||'')===String(ruleId)||(!p.ruleId&&String(p.name||'').trim().toLowerCase()===nameKey));if(BS28_SCORING.isPureTimeAttack(data.scoringFormat))return pureTimeAttackPenaltyMinutes(matching);return matching.reduce((n,p)=>{const v=penaltyItemPoints(p);return n+(usesSorrca2024Preset()?v:Math.max(0,v))*(Number(p.count)||1)},0)}
-function totalPenaltyTaps(id,s){return appliedPenalties(id,s).filter(p=>!BS28_SCORING.isBonusGateItem(p)).reduce((n,p)=>n+(Number(p.count)||1),0)}function showSaveResultFeedback(kind,message){const el=$('saveResultFeedback'),button=$('saveResult');if(!el||!button)return;el.className='save-result-feedback show '+(kind==='online'?'online':kind==='local'?'local':'error');el.textContent=message;button.classList.remove('saved-flash');void button.offsetWidth;if(kind==='online')button.classList.add('saved-flash');if(saveResultFeedbackTimer)clearTimeout(saveResultFeedbackTimer);saveResultFeedbackTimer=setTimeout(()=>{el.className='save-result-feedback';button.classList.remove('saved-flash')},4200)}function beginPenaltyTapCooldown(){penaltyTapCooldownUntil=Date.now()+350;if(penaltyTapCooldownTimer)clearTimeout(penaltyTapCooldownTimer);penaltyTapCooldownTimer=setTimeout(()=>{penaltyTapCooldownUntil=0;renderPenaltyCounters()},360)}
+function totalPenaltyTaps(id,s,items=appliedPenalties(id,s)){return items.filter(p=>!BS28_SCORING.isBonusGateItem(p)).reduce((n,p)=>n+(Number(p.count)||1),0)}function showSaveResultFeedback(kind,message){const el=$('saveResultFeedback'),button=$('saveResult');if(!el||!button)return;el.className='save-result-feedback show '+(kind==='online'?'online':kind==='local'?'local':'error');el.textContent=message;button.classList.remove('saved-flash');void button.offsetWidth;if(kind==='online')button.classList.add('saved-flash');if(saveResultFeedbackTimer)clearTimeout(saveResultFeedbackTimer);saveResultFeedbackTimer=setTimeout(()=>{el.className='save-result-feedback';button.classList.remove('saved-flash')},4200)}function beginPenaltyTapCooldown(){penaltyTapCooldownUntil=Date.now()+350;if(penaltyTapCooldownTimer)clearTimeout(penaltyTapCooldownTimer);penaltyTapCooldownTimer=setTimeout(()=>{penaltyTapCooldownUntil=0;renderPenaltyCounters()},360)}
 function renderPenaltyCounters(){const target=penaltyTarget(),id=target.id,s=target.s,driver=data.drivers[id],items=appliedPenalties(id,s),rules=stageRules(),canEdit=canEditPenaltyCounters(id,s),saved=result(id,s),tapCoolingDown=Date.now()<penaltyTapCooldownUntil,isTime=BS28_SCORING.isPureTimeAttack(data.scoringFormat),isSorrca=BS28_SCORING.isSorrca(data.scoringFormat),sorr2024=usesSorrca2024Preset(),bonusId=BS28_SCORING.bonusGateRuleId,bonusCount=BS28_SCORING.bonusGateCount(items);$('penaltyCounterDriver').textContent=driver?`Driver #${driver.num} ${driver.name} • SS${s+1}${saved&&!canEdit?' • LOCKED - result already saved':''}`:'Select a driver.';$('penaltyTapTotal').textContent=totalPenaltyTaps(id,s)+' penalty tap'+(totalPenaltyTaps(id,s)===1?'':'s')+(isSorrca?' • '+bonusCount+' bonus gate'+(bonusCount===1?'':'s'):'');const entries=rules.map(rule=>({id:rule.id,name:rule.name,points:BS28_SCORING.isPureTimeAttack(data.scoringFormat)?timePenaltyRuleMinutes(rule):(rule.points===undefined?0:(Number(rule.points)||0)),active:true,count:countForRule(items,rule.id,rule.name),totalPoints:pointsForRule(items,rule.id,rule.name)}));const bonusPoints=sorr2024?Number(data.sorrCaBonusPoints??-5):10;if(isSorrca)entries.push({id:bonusId,name:sorr2024?'Bonuses':'Bonus Gate',points:bonusPoints,active:true,bonus:true,count:bonusCount,totalPoints:sorrCaBonusPenaltyPoints(items)});const activeIds=new Set([...rules.map(rule=>String(rule.id)),...(isSorrca?[bonusId]:[])]);const orphanMap=new Map();items.forEach(p=>{if(BS28_SCORING.isBonusGateItem(p))return;const rid=String(p.ruleId||('legacy:'+String(p.name||'Removed penalty').trim().toLowerCase()));if(activeIds.has(rid))return;let row=orphanMap.get(rid);if(!row){const raw=penaltyItemPoints(p),count=Math.max(0,Number(p.count)||1),value=sorr2024?raw:isTime?pureTimeAttackItemMinutes(p)/count:Math.max(0,raw);row={id:rid,name:String(p.name||'Removed penalty'),points:value,active:false,count:0,totalPoints:0};orphanMap.set(rid,row)}row.count+=Number(p.count)||1;row.totalPoints+=isTime?pureTimeAttackItemMinutes(p):row.points*(Number(p.count)||1)});entries.push(...orphanMap.values());const signed=v=>(Number(v)<0?'-':'+')+Math.abs(Number(v)||0);$('penaltyCounters').innerHTML=entries.length?entries.map(entry=>{const each=entry.bonus?'-'+Math.abs(entry.points)+' pts per completed bonus gate':isTime?'+'+formatPenaltyMinutes(entry.points)+' min each':isSorrca?signed(entry.points)+' pts each':'-'+entry.points+' pts each';const total=entry.bonus?'-'+Math.abs(entry.totalPoints)+' bonus pts total':isTime?'+'+formatPenaltyMinutes(entry.totalPoints)+' min total':isSorrca?signed(entry.totalPoints)+' pts total':'-'+entry.totalPoints+' pts total';return `<div class="penalty-counter-card"><div class="penalty-counter-head"><strong class="penalty-counter-name">${escape(entry.name)}</strong><span class="penalty-counter-value">${each}</span></div><div class="penalty-count-actions main-plus-minus"><button type="button" class="penalty-remove-btn${lastPenaltyTapIndicator&&lastPenaltyTapIndicator.action==='remove'&&String(lastPenaltyTapIndicator.ruleId)===String(entry.id)&&lastPenaltyTapIndicator.driverId===id&&lastPenaltyTapIndicator.stage===s?' penalty-tap-indicator':''}" data-remove-penalty="${escape(entry.id)}" data-penalty-name="${escape(entry.name)}" ${driver&&entry.count>0&&canEdit&&!tapCoolingDown?'':'disabled'} aria-label="Remove one ${escape(entry.name)} tap" title="Remove one ${escape(entry.name)} penalty">−</button><span class="penalty-count-number">${entry.count}</span><button type="button" class="penalty-add-btn${lastPenaltyTapIndicator&&lastPenaltyTapIndicator.action==='add'&&String(lastPenaltyTapIndicator.ruleId)===String(entry.id)&&lastPenaltyTapIndicator.driverId===id&&lastPenaltyTapIndicator.stage===s?' penalty-tap-indicator':''}" data-add-penalty="${escape(entry.id)}" ${driver&&entry.active&&canEdit&&!tapCoolingDown?'':'disabled'} aria-label="Add one ${escape(entry.name)} tap" title="Add one ${escape(entry.name)} penalty">+</button></div><div class="penalty-counter-total">${total}${entry.active?'':' • rule removed'}</div></div>`}).join(''):'<div class="muted">No penalty types configured yet. Set them up in Main Control before racing.</div>';const against=penaltyPointDeductions(id,s),r=result(id,s),score=r?stagePoints(id,s):null,progressPoints=sorrCaProgressPoints(items),penaltyText=isTime?'Time penalties: +'+formatPenaltyMinutes(against)+' min':isSorrca?'Pts against: '+against+'/60':'Point deduction: '+against+' pts',scoreText=r?(score===null?'DNS':isTime?' • Adjusted time: '+fmt(score):' • Course score: '+score+' pts'):sorr2024?' • Current score: '+scoringPenaltyValue(items)+' pts':'',progressNote=sorr2024?' • Progress: '+Math.round(Math.abs(progressPoints)/2)+' (-'+Math.abs(progressPoints)+' pts)':'',bonusNote=isSorrca?' • '+(sorr2024?'Bonuses':'Bonus Gate')+': '+bonusCount+' (-'+sorrCaBonusPenaltyPoints(items)+' pts on FINISH)':'',dnfNote=r?.status==='dnf'&&sorr2024?' • DNF uses point-out +20 less progress':'';$('penaltyCounterSummary').textContent='Penalty taps: '+totalPenaltyTaps(id,s)+' • '+penaltyText+progressNote+bonusNote+scoreText+dnfNote+(saved&&!canEdit?' • LOCKED':'')}
 function renderPenaltySection(){
  const rules=stageRules(),isTime=BS28_SCORING.isPureTimeAttack(data.scoringFormat),isSorrca=BS28_SCORING.isSorrca(data.scoringFormat),sorr2024=usesSorrca2024Preset(),valueLabel=isTime?'Minutes added per tap':isSorrca?'Penalty / award points per tap':'Point deduction per tap',tableLabel=isTime?'Minutes added each':sorr2024?'Penalty / award points each':isSorrca?'Penalty points each':'Points deducted each';
@@ -1703,14 +1704,19 @@ function a4Document(pages,draw,event,stamp){
    }finally{working=select.disabled=$('orderCancel').disabled=false;paint()}
  };
 })();
-function reportSections(draw){
+function reportSections(draw,view=data){
+ const dataSet=view;
+ const result=(id,s)=>dataSet.results?.[id]?.[s];
+ return buildSections(draw,dataSet,result);
+}
+function buildSections(draw,data,result){
  const plan=data.groupRotationV28,pure=BS28_SCORING.isPureTimeAttack(data.scoringFormat);
  const sections=[],valid=id=>data.drivers?.[id]&&String(data.drivers[id].num??'').trim();
  const stage=ss=>Number(String(ss).replace(/^SS/,''))-1;
  function ranked(ids,s){
    return ids.map(id=>{
      const r=result(id,s),d=data.drivers[id],time=r?.status==='dnf'?data.cutoffs[s]:r?.ms;
-     return {id,number:d.num,name:d.name,status:r?.status,time,score:stagePoints(id,s),gates:r?.gatesCleared??gateTotalForStage(s),penalties:totalPenaltyTaps(id,s)};
+     return {id,number:d.num,name:d.name,status:r?.status,time,score:snapshotStagePoints(data,id,s),gates:r?.gatesCleared??gateTotalForStage(s,data),penalties:totalPenaltyTaps(id,s,data.penalties?.[id]?.[s]||[])};
    }).sort((a,b)=>BS28_SCORING.compareStage(a,b,data.scoringFormat));
  }
  const groups=plan?.enabled?Object.entries(plan.groups||{}):[['',{members:Object.keys(data.drivers)}]];
@@ -1746,7 +1752,12 @@ function reportSections(draw){
  if(!sections.length)throw Error(draw?'No active saved draw is available.':'No recorded results are available.');
  return sections;
 }
+let lastReportURL=null;
 async function exportA4(draw){
+ if($('drawPDF').disabled||$('resultPDF').disabled)return;
+ $('drawPDF').disabled=$('resultPDF').disabled=true;
+ $('pdfLinks').replaceChildren();
+ if(lastReportURL){const previous=lastReportURL;setTimeout(()=>URL.revokeObjectURL(previous),60000);lastReportURL=null}
  const event=activeEventId(),ref=dbRef,note=$('pdfNote');
  const ready=()=>online&&ref&&sameEvent(event,ref)&&connectedToServer&&navigator.onLine&&!hasPendingForEvent(event)&&!busy&&!savingResult&&!flushing&&!pendingRun&&!running;
  try{
@@ -1754,11 +1765,11 @@ async function exportA4(draw){
    note.textContent='Checking the latest event…';
    const snapshot=await (ref.get?ref.get():ref.once('value'));
    if(!ready()||!snapshot.val())throw Error('Event unavailable or changing. Retry when connected.');
-   const verified=normalizeData(snapshot.val());
-   for(const k of ['drivers','results','penalties','groupRotationV28','cutoffs','gateTotals','scoringFormat','dnfUnclearedGateMinutes','drawOrders']){
-     if(!sameValue(verified[k],data[k]))throw Error('The event changed. Wait for Main Control to sync and try again.');
-   }
-   const groups=reportSections(draw),pages=[[]];let used=0;
+   // One consistent read for the whole document. Leave the operator's live form untouched.
+   const raw=snapshot.val();
+   if(!raw.drivers||!raw.cutoffs)throw Error('Incomplete event. Check your connection and retry.');
+   const verified=normalizeData(raw);
+   const groups=reportSections(draw,verified),pages=[[]];let used=0;
    for(const g of groups){
      for(let a=0;a<g.rows.length;a+=34){
        const rows=g.rows.slice(a,a+34),cost=50+rows.length*18;
@@ -1770,9 +1781,18 @@ async function exportA4(draw){
    const pdf=a4Document(pages,draw,event,stamp);
    const link=document.createElement('a'),url=URL.createObjectURL(pdf);
    link.href=url;link.download=event+(draw?'-Draw':'-Results')+'.pdf';
-   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   lastReportURL=url;
+   const preview=document.createElement('a');
+   preview.href=url;preview.target='_blank';preview.rel='noopener';preview.textContent='Open PDF';
+   link.textContent='Save PDF';
+   const tip=document.createElement('p');tip.className='muted';
+   tip.textContent='On iPhone, tap Open PDF, then Share → Save to Files.';
+   const actions=document.createElement('div');actions.className='event-link-actions';
+   actions.append(preview,link);$('pdfLinks').append(actions,tip);
+   link.click();
    note.textContent=groups.some(g=>g.mismatch)?'Check the draw. Corrected ranks differ from the saved Marshal order. The PDF follows Marshal.':'PDF ready • '+stamp;
- }catch(e){note.textContent=e.message}
+  }catch(e){note.textContent=e.message}
+ finally{$('drawPDF').disabled=$('resultPDF').disabled=false}
 }
 $('drawPDF').onclick=()=>exportA4(true);
 $('resultPDF').onclick=()=>exportA4(false);
