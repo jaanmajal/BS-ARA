@@ -733,7 +733,29 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
     <button id="ldCloseShowcase" class="ld-close" type="button" disabled>CLOSE / NEXT DRAW</button>
   </div>
 </div>
-<nav aria-label="Event quick links" class="card" id="eventQuickLinks"><div class="event-link-row"><strong>MARSHAL</strong><div id="marshalQuickActions" class="event-link-actions"><a id="marshalLink" href="marshal.html?event=bs28-test&marshal=1" target="_blank" rel="noopener">Go to Marshal ↗</a><button type="button" id="copyMarshalLink" class="copy-link-button">Copy Marshal Link</button></div></div><div class="event-link-row"><strong>RESULTS</strong><div class="results-link-stack"><div id="resultsQuickActions" class="event-link-actions"><a id="publicResultsLink" href="results.html?event=bs28-test" target="_blank" rel="noopener">Go to Results ↗</a><button type="button" id="copyResultsLink">Copy Results Link</button></div><div class="results-access-controls"><span id="resultsAccessStatus" class="muted" role="status" aria-live="polite">ACCESS UNVERIFIED</span><div id="resultsSharePanel"><button type="button" id="closeResultsLink">Hide Race Results</button></div><button type="button" id="showResultsLink" style="display:none">Show Race Results</button></div></div></div><div id="quickLinkFeedback" role="status" aria-live="polite"></div></nav><section class="card" id="a4Reports">
+<nav aria-label="Event quick links" class="card" id="eventQuickLinks"><div class="event-link-row"><strong>MARSHAL</strong><div id="marshalQuickActions" class="event-link-actions"><a id="marshalLink" href="marshal.html?event=bs28-test&marshal=1" target="_blank" rel="noopener">Go to Marshal ↗</a><button type="button" id="copyMarshalLink" class="copy-link-button">Copy Marshal Link</button></div></div><div class="event-link-row"><strong>RESULTS</strong><div class="results-link-stack"><div id="resultsQuickActions" class="event-link-actions"><a id="publicResultsLink" href="results.html?event=bs28-test" target="_blank" rel="noopener">Go to Results ↗</a><button type="button" id="copyResultsLink">Copy Results Link</button></div><div class="results-access-controls"><span id="resultsAccessStatus" class="muted" role="status" aria-live="polite">ACCESS UNVERIFIED</span><div id="resultsSharePanel"><button type="button" id="closeResultsLink">Hide Race Results</button></div><button type="button" id="showResultsLink" style="display:none">Show Race Results</button></div></div></div><div id="quickLinkFeedback" role="status" aria-live="polite"></div></nav><section class="card" id="orderCard">
+ <button type="button" id="orderOpen" class="primary" aria-expanded="false" aria-controls="orderEditor">Correct Draw Order</button>
+ <div id="orderEditor" hidden>
+  <p>Ask the marshal to pause starts until the saved order is verified. Editing is available before the group starts its stage.</p>
+  <label>Group and stage<select id="orderGroup"></select></label>
+  <p class="muted">Move a team with ↑ or ↓. Highlighted rows show old → new positions.</p>
+  <div id="orderRows"></div>
+  <button type="button" class="primary" id="orderSave" disabled>Confirm &amp; Save Order</button>
+  <button type="button" id="orderCancel">Cancel</button>
+ </div>
+ <div id="orderMessage" role="status" aria-live="polite"></div>
+</section>
+<style>
+#orderCard [hidden]{display:none!important}
+#orderRows>div{display:grid;grid-template-columns:3.6em minmax(0,1fr) 44px 44px;gap:5px;align-items:center;padding:6px 0;border-top:1px solid #526680;font-size:14px}
+#orderRows b{overflow-wrap:anywhere}
+#orderRows .moved{background:#173e45;color:#95f8dc}
+#orderRows button{padding:0;font-size:22px;min-height:44px}
+#orderCard button:disabled{opacity:.45}
+#orderCard button:not(#orderRows button){margin-top:8px;width:100%}
+#orderMessage:not(:empty){margin-top:12px;font-weight:600}
+</style>
+<section class="card" id="a4Reports">
  <h2>A4 downloads</h2>
  <div class="event-link-actions">
   <button type="button" id="drawPDF">Download draw list ⬇</button>
@@ -1575,6 +1597,112 @@ function a4Document(pages,draw,event,stamp){
  c.width=c.height=0;
  return new Blob(chunks,{type:'application/pdf'});
 }
+// Keep the preview private to this tab. Never queue draw changes offline.
+(function drawEditor(){
+ const panel=$('orderEditor'),select=$('orderGroup'),save=$('orderSave'),open=$('orderOpen'),rows=$('orderRows');
+ let edit=null,working=false;
+ function message(text,error=false){
+   $('orderMessage').style.color=error?'#ffc394':'#8bf5c9';
+   $('orderMessage').textContent=text;
+ }
+ function close(){
+   edit=null;panel.hidden=true;open.setAttribute('aria-expanded','false');open.hidden=false;rows.replaceChildren();
+ }
+ function available(e){
+   return bs28CanWrite()&&navigator.onLine&&e.ref&&sameEvent(e.event,e.ref)&&!busy&&!savingResult&&!flushing&&!hasPendingForEvent(e.event);
+ }
+ function label(driver){return '#'+driver.num+' '+driver.name}
+ function eligible(v,e){
+   const p=v?.groupRotationV28,g=p?.groups?.[e.group],ss=e.ss,s=bs28Core.stageIndex(ss),info=p?.stages?.[ss],draw=p?.orders?.[e.group]?.[ss];
+   if(!p?.enabled||p.phase!=='RACING'||g?.type==='CATCHUP'||g?.status!=='READY'||g.currentStage!==ss||
+      p.stageOwners?.[ss]!==e.group||!info?.included||!info.open||info.cancelled||g.completedStages?.[ss]||g.firstStartByStage?.[ss]||
+      !draw||!sameValue(draw,e.draw)||v.raceResetId!==e.reset||!sameValue(bs28Core.memberIds(g.members).sort(),[...e.old].sort()))return false;
+   return e.old.every(id=>v.drivers?.[id]&&label(v.drivers[id])===e.names[id]&&v.results?.[id]?.[s]==null&&!bs28HasStoredValue(v.penalties?.[id]?.[s]));
+ }
+ function changes(e){return e.next.flatMap((id,i)=>e.old[i]===id?[]:[e.names[id]+'   '+(e.old.indexOf(id)+1)+' → '+(i+1)])}
+ function paint(){
+   const e=edit;rows.replaceChildren();save.disabled=true;
+   if(!e)return;
+   e.next.forEach((id,i)=>{
+     const row=document.createElement('div'),pos=document.createElement('strong'),name=document.createElement('b'),was=e.old.indexOf(id);
+     row.classList.toggle('moved',was!==i);
+     pos.textContent=was===i?String(i+1):(was+1)+' → '+(i+1);
+     name.textContent=e.names[id];row.append(pos,name);
+     for(const step of [-1,1]){
+       const b=document.createElement('button'),j=i+step;
+       b.type='button';b.disabled=working||j<0||j>=e.next.length;
+       b.textContent=step<0?'↑':'↓';b.setAttribute('aria-label','Move '+e.names[id]+(step<0?' up':' down'));
+       b.onclick=()=>{
+         if(working||e!==edit)return;
+         [e.next[i],e.next[j]]=[e.next[j],e.next[i]];
+         paint();message(changes(e).length?'Preview only. Confirm to save.':'Order unchanged.');
+         rows.children[j].scrollIntoView({block:'nearest'});
+       };
+       row.append(b);
+     }
+     rows.append(row);
+   });
+   save.disabled=working||!changes(e).length;
+ }
+ function load(){
+   edit=null;paint();message('');
+   if(!select.value)return;
+   const group=select.value,p=data.groupRotationV28,ss=p?.groups?.[group]?.currentStage,draw=p?.orders?.[group]?.[ss];
+   if(!draw)return message('Draw changed. Close and reopen the editor.',true);
+   const old=bs28ToArray(draw.order);
+   const e={group,ss,old,next:old.slice(),draw:clone(draw),ref:dbRef,event:activeEventId(),reset:data.raceResetId,
+      names:Object.fromEntries(old.map(id=>[id,data.drivers[id]?label(data.drivers[id]):'']))};
+   if(old.length<2||new Set(old).size!==old.length||!eligible(data,e))return message('Cannot edit this draw. Check stage status, timing, results and group membership.',true);
+   edit=e;paint();
+ }
+ open.onclick=()=>{
+   select.replaceChildren(new Option('Choose group and stage',''));
+   const p=data.groupRotationV28;
+   for(const [k,g] of bs28BaseGroups(p)){
+     if(g.currentStage&&p.orders?.[k]?.[g.currentStage]?.order)select.add(new Option('Group '+k+' • '+g.currentStage,k));
+   }
+   if(select.length<2)return message('No active group draw found. Check the event connection.',true);
+   open.hidden=true;open.setAttribute('aria-expanded','true');panel.hidden=false;load();
+   select.scrollIntoView({block:'center'});
+ };
+ select.onchange=load;
+ $('orderCancel').onclick=()=>{if(!working){close();message('Preview discarded.')}};
+ save.onclick=async()=>{
+   const e=edit;
+   if(!e||working||!changes(e).length)return;
+   if(!available(e))return message('Connect as the active Main Control device and finish syncing first.',true);
+   if(!confirm([e.event+' • Group '+e.group+' • '+e.ss,'Confirm the marshal has paused starts. Save these changes?',...changes(e)].join('\n')))return;
+   working=select.disabled=$('orderCancel').disabled=true;paint();message('Checking stage and saved order…');
+   let committed=false;
+   try{
+     const db=app.database(),eid=e.event;
+     const read=async ref=>(await (ref.get?ref.get():ref.once('value'))).val();
+     const [session,inbox,current]=await Promise.all([read(db.ref('controlSessions/'+eid)),read(db.ref('marshalRecoveryInbox/'+eid)),read(e.ref)]);
+     if(!session||session.activeSessionId!==controlSessionId||session.runActive)throw Error('Check the active Main Control session.');
+     if(Object.values(inbox||{}).some(box=>Object.values(box||{}).some(t=>t?.status==='pending'&&Number(t.stageIndex)===bs28Core.stageIndex(e.ss)&&e.old.includes(t.driverId))))throw Error('Review pending marshal tickets first.');
+     if(!eligible(current,e)||!eligible(data,e))throw Error('Draw or stage changed. Cancel and reopen to review.');
+     if(await read(db.ref('stageLocks/'+eid+'/'+e.ss)))throw Error('Stage locked. Wait for the marshal to finish.');
+     const at=Date.now(),key='reorder-'+at+'-'+Math.random().toString(36).slice(2,9);
+     const tx=await e.ref.transaction(v=>{
+       if(!available(e)||!eligible(v,e)||!sameValue([...e.next].sort(),[...e.old].sort()))return;
+       const p=v.groupRotationV28,draw=p.orders[e.group][e.ss];
+       draw.order=e.next.slice();draw.queueFirstDriverId=e.next[0];draw.amendedAt=at;
+       p.revision=(Number(p.revision)||0)+1;
+       p.audit??={};p.audit[key]={action:'DRAW_ORDER_CORRECTED',groupId:e.group,stage:e.ss,at,before:e.old,after:e.next};
+       return v;
+     },undefined,false);
+     if(!tx.committed)throw Error('Save blocked. Check the draw and stage again.');
+     committed=true;
+     const verified=await read(e.ref);
+     if(!sameEvent(eid,e.ref)||!sameValue(verified?.groupRotationV28?.orders?.[e.group]?.[e.ss]?.order,e.next))throw Error('Check the saved draw before starting.');
+     close();await refreshFromServerIfSafe(eid);
+     message('Saved and verified • Group '+e.group+' '+e.ss+'. Check Marshal and download the updated draw PDF.');
+   }catch(err){
+     if(committed)close();
+     message((committed?'Save accepted, verification incomplete. ':'')+err.message,true);
+   }finally{working=select.disabled=$('orderCancel').disabled=false;paint()}
+ };
+})();
 function reportSections(draw){
  const plan=data.groupRotationV28,pure=BS28_SCORING.isPureTimeAttack(data.scoringFormat);
  const sections=[],valid=id=>data.drivers?.[id]&&String(data.drivers[id].num??'').trim();
