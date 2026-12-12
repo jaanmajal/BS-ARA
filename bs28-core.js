@@ -134,9 +134,7 @@
         }else{
           penalties+=count;
           if(scoring.isPureTimeAttack(format)){
-            const raw=item.points!=null&&Number.isFinite(Number(item.points))?Number(item.points):Number(item.seconds)||0;
-            const inMinutes=['minute','minutes','min'].includes(String(item.unit||item.timeUnit||'').toLowerCase());
-            penaltyValue+=Math.max(0,raw)*(inMinutes?1:1/60)*Math.max(0,count);
+            penaltyValue+=scoring.pureTimeAttackItemMinutes(item);
           }else penaltyValue+=(preset?points:Math.max(0,points))*count;
           if(item.ruleId==='sorrcca-progress'||String(item.name||'').trim().toLowerCase()==='progress')progressPoints+=Math.min(0,points)*count;
         }
