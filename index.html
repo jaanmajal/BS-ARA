@@ -762,7 +762,9 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
   <button type="button" id="resultPDF">Download results ⬇</button>
  </div>
  <button type="button" class="primary" style="width:100%;margin-top:10px" id="fullPDF">Download Full Results ↓</button>
- <p class="muted">Overall standings across all included stages. Missing results are marked pending.</p>
+ <button type="button" class="primary" style="width:100%;margin-top:10px" id="detailPDF">Download Detailed Results ↓</button>
+ <button type="button" style="width:100%;margin-top:10px;background:#ffca47;color:#10273b;font-weight:800" id="podiumPDF">Download Podium ↓</button>
+ <p class="muted">Detailed Results shows each stage and combined totals. Podium requires complete results.</p>
  <p class="muted" id="pdfNote" role="status">Saved draw order and latest stage results by group. Times include penalties.</p><div id="pdfLinks"></div>
 </section>
 
@@ -1552,7 +1554,85 @@ function addPenaltyTap(ruleId){const target=penaltyTarget(),id=target.id,s=targe
 function removePenaltyTap(ruleId,ruleName){const target=penaltyTarget(),id=target.id,s=target.s;if(!id||!data.drivers[id]){$('quickPenaltyStatus').textContent='Select a driver first.';return}if(!canEditPenaltyCounters(id,s)){$('quickPenaltyStatus').textContent='This result is already saved. Penalty counts are locked.';return}if(ensurePureTimeAttackMinutes()){sync('penaltyRules',data.penaltyRules);sync('penaltyTimeUnit','minutes')}const arr=appliedPenalties(id,s),nameKey=String(ruleName||'').trim().toLowerCase();let idx=-1;for(let i=arr.length-1;i>=0;i--){const p=arr[i];if(String(p.ruleId||'')===String(ruleId)||(!p.ruleId&&String(p.name||'').trim().toLowerCase()===nameKey)){idx=i;break}}if(idx<0){$('quickPenaltyStatus').textContent='No recorded tap of this type to remove.';return}const before=clone(arr[idx]);let after=null;if((Number(arr[idx].count)||1)>1){arr[idx].count=(Number(arr[idx].count)||1)-1;after=clone(arr[idx])}else arr.splice(idx,1);if(!arr.length&&data.penalties[id])delete data.penalties[id][s];recordHistory('penalty tap removed',id,s,before,after);sync('penalties/'+id+'/'+s,arr.length?arr:null);soundActionCue('remove');if(!restoreSorrcaPointOutIfBelowThreshold(id,s))$('quickPenaltyStatus').textContent=`Removed 1 ${ruleName} tap • #${data.drivers[id].num} ${data.drivers[id].name} • SS${s+1}`}
 $('penaltyCounters').onclick=e=>{const add=e.target.closest('[data-add-penalty]');const remove=e.target.closest('[data-remove-penalty]');if(!add&&!remove)return;if(Date.now()<penaltyTapCooldownUntil){$('quickPenaltyStatus').textContent='Please wait briefly between penalty taps. The extra tap was ignored to prevent double registration.';return}const target=penaltyTarget();lastPenaltyTapIndicator={action:add?'add':'remove',ruleId:add?add.dataset.addPenalty:remove.dataset.removePenalty,driverId:target.id,stage:target.s};if(penaltyTapIndicatorTimer)clearTimeout(penaltyTapIndicatorTimer);penaltyTapIndicatorTimer=setTimeout(()=>{lastPenaltyTapIndicator=null;renderPenaltyCounters()},1100);beginPenaltyTapCooldown();if(add){addPenaltyTap(add.dataset.addPenalty);renderPenaltyCounters();return}if(remove){removePenaltyTap(remove.dataset.removePenalty,remove.dataset.penaltyName);renderPenaltyCounters()}};
 $('saveStageSetupAll').onclick=()=>{if(!requireAdmin())return;if(running||pendingRun)return alert('Finish reviewing and save the current result first');const cutoffInputs=[...document.querySelectorAll('.stage-cutoff-input')];const gateInputs=[...document.querySelectorAll('.stage-gate-input')];if(cutoffInputs.length!==data.cutoffs.length||gateInputs.length!==data.gateTotals.length)return alert('Stage setup rows are not ready yet. Please try again.');const nextCutoffs=[];const nextGates=[];for(let s=0;s<data.cutoffs.length;s++){const minutes=Number(cutoffInputs[s].value);const total=Number(gateInputs[s].value);if(!Number.isInteger(minutes)||minutes<1||minutes>999)return alert('Enter a whole-number cutoff between 1 and 999 minutes for SS'+(s+1));if(!Number.isInteger(total)||total<1||total>999)return alert('Enter a whole-number total gate count between 1 and 999 for SS'+(s+1));if(total!==gateTotalForStage(s)&&Object.keys(data.drivers||{}).some(id=>!!result(id,s)))return alert('Total gate markers for SS'+(s+1)+' cannot be changed after a result has been saved for that SS.');nextCutoffs.push(minutes*60000);nextGates.push(total)}const oldCutoffs=[...data.cutoffs],oldGates=[...data.gateTotals];data.cutoffs=nextCutoffs;data.gateTotals=nextGates;for(let s=0;s<data.cutoffs.length;s++){if(oldCutoffs[s]!==nextCutoffs[s])recordHistory('stage cutoff changed','SS'+(s+1),s,Math.ceil((oldCutoffs[s]||0)/60000),Math.ceil(nextCutoffs[s]/60000));if((oldGates[s]??10)!==nextGates[s])recordHistory('stage total gate markers changed','SS'+(s+1),s,oldGates[s]??10,nextGates[s])}persist();render();sendOrQueue('cutoffs',data.cutoffs);sendOrQueue('gateTotals',data.gateTotals);extendAdminAfterCorrection()};$('add').onclick=()=>{if(running||pendingRun)return alert('Finish reviewing and save the current result first');if(bs28IsActive())return alert('The event has started. Use Group Rotation -> Late Driver Entry instead.');if(bs28Plan()?.preparedGroups)return alert('Group assignments are permanent after DIVIDE GROUPS. A new driver cannot be added after division.');if(data.cutoffs.some((_,si)=>hasStageResults(si)))return alert('Driver registration is closed after a result has been saved. Use Group Rotation -> Late Driver Entry.');const name=$('name').value.trim().toLocaleUpperCase('en-US');$('name').value=name;if(!name)return alert('Enter a driver or team name.');const num=nextRaceNumber();const id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);data.drivers[id]={num,name};if(bs28Preview){bs28Preview=null;bs28PreviewSignature='';bs28InitialSelections={};}sync('drivers/'+id,data.drivers[id]);$('num').value='';$('name').value='';setMsg('Registered '+name+' as race #'+num+'.');};$('roster').onclick=async e=>{const editButton=e.target.closest('[data-edit-driver]');if(editButton){const id=editButton.dataset.editDriver;if(!id||!data.drivers[id])return;if(running||pendingRun)return alert('Finish and save the active run before editing driver details.');if(!requireAdmin())return;const current=clone(data.drivers[id]);const proposed=prompt('Correct driver name for race #'+current.num+':',String(current.name||''));if(proposed===null)return;const name=proposed.trim().toLocaleUpperCase('en-US');if(!name)return alert('Driver name cannot be blank.');if(name===String(current.name||''))return;if(!requireAdmin())return;const updated={...current,name};data.drivers[id]=updated;recordHistory('driver name corrected',id,stage,current,updated);try{persist()}catch(err){data.drivers[id]=current;return alert('Could not save the corrected name locally. No Firebase update was sent. '+err.message)}render();const outcome=await sendOrQueue('drivers/'+id,updated);if(outcome.online)setMsg('Driver name updated and verified by Firebase.');else if(outcome.queued)setMsg('Driver name updated locally and queued for Firebase sync.');else setMsg('WARNING: driver name changed locally but the sync queue could not be saved. Export a JSON backup immediately.',true);return}const removeButton=e.target.closest('[data-remove]');const id=removeButton?.dataset.remove;if(!id||running||pendingRun)return;if(!requireAdmin())return;if(bs28Plan())return alert('Cannot remove a registered driver after group setup is initialized. Use the organiser recovery process.');if(data.cutoffs.some((_,si)=>hasStageResults(si)))return alert('Driver removal is closed after a stage result has been saved. Use the correction workflow.');if(!confirm('Remove driver and ALL their results?'))return;if(!requireAdmin())return;delete data.drivers[id];delete data.results[id];if(data.penalties)delete data.penalties[id];sendOrQueue('drivers/'+id,null);sendOrQueue('results/'+id,null);sendOrQueue('penalties/'+id,null);persist();render()};$('start').onclick=async()=>{if(clearRaceBusy)return;if(!BS28_SCORING.normalizeFormat(data.scoringFormat))return alert('Select a scoring format in Main Control before starting the race.');if(bs28IsActive())return alert('V28: START competition runs using the authorized Marshal page for the assigned group/SS.');if(online&&!controlSessionOwner)return alert(controlSessionWaiting?'Main Race Control is waiting for the previous run to finish and save.':'This device does not own Main Race Control.');if(controlRunPendingSave)return alert('The previous result is not yet confirmed by Firebase. Retry sync before starting another run.');const id=selected();if(!id||running||pendingRun)return;const activeDraw=drawOrderState(stage);if(activeDraw.exists&&!activeDraw.current)return alert('The SS'+(stage+1)+' draw no longer matches the registered drivers. Redraw and lock the order before racing.');if(activeDraw.exists&&!activeDraw.locked)return alert('Lock the SS'+(stage+1)+' draw order before starting the timer.');let overwriteAuthorized=false;if(result(id,stage)){if(!requireAdmin())return;if(!confirm('This driver already has a result for this stage. Start a replacement attempt?'))return;if(!requireAdmin())return;overwriteAuthorized=true;clearPreviousPenaltiesForNewAttempt(id,stage)}localStorage.setItem(selectedDriverKey,id);localStorage.setItem(lastClockKey,'0');const controlRunId='run-'+Date.now()+'-'+Math.random().toString(36).slice(2,9);if(online){const claimed=await updateControlRunState(true,controlRunId);if(!claimed)return}controlRunPendingSave=true;try{localStorage.setItem('bs28-test-control-run-pending:'+activeEventId(),controlRunId)}catch(e){}running={id,s:stage,startAt:Date.now(),overwriteAuthorized,controlRunId};soundActionCue('start');try{localStorage.setItem(activeRunKey,JSON.stringify({...running,eventId:runEventId()}))}catch(e){alert('WARNING: active run could not be saved in browser storage. Refresh/reopen recovery may not be available. '+e.message)}acquireWake();$('clock').textContent='00:00.00';tick=setInterval(updateClock,40);render()};$('stop').onclick=()=>{if(running&&!pendingRun){const cutoff=data.cutoffs[running.s];const elapsed=Math.min(Math.max(0,Math.floor((Date.now()-running.startAt)/10)*10),cutoff);$('clock').textContent=fmt(elapsed);prepareRunResult(elapsed>=cutoff?'dnf':'finish',elapsed);if(pendingRun&&elapsed<cutoff)soundActionCue('stop')}};$('confirmStop').onclick=()=>{if(!pendingRun||!(pendingRun.requiresStopConfirmation||pendingRun.source==='timer')||pendingRun.confirmed)return;const previous=pendingRun;pendingRun={...pendingRun,confirmed:true,confirmedAt:Date.now()};try{localStorage.setItem(pendingRunKey,JSON.stringify(pendingRun))}catch(e){pendingRun=previous;return alert('Could not save confirmation locally. The run remains pending. Export a backup and try again. '+e.message)}if(running){clearInterval(tick);tick=null;running=null;releaseWake()}try{localStorage.removeItem(activeRunKey)}catch(e){}render();setMsg('Stop time confirmed and timer locked at the captured STOP time. Review penalties, then press SAVE RESULT.');};$('resumeRun').onclick=()=>{if(!pendingRun||pendingRun.source!=='timer'||pendingRun.status!=='finish'||pendingRun.confirmed)return;const stopped=clone(pendingRun);const fallbackElapsed=Math.max(0,Number(stopped.ms)||0)+Math.max(0,Date.now()-(Number(stopped.at)||Date.now()));pendingRun=null;try{localStorage.removeItem(pendingRunKey)}catch(e){}stage=stopped.s;localStorage.setItem('bs28-stage',String(stage));localStorage.setItem(selectedDriverKey,stopped.id);if(!running){const savedStartAt=Number(stopped.startAt);running={id:stopped.id,s:stopped.s,startAt:Number.isFinite(savedStartAt)&&savedStartAt>0?savedStartAt:Date.now()-fallbackElapsed,overwriteAuthorized:!!stopped.overwriteAuthorized}}try{localStorage.setItem(activeRunKey,JSON.stringify({...running,eventId:runEventId()}))}catch(e){}acquireWake();if(!tick)tick=setInterval(updateClock,40);render();updateClock();if(running&&!pendingRun)soundActionCue('start');setMsg('Run resumed for '+(data.drivers[stopped.id]?.name||'driver')+'. The timer includes all time since the original START, including the review period.');};$('dnf').onclick=()=>{if(running&&confirm('Mark this run DNF for a time-out or Jump Gate violation? Enter gates cleared before SAVE RESULT.'))prepareRunResult('dnf',data.cutoffs[running.s])};$('saveResult').onclick=reviewPendingRun;$('prepareManual').onclick=prepareManualResult;$('correct').onclick=saveCorrection;// Build a self-contained A4 PDF, using the device fonts for team names.
-function a4Document(pages,draw,event,stamp,full=null){
+function standingsPages(full,mode){
+ const {rows,stages,pure,label}=full,pages=[];
+ if(mode==='podium'){
+   if(label!=='Final')throw Error('Podium requires all included results and verified penalty units. Download Detailed Results for a provisional copy.');
+   const winners=rows.filter(r=>r.place<=3&&(!pure||r.finishes+r.dnfs>0));
+   if(!winners.length)throw Error('No scored teams for the podium.');
+   for(let i=0;i<winners.length;i+=3)
+     for(let s=0;s<stages.length;s+=6)pages.push({teams:winners.slice(i,i+3),start:s,end:Math.min(stages.length,s+6)});
+ }else{
+   for(let s=0;s<stages.length;s+=2)
+     for(let i=0;i<rows.length;i+=25)pages.push({teams:rows.slice(i,i+25),start:s,end:Math.min(stages.length,s+2)});
+ }
+ return pages;
+}
+function paintStandings(page,full,event,stamp,box,text,number,count,wide){
+ const {rows,stages,pure,label,slots,recorded}=full;
+ const {teams,start,end}=page, w=wide?842:595,h=wide?595:842;
+ const navy='#10273b',teal='#00685d',grey='#456077',light='#edf3f7',mint='#dcf4ee',white='#fff';
+ const medal=['#ffca47','#c5d5e2','#f5ae75'];
+ const time=n=>(n<0?'−':'')+formatRaceDuration(Math.abs(n));
+ const stageNames=stages.slice(start,end).map(s=>'SS'+(s+1));
+ const headings=pure?['Raw time','Penalty','Adjusted']:['Status','Taps','Points'];
+ const center=(v,x,y,width,size,bold=true,color=navy)=>text(v,x,y,width,size,bold,color,'center');
+ box(0,0,w,h,white);box(0,0,w,65,navy);box(0,65,w,3,medal[0]);
+ text(event+'   /   '+(pure?'PURE TIME ATTACK':'POINTS'),20,17,w-225,11,true,medal[0]);
+ text(wide?label.toUpperCase()+' RESULTS':'OVERALL PODIUM',20,44,w-260,23,true,white);
+ text(stamp,w-20,17,200,9,false,white,'right');
+ text(rows.length+' teams   /   '+recorded+' of '+slots+' recorded'+(pure?'   /   HH:MM:SS':''),w-20,46,230,10,true,white,'right');
+ if(wide){
+   const x=222,span=600/(stageNames.length+1);
+   box(20,77,802,19,navy);box(20,96,802,18,light);
+   text('OVERALL STANDINGS',25,87,190,10,true,white);
+   const th=['Pos','No.','Team'],xx=[25,55,92];
+   th.forEach((v,i)=>text(v,xx[i],105,100,9,true,grey));
+   const rh=Math.min(20,399/teams.length);
+   teams.forEach((r,i)=>{
+     const y=114+i*rh;
+     box(20,y,802,rh,i%2?light:'#fafcfd');
+     if(r.place&&r.place<=3&&label==='Final')box(20,y,30,rh,medal[r.place-1]);
+     [r.place??'—',r.number,r.d.name].forEach((v,k)=>text(v,xx[k],y+rh/2,[27,34,125][k],9,true));
+   });
+   [...stageNames,'COMBINED'].forEach((name,j)=>{
+     const left=x+j*span,last=j===stageNames.length;
+     box(left,77,span,19,last?teal:j?navy:grey);center(name,left+span/2,87,span,10,true,white);
+     if(last)box(left,114,span,teams.length*rh,mint);
+     box(left,96,1,18+teams.length*rh,'#b7cdd9');
+     headings.forEach((v,k)=>{
+       const mid=left+(k+.5)*span/3;
+       center(last&&k===2&&pure?'Final time':v,mid,105,span/3-3,9,true,grey);
+       teams.forEach((r,i)=>center((last?r.combined:r.detail[start+j])[k],mid,114+(i+.5)*rh,span/3-3,9,k===2,k===2?teal:navy));
+     });
+   });
+ }else{
+   const top=rows[0];
+   teams.forEach((r,i)=>{
+     const y=88+i*221,color=medal[r.place-1],gap=r.total-top.total;
+     const comparable=pure&&r.finishes===top.finishes&&r.dnfs===top.dnfs;
+     box(24,y,547,55,navy);box(24,y,60,55,color);
+     center('0'+r.place,54,y+28,50,29);
+     text(['CHAMPION','SECOND PLACE','THIRD PLACE'][r.place-1]+'   /   #'+r.number,96,y+14,300,10,true,color);
+     text(r.d.name,96,y+36,309,19,true,white);
+     text(r.combined[2],558,y+22,142,21,true,white,'right');
+     text(comparable&&gap>0?'+'+time(gap)+' BEHIND':pure?'FINAL TIME':'TOTAL POINTS',558,y+42,142,9,true,color,'right');
+     const lines=[['Stage',...headings],...stageNames.map((name,k)=>[name,...r.detail[start+k]]),['Combined',...r.combined]];
+     const rh=146/lines.length;
+     lines.forEach((line,j)=>{
+       const last=j===lines.length-1;
+       box(24,y+55+j*rh,547,rh,last?mint:light);
+       line.forEach((v,k)=>text(v,[37,255,399,558][k],y+55+(j+.5)*rh,125,j?13:10,!j||last||!k||k===3,!j?grey:k===3?teal:navy,k?'right':'left'));
+     });
+   });
+ }
+ text(full.checkUnits?'Review missing penalty units before publishing.':pure?'Raw time + penalty = adjusted time. Combined totals include all scored stages. DNS adds no time.':'Stage points and positions follow the selected event scoring rules.',20,h-60,w-40,10,true);
+ text(pure?'DNF uses the stage cutoff as the base. Penalty includes missed gates. A DNF is not a timed finish.':'Taps count recorded penalties. Combined points include all scored stages.',20,h-44,w-40,9,false,grey);
+ text(pure?'Rank by finishes, then DNFs, lower time, more gates and fewer taps.':'BS-ARA   /   MAIN CONTROL',20,h-23,w-115,9,true,teal);
+ text(number+' / '+count,w-20,h-23,80,9,true,grey,'right');
+}
+function a4Document(pages,draw,event,stamp,full=null,mode=''){
+ const wide=mode==='detail',dims=wide?'842 595':'595 842';
  const encoder=new TextEncoder(),chunks=[],offsets=[0];
  let size=0;
  function add(x){const bytes=typeof x==='string'?encoder.encode(x):x;chunks.push(bytes);size+=bytes.length}
@@ -1560,7 +1640,7 @@ function a4Document(pages,draw,event,stamp,full=null){
  add('%PDF-1.4\n');
  obj(1,'<< /Type /Catalog /Pages 2 0 R >>\nendobj');
  obj(2,'<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>\nendobj');
- const c=document.createElement('canvas');c.width=1785;c.height=2526;
+ const c=document.createElement('canvas');c.width=wide?2526:1785;c.height=wide?1785:2526;
  const ctx=c.getContext('2d');ctx.scale(3,3);
  const navy='#132d48',teal='#00675d',grey='#455c72';
  function box(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
@@ -1569,6 +1649,8 @@ function a4Document(pages,draw,event,stamp,full=null){
    ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(String(v),x,y,w);
  }
  pages.forEach((sections,i)=>{
+   if(mode)paintStandings(sections,full,event,stamp,box,text,i+1,pages.length,wide);
+   else{
    box(0,0,595,842,'white');box(24,24,547,4,teal);
    text(event,25,46,345,12,true,teal);text(stamp,569,46,190,9,false,grey,'right');
    text(full?full.label+' results':draw?'Stage draw list':'Stage results',24,73,390,23,true);
@@ -1590,8 +1672,9 @@ function a4Document(pages,draw,event,stamp,full=null){
      text(full.checkUnits?'Provisional • Review penalties with missing units before publishing.':full.pure?'More finishes rank first, then more DNFs, then lower time. DNS adds no time.':'DNF and DNS follow the selected scoring format.',25,812,545,9,false,grey);
    }else text(draw?'Order follows the saved draw. Check any rank differences with Race Control before starting.':'DNF uses the cutoff plus missed gates and penalties. DNS has no time. Pending results are provisional.',25,801,543,9,false,grey);
    text('BS-ARA   /   MAIN CONTROL',25,full?829:819,310,8,true,teal);text((i+1)+' / '+pages.length,569,full?829:819,90,9,true,grey,'right');
-   const id=3+3*i,stream='q\n595 0 0 842 0 0 cm\n/Img Do\nQ\n';
-   obj(id,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Img '+(id+1)+' 0 R >> >> /Contents '+(id+2)+' 0 R >>\nendobj');
+   }
+   const id=3+3*i,stream='q\n'+dims.replace(' ',' 0 0 ')+' 0 0 cm\n/Img Do\nQ\n';
+   obj(id,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+dims+'] /Resources << /XObject << /Img '+(id+1)+' 0 R >> >> /Contents '+(id+2)+' 0 R >>\nendobj');
    const jpg=Uint8Array.from(atob(c.toDataURL('image/jpeg',.96).split(',')[1]),ch=>ch.charCodeAt(0));
    obj(id+1,'<< /Type /XObject /Subtype /Image /Width '+c.width+' /Height '+c.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream');
    add(jpg);add('\nendstream\nendobj\n');obj(id+2,'<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream\nendobj');
@@ -1808,13 +1891,28 @@ function overallReport(view){
        return [rank??'—',r.number,r.d.name,...r.cells.slice(start,start+3),pure?(r.dns===stages.length||!r.complete?'—':formatRaceDuration(r.added)):r.penalties,total];
      })});
  }
- return {groups,label,pure,recorded,slots,checkUnits};
+ rows.forEach((row,i)=>{
+   row.place=row.complete?BS28_SCORING.overallRank(rows,i,format):null;
+   const duration=n=>(n<0?'−':'')+formatRaceDuration(Math.abs(n));
+   row.detail=stages.map(s=>{
+     const r=view.results?.[row.id]?.[s];
+     if(!r)return ['—','—','Pending'];
+     const score=snapshotStagePoints(view,row.id,s);
+     if(!pure)return [r.status.toUpperCase(),totalPenaltyTaps(row.id,s,view.penalties?.[row.id]?.[s]||[]),score];
+     if(r.status==='dns')return ['DNS','—','DNS'];
+     const dnf=r.status==='dnf',base=dnf?Number(view.cutoffs[s]):r.ms;
+     return [dnf?'DNF':duration(base),duration(score-base),duration(score)];
+   });
+   row.combined=!row.complete?['—','—','Pending']:!pure?[row.finishes+' finished',row.penalties,row.total]:
+     row.dns===stages.length?['DNS','—','DNS']:[row.dnfs?'DNF':duration(row.time),duration(row.added),duration(row.total)];
+ });
+ return {groups,label,pure,recorded,slots,checkUnits,rows,stages};
 }
 
 let lastReportURL=null;
-async function exportA4(draw,overall=false){
+async function exportA4(draw,overall=false,mode=''){
  if($('drawPDF').disabled||$('resultPDF').disabled)return;
- $('fullPDF').disabled=$('drawPDF').disabled=$('resultPDF').disabled=true;
+ $('detailPDF').disabled=$('podiumPDF').disabled=$('fullPDF').disabled=$('drawPDF').disabled=$('resultPDF').disabled=true;
  $('pdfLinks').replaceChildren();
  if(lastReportURL){const previous=lastReportURL;setTimeout(()=>URL.revokeObjectURL(previous),60000);lastReportURL=null}
  const event=activeEventId(),ref=dbRef,note=$('pdfNote');
@@ -1829,8 +1927,8 @@ async function exportA4(draw,overall=false){
    if(!raw.drivers||!raw.cutoffs)throw Error('Incomplete event. Check your connection and retry.');
    const verified=normalizeData(raw);
    const full=overall?overallReport(verified):null;
-   const groups=full?full.groups:reportSections(draw,verified),pages=[[]];let used=0;
-   for(const g of groups){
+   const groups=full?full.groups:reportSections(draw,verified),pages=mode?standingsPages(full,mode):[[]];let used=0;
+   if(!mode)for(const g of groups){
      for(let a=0;a<g.rows.length;a+=34){
        const rows=g.rows.slice(a,a+34),cost=50+rows.length*18;
        if(used+cost>680){pages.push([]);used=0}
@@ -1838,9 +1936,9 @@ async function exportA4(draw,overall=false){
      }
    }
    const stamp=new Date().toLocaleString('en-GB',{timeZone:'Asia/Kuching',dateStyle:'medium',timeStyle:'short'})+' MYT';
-   const pdf=a4Document(pages,draw,event,stamp,full);
+   const pdf=a4Document(pages,draw,event,stamp,full,mode);
    const link=document.createElement('a'),url=URL.createObjectURL(pdf);
-   link.href=url;link.download=event+(full?'-'+full.label+'-Full-Results':draw?'-Draw':'-Results')+'.pdf';
+   link.href=url;link.download=event+(mode==='podium'?'-Podium':mode==='detail'?'-'+full.label+'-Detailed-Results':full?'-'+full.label+'-Full-Results':draw?'-Draw':'-Results')+'.pdf';
    lastReportURL=url;
    const preview=document.createElement('a');
    preview.href=url;preview.target='_blank';preview.rel='noopener';preview.textContent='Open PDF';
@@ -1852,8 +1950,10 @@ async function exportA4(draw,overall=false){
    link.click();
    note.textContent=full?full.label+' PDF • '+full.recorded+' / '+full.slots+' recorded'+(full.checkUnits?' • Check missing penalty units.':''):groups.some(g=>g.mismatch)?'Check the draw. Corrected ranks differ from the saved Marshal order. The PDF follows Marshal.':'PDF ready • '+stamp;
   }catch(e){note.textContent=e.message}
- finally{$('fullPDF').disabled=$('drawPDF').disabled=$('resultPDF').disabled=false}
+ finally{$('detailPDF').disabled=$('podiumPDF').disabled=$('fullPDF').disabled=$('drawPDF').disabled=$('resultPDF').disabled=false}
 }
+$('detailPDF').onclick=()=>exportA4(false,true,'detail');
+$('podiumPDF').onclick=()=>exportA4(false,true,'podium');
 $('fullPDF').onclick=()=>exportA4(false,true);
 $('drawPDF').onclick=()=>exportA4(true);
 $('resultPDF').onclick=()=>exportA4(false);
