@@ -1262,6 +1262,7 @@ body.marshal-view #marshalConnectionFields #publicResultsLink {display:none!impo
 
 <div class="row timer-selectors"><div><label for="stageSelect">SS</label><select id="stageSelect"></select></div><div><label for="driver">DRIVER</label><select id="driver"></select></div></div>
 
+<div style="padding:8px 0"><div role="status" id="directStatus" style="font-size:14px;margin-bottom:6px"></div><button id="directRetry" type="button" style="width:100%;min-height:44px">Reconnect Marshal</button></div>
 <div id="runInfo" class="muted">Ready</div>
 <div id="bs28CatchupAssignments" class="bs28-catchup-banner" style="display:none" role="status" aria-live="polite"></div>
 <div id="bs28AssignmentNotice" role="status" aria-live="polite" style="display:none;padding:10px 12px;margin:9px 0;border:1px solid #3cbb83;border-radius:10px;background:#113426;color:#d1ffe5;font-weight:700"></div>
@@ -2970,7 +2971,7 @@ function bs28RenderMarshal(){
   $('markDns').disabled=!startReady||!!result(driverId,stage);
   $('prepareManual').disabled=!startReady;
  }
- if(!canStart&&ready&&!running&&!pendingRun)$('runInfo').textContent='Stage '+current+' is CLOSED or not yet authorized. Wait for Main Control to OPEN it.';
+ if(!canStart&&ready&&!running&&!pendingRun)$('runInfo').textContent=directProblem()||('Check that '+current+' is open and assigned to your group.');
  const host=$('bs28RunningOrder');if(host){
   const savedDraw=ready?plan.orders?.[stageGroupId]?.[current]:null;
   const order=Array.isArray(savedDraw?.order)?savedDraw.order.map(String):(savedDraw?.order&&typeof savedDraw.order==='object'?Object.keys(savedDraw.order).sort((a,b)=>Number(a)-Number(b)).map(k=>String(savedDraw.order[k])):[]);
@@ -3093,7 +3094,7 @@ async function bs28ReleaseUnstartedStageLock(id,si){
 
 async function bs28ValidateStart(id,si){
  if(!bs28IsActive())return true;
- if(!marshalLinkMode||marshalAccessRevoked||!online||!connectedToServer||!app||!auth?.currentUser||navigator.onLine===false){alert('V28: Marshal link must be OPEN and Firebase ONLINE before START.');return false}
+ if(!marshalLinkMode||marshalAccessRevoked||!online||!connectedToServer||!app||!auth?.currentUser||navigator.onLine===false){alert(directProblem()||'Check the Marshal connection before starting.');return false}
  try{
   const eid=activeEventId(),snap=await app.database().ref('events/'+eid+'/groupRotationV28').once('value'),p=snap.val(),st=bs28Core.ss(si),groupId=p?.stageOwners?.[st],g=p?.groups?.[groupId];
   const gate=(await app.database().ref('marshalAccessControl/'+eid+'/enabled').once('value')).val();
@@ -3302,6 +3303,70 @@ $('bs28NextGroup')?.addEventListener('change',e=>{
  bs28RenderMarshal();
 });
 $('bs28SwitchButton')?.addEventListener('click',bs28SelectSS);
+
+// The marshal connects to Firebase independently of the organiser's browser.
+let directChecking=false,directHint='',directRetryAt=0;
+function directProblem(){
+ if(!marshalLinkMode||!marshalLinkToken)return 'Open the full Marshal link copied from Main Control.';
+ if(marshalAccessRevoked)return 'Marshal access is closed or the link is invalid. Ask the organiser for the current link.';
+ if(navigator.onLine===false)return 'This phone is offline. Restore mobile data or Wi-Fi.';
+ if(!String(marshalName||localStorage.getItem(marshalNameKey)||'').trim())return 'Enter and save your marshal name.';
+ if(connecting)return 'Connecting this phone to Firebase…';
+ if(!app||!auth?.currentUser)return 'This phone needs a Firebase sign-in.';
+ if(!online||!dbRef||!connectedToServer)return 'This phone is waiting for Firebase. Check mobile data or Wi-Fi.';
+ if(!marshalSessionVerified||!marshalGateRef)return 'Waiting for Marshal access verification.';
+ if(bs28IsActive()&&!bs28IsFirebaseLive())return 'Waiting for the group, results and stage locks.';
+ return '';
+}
+function directStatus(){
+ const info=$('directStatus'),retry=$('directRetry');
+ const problem=directProblem();
+ const msg=directChecking?'Checking Firebase…':directHint||problem||'Connected to Firebase • Main Control may be offline.';
+ if(info.textContent!==msg)info.textContent=msg;
+ info.style.color=directHint||problem?'#ffcf88':'#86efbc';
+ retry.disabled=!!(directChecking||connecting||!marshalLinkMode||!marshalLinkToken||marshalAccessRevoked||navigator.onLine===false||savingResult);
+ retry.textContent=online&&connectedToServer?'Check Marshal Connection':'Reconnect Marshal';
+}
+async function directRetry(auto=false){
+ if(directChecking||connecting||!marshalLinkMode||!marshalLinkToken||marshalAccessRevoked||navigator.onLine===false||savingResult)return;
+ if(auto&&(Date.now()<directRetryAt||!directProblem()||running||pendingRun))return;
+ if(!String(marshalName||localStorage.getItem(marshalNameKey)||'').trim())return directStatus();
+ directRetryAt=Date.now()+12000;
+ directChecking=true;directHint='';directStatus();
+ try{
+  if(activeEventId()!==marshalRequestedEvent)throw Error('Event changed. Check the original Marshal link.');
+  if(app)app.database().goOnline();
+  if(!online||!auth?.currentUser||!dbRef){
+    if(running||pendingRun||localStageLock)throw Error('Keep this run open. Restore the original connection before starting another driver.');
+    if(online)throw Error('Sign-in lost. Keep any pending results and check the current event link.');
+    if(typeof firebase==='undefined')throw Error('Firebase did not load. Check internet and reopen the link only when no run or save is pending.');
+    await connectFirebase({automatic:true,passwordless:true});
+    return;
+  }
+  if(!connectedToServer||!marshalGateRef)return;
+  const eid=activeEventId(),bound=dbRef,gate=marshalGateRef;
+  const [access,session]=await Promise.all([app.database().ref('marshalAccessControl/'+eid+'/enabled').get(),gate.get()]);
+  if(!sameEvent(eid,bound)||gate!==marshalGateRef||!connectedToServer||marshalAccessRevoked)return;
+  if(access.val()!==true||session.val()?.enabled!==true||session.val()?.token!==marshalLinkToken)
+    throw Error('Access not confirmed. Check the current Marshal link with the organiser.');
+  marshalSessionVerified=true;
+  if(!running&&!pendingRun&&!savingResult){
+    bs28StartListeners();
+    if(hasPendingForEvent(eid))await flushPending();
+    else if(bs28IsActive()&&!bs28IsFirebaseLive())$('bs28RefreshStageBoard')?.click();
+  }
+ }catch(e){directHint='Connection check failed. '+e.message}
+ finally{directChecking=false;directStatus()}
+}
+$('directRetry').onclick=()=>directRetry();
+function directResume(){
+ directHint='';directStatus();
+ if(!document.hidden&&navigator.onLine!==false&&(!online||!connectedToServer))void directRetry(true);
+}
+window.addEventListener('online',directResume);
+window.addEventListener('offline',()=>{directHint='';directStatus()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)directResume()});
+directStatus();setInterval(directStatus,2500);
 
 window.BS28_MARSHAL_READY=true;window.BS28_MARSHAL_VERSION="28.7.15";
 setInterval(()=>{if(bs28IsActive()){
