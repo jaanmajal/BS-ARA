@@ -537,7 +537,7 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
 
 
 <section class="card" id="manualInputPanel"><details data-main-section open><summary>MANUAL INPUT RACE CONTROL</summary><p class="muted" style="font-size:12px;line-height:1.5">Organiser-only result entry. Enter the official time or status and penalty tap counts without starting the stopwatch or using the Marshal page. Existing results require confirmation before replacement.</p><div class="row"><div><label for="manualStageSelect">Special Stage</label><select id="manualStageSelect"></select></div><div><label for="manualDriverSelect">Driver</label><select id="manualDriverSelect"></select></div></div><div class="row"><div><label for="manualStatus">Result status</label><select id="manualStatus"><option value="finish">FINISH</option><option value="dnf">DNF</option><option value="dns">DNS</option></select></div><div id="manualTimeField"><label for="manualTime">Finish time (hh:mm:ss)</label><input id="manualTime" type="text" placeholder="00:02:14" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-describedby="manualTimeHelp"><small id="manualTimeHelp" class="muted">Enter 00:02:14 or type 000214 for 2 minutes 14 seconds.</small></div></div><div id="manualDnfGateField" class="manual-dnf-gates" style="display:none"><label for="manualGatesCleared">Gates successfully cleared (DNF)</label><input id="manualGatesCleared" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="Enter gates cleared"><small class="muted">Required for DNF scoring, except SORRCA 2024 which uses its Progress rule.</small></div><div class="manual-penalty-wrap"><div class="flex"><strong>Penalty taps</strong><span class="pill" id="manualPenaltyTapTotal">0 taps</span></div><div id="manualPenaltyInputs" class="manual-penalty-grid"><div class="muted">Select a driver and stage.</div></div><div id="manualPenaltySummary" class="muted" style="margin-top:7px"></div></div><div class="row"><button id="manualSaveResult" class="primary save-result" type="button">SAVE MANUAL RESULT</button></div><div id="manualEntryFeedback" class="muted" role="status" aria-live="polite"></div><div id="manualStatusMessage" class="muted" aria-live="polite"></div><button id="prepareManual" type="button" class="hidden" aria-hidden="true" tabindex="-1">Legacy manual review</button></details></section>
-<section class="card" id="mainDriverRegistration"><details data-main-section=""><summary>1. DRIVER REGISTRATION</summary><div id="regInfo" hidden><p id="regInfoText"></p><button type="button" id="resizeTeam">Change team size</button></div><div class="row"><input id="num" type="hidden"><input id="name" placeholder="Driver / Team Name" aria-label="Driver or team name" autocomplete="name"><button id="add" type="button">Register driver</button></div><div class="scroll"><table><thead><tr><th>Race #</th><th>Driver / Team</th><th>Action</th></tr></thead><tbody id="roster"></tbody></table></div></details></section>
+<section class="card" id="mainDriverRegistration"><details data-main-section=""><summary>1. DRIVER REGISTRATION</summary><div id="regInfo" hidden><p id="regInfoText"></p><button type="button" class="primary" style="width:100%;margin-bottom:12px" id="resizeTeam">Change Registration Format</button></div><div class="row"><input id="num" type="hidden"><input id="name" placeholder="Driver / Team Name" aria-label="Driver or team name" autocomplete="name"><button id="add" type="button">Register driver</button></div><div class="scroll"><table><thead><tr><th>Race #</th><th>Driver / Team</th><th>Action</th></tr></thead><tbody id="roster"></tbody></table></div></details></section>
 <section class="card" id="penaltyPanel"><details data-main-section=""><summary>2. PENALTIES SETUP</summary><div class="flex"><span class="pill">All SS</span></div><p class="muted">Applies to all SS. Changes affect future taps only.</p><div id="pureTimeAttackDnfSettings" class="hidden" style="margin:10px 0;padding:10px;border:1px solid #425572;border-radius:10px;background:#101a2b"><label for="dnfUnclearedGateMinutes">Unfinished gate penalty (minutes per uncleared gate)</label><input id="dnfUnclearedGateMinutes" data-admin-control type="number" min="0" max="999" step="0.01" value="8"><small style="display:block;margin-top:5px">Global setting for all Special Stages. Applied only to DNF results in Pure Time Attack.</small></div><h3 style="font-size:15px;margin:14px 0 8px">SHARED PENALTY TYPES</h3><div class="row"><div><label>Penalty type name</label><input id="penaltyName" data-admin-control="" placeholder="e.g. Gate violation"></div><div><label>Point deduction per tap</label><input id="penaltyPoints" data-admin-control="" type="number" step="1" min="0" max="9999" value="5" inputmode="numeric"></div><button id="addPenaltyType" class="primary" data-admin-control="">+ Add penalty type</button><button id="applyFinalPenaltyPreset" type="button" data-admin-control="">Apply Format Preset</button></div><div class="scroll"><table><thead><tr><th>Penalty type</th><th>Points deducted each</th><th>Actions</th></tr></thead><tbody id="penaltyRulesBody"></tbody></table></div></details></section>
 <section class="card" id="stageGateSetup"><details data-main-section=""><summary>3. STAGE SETUP</summary><p class="muted stage-setup-note">Only unused stages can be removed.</p><div id="stageSetupRows" class="stage-setup-rows"></div><div class="stage-setup-actions"><button id="addStage" class="primary">+ Add SS</button><button id="removeStage" class="warn" aria-describedby="removeStageReason">− Remove last SS</button><button id="saveStageSetupAll" class="start" data-admin-control="">Save Changes</button></div><p id="removeStageReason" class="muted" role="status" aria-live="polite"></p></details></section>
 <section class="card bs28-section" id="bs28Panel" aria-label="Group rotation control">
@@ -773,7 +773,7 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
 
 
 
-<footer>© TEC-ARTS CRAWLER • RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · V29 · HH:MM:SS</footer><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script>
+<footer>© TEC-ARTS CRAWLER • RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · V29.1 · HH:MM:SS</footer><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script>
 (()=>{'use strict';
 let resultsAccessSaving=false;
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
@@ -1414,40 +1414,53 @@ function memberSlots(v,id){
 }
 function sizeLocked(v){
  const plan=v.groupRotationV28;
- return !!(v.results&&Object.values(v.results).some(bs28HasStoredValue)||plan?.enabled||plan?.phase&&plan.phase!=='SETUP'||Object.values(v.drawLocks||{}).some(Boolean));
+ const recorded=tree=>Object.values(tree||{}).some(stages=>Object.values(stages||{}).some(bs28HasStoredValue));
+ return !!(recorded(v.results)||recorded(v.penalties)||plan?.scoringFormatLockedAt||plan?.enabled||plan?.phase&&plan.phase!=='SETUP'||Object.values(v.drawLocks||{}).some(Boolean));
 }
 function registrationUI(){
  const team=teamEvent(data),solo=data.registration?.mode==='solo';
  $('mainDriverRegistration').querySelector('summary').textContent=team?'1. TEAM REGISTRATION':'1. DRIVER REGISTRATION';
  $('name').placeholder=team?'Team name':solo?'Driver name':'Driver / Team Name';
  $('add').textContent=team?'Register team':'Register driver';
- $('regInfo').hidden=!team;
- if(team){
-   $('regInfoText').textContent='Teams of '+teamSize(data)+' · Register the team first, then tap Members to add optional names.';
-   $('resizeTeam').hidden=sizeLocked(data)||!!running||!!pendingRun;
- }
+ $('regInfo').hidden=false;
+ const locked=sizeLocked(data)||!!running||!!pendingRun||controlRunPendingSave;
+ const label=team?'Team of '+teamSize(data):solo?'Solo driver':'Legacy driver / team';
+ $('regInfoText').textContent='Registration format · '+label+(locked?' · Locked after race activity.':'')+
+   (team?' Tap Members to edit optional names.':'');
+ $('resizeTeam').hidden=locked;
 }
 function installRegistration(){
  const dialog=document.createElement('dialog');
  dialog.style.cssText='background:#152038;color:white;width:min(94vw,480px);max-height:86vh;overflow:auto;box-sizing:border-box;border:1px solid #547698;border-radius:16px';
- dialog.innerHTML='<h2 id="regTitle"></h2><p id="regHint"></p><div id="regFields"></div><p id="regError" role="alert"></p><div class="row"><button type="button" id="regCancel">Cancel</button><button type="button" class="primary" id="regSave">Save</button></div>';
+ dialog.innerHTML='<h2 id="regTitle"></h2><p id="regHint"></p><div id="regModeBox" hidden><label for="regMode">Registration format</label><select id="regMode"><option value="solo">Solo driver</option><option value="team">Team</option></select></div><div id="regFields"></div><p id="regPreview" class="muted"></p><p id="regError" role="alert"></p><div class="row"><button type="button" id="regCancel">Cancel</button><button type="button" class="primary" id="regSave">Save</button></div>';
  document.body.append(dialog);
  let edit=null,saving=false;
  function begin(id){
-   if(!teamSize(data)||saving)return;
+   if(saving||(id?!teamSize(data):sizeLocked(data)||running||pendingRun||controlRunPendingSave))return;
    const d=data.drivers[id],size=teamSize(data);
    if(id&&!d)return;
-   edit={id,size,ref:dbRef,event:activeEventId(),names:id?memberSlots(data,id):[],num:d?.num};
-   $('regTitle').textContent=id?'#'+d.num+' · '+d.name:'Change team size';
-   $('regHint').textContent=id?'Names are optional. Named members appear in public team details, registration and podium PDFs, and individual Lucky Draw. Keep each person in the same slot.':'Applies to every team before racing. Remove names from unused slots first.';
+   edit={id,size,original:clone(data.registration||null),ref:dbRef,event:activeEventId(),names:id?memberSlots(data,id):[],num:d?.num};
+   $('regTitle').textContent=id?'#'+d.num+' · '+d.name:'Change Registration Format';
+   $('regHint').textContent=id?'Names are optional. Named members appear in public team details, registration and podium PDFs, and individual Lucky Draw. Keep each person in the same slot.':'Event '+edit.event+' · Each entry keeps its race number and name. Switching to Team creates one team per entry.';
+   $('regModeBox').hidden=!!id;
+   $('regMode').value=teamEvent(data)?'team':'solo';
+   $('regSave').textContent=id?'Save':'Save format';
    $('regFields').replaceChildren();$('regError').textContent='';
-   (id?edit.names:[size]).forEach((value,i)=>{
+   (id?edit.names:[size||edit.original?.size||3]).forEach((value,i)=>{
      const label=document.createElement('label'),input=document.createElement('input');
      label.textContent=id?'Driver '+(i+1):'Team size (2–99)';
      input.type=id?'text':'number';input.value=value;input.maxLength=80;
      if(!id){input.min=2;input.max=99}
      label.append(input);$('regFields').append(label);
    });
+   function preview(){
+     const team=$('regMode').value==='team';
+     $('regFields').hidden=!id&&!team;
+     $('regPreview').textContent=id?'':team?'Each team shares one stopwatch and combined penalties. Saved member names will appear in public team details.':'One driver per entry. Saved member names stay on file and are hidden in Solo mode.';
+   }
+   $('regMode').onchange=()=>{$('regError').textContent='';preview()};
+   $('regFields').oninput=()=>{if(!saving)$('regError').textContent=''};
+   preview();
    dialog.showModal();dialog.scrollTop=0;
  }
  $('resizeTeam').onclick=()=>begin('');
@@ -1456,24 +1469,28 @@ function installRegistration(){
  dialog.oncancel=e=>{if(saving)e.preventDefault()};
  $('regSave').onclick=async()=>{
    if(saving||!edit)return;
-   const {id,size,ref,event,names,num}=edit;
+   const {id,size,ref,event,names,num,original}=edit;
    const ready=()=>online&&connectedToServer&&navigator.onLine&&auth?.currentUser&&controlSessionOwner&&ref&&sameEvent(event,ref)&&!hasPendingForEvent(event)&&!flushing&&!savingResult&&!busy;
    try{
      if(!ready())throw Error('Connect as active Main Control, finish syncing and reopen this editor.');
      const values=Array.from($('regFields').querySelectorAll('input'),x=>x.value.trim());
      const n=Number(values[0]);
-     if(!id&&(!Number.isInteger(n)||n<2||n>99))throw Error('Choose a whole team size from 2 to 99.');
-     saving=true;$('regSave').disabled=true;
+     const mode=$('regMode').value;
+     if(!id&&mode==='team'&&(!Number.isInteger(n)||n<2||n>99))throw Error('Choose a whole team size from 2 to 99.');
+     if(!id&&original?.mode===mode&&(mode==='solo'||size===n)){dialog.close();return}
+     saving=true;$('regSave').disabled=$('regCancel').disabled=$('regMode').disabled=true;
+     $('regError').textContent='Checking event…';
      if(!id){
-       const locks=(await app.database().ref('stageLocks/'+event).once('value')).val()||{};
-       if(running||pendingRun||Object.values(locks).some(l=>l?.status==='running'))throw Error('Team size is locked during racing.');
+       const [locks,session]=await Promise.all(['stageLocks','controlSessions'].map(async path=>(await app.database().ref(path+'/'+event).once('value')).val()||{}));
+       if(session.activeSessionId!==controlSessionId)throw Error('Reconnect as active Main Control first.');
+       if(running||pendingRun||controlRunPendingSave||session.runActive||Object.values(locks).some(l=>l?.status==='running'))throw Error('Registration format is locked during racing.');
      }
      if(!ready())throw Error('Event changed. Reopen the editor.');
      const target=id?ref.child('registration'):ref;
      const tx=await target.transaction(current=>{
        if(!current||!ready())return;
        const reg=id?current:current.registration;
-       if(reg?.mode!=='team'||reg.size!==size)return;
+       if(id&&(reg?.mode!=='team'||reg.size!==size))return;
        if(id){
          if(data.drivers[id]?.num!==num||!sameValue(names,memberSlots({registration:reg},id)))return;
          const members={...reg.members},slots={};
@@ -1481,17 +1498,21 @@ function installRegistration(){
          if(Object.keys(slots).length)members[id]=slots;else delete members[id];
          return {...reg,members};
        }
-       if(running||pendingRun||sizeLocked(current)||Object.values(reg.members||{}).some(g=>Object.keys(g||{}).some(k=>Number(k.slice(1))>n)))return;
-       return {...current,registration:{...reg,size:n}};
+       if(running||pendingRun||controlRunPendingSave||sizeLocked(current)||!sameValue(reg||null,original))return;
+       if(mode==='team'&&Object.values(reg?.members||{}).some(g=>Object.keys(g||{}).some(k=>Number(k.slice(1))>n)))return;
+       // Compare the complete event in the transaction to catch concurrently saved runs.
+       const next={...reg,mode};
+       if(mode==='team')next.size=n;
+       return {...current,registration:next};
      },undefined,false);
      if(!tx.committed)throw Error('Save blocked. Check for changed names, a locked race or occupied slots. Reopen to refresh.');
      if(sameEvent(event,ref)){
        const after=tx.snapshot.val();
        data.registration=id?after:after.registration;
-       persist();render();setMsg(id?'Members saved for #'+num:'Team size saved.');
+       persist();render();setMsg(id?'Members saved for #'+num:'Registration format saved for '+event+' · '+(mode==='team'?'Team of '+n:'Solo driver'));
      }
      dialog.close();
-   }catch(err){$('regError').textContent=err.message}finally{saving=false;$('regSave').disabled=false}
+   }catch(err){$('regError').textContent=err.message}finally{saving=false;$('regSave').disabled=$('regCancel').disabled=$('regMode').disabled=false}
  };
 }
 
