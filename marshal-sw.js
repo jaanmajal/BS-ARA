@@ -4,7 +4,7 @@
 */
 'use strict';
 const CACHE_PREFIX='bsara-marshal-shell-';
-const CACHE_NAME=CACHE_PREFIX+'v1';
+const CACHE_NAME=CACHE_PREFIX+'v2';
 const CORE_FILES=[
  './marshal.html',
  './mobile/app.css',
@@ -19,7 +19,10 @@ const CORE_FILES=[
  './firebase-config.js',
  './logo.png',
  './mobile/marshal192.png',
- './mobile/marshal512.png'
+ './mobile/marshal512.png',
+ 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js',
+ 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js',
+ 'https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js'
 ];
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
@@ -40,8 +43,8 @@ self.addEventListener('fetch',event=>{
  if(request.method!=='GET')return;
  const url=new URL(request.url);
  const scope=new URL(self.registration.scope);
- if(url.origin!==scope.origin)return;
- if(!url.pathname.startsWith(scope.pathname))return;
+ const firebaseSdk=url.origin==='https://www.gstatic.com'&&url.pathname.startsWith('/firebasejs/10.12.5/');
+ if(!firebaseSdk&&(url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname)))return;
  const isDocument=request.mode==='navigate'||request.destination==='document';
  event.respondWith((async()=>{
   const cache=await caches.open(CACHE_NAME);
