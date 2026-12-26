@@ -492,7 +492,8 @@ function start(root,event,control){
    const holds=rows.filter(r=>r.status==='held');
    const holdList=holds.length?'<details><summary>Unsubmitted reservations ('+holds.length+')</summary><small>These places are held while drivers complete the form. No review needed.</small>'+
      holds.map(r=>'<p>'+esc(r.id)+' · Expires '+esc(new Date(r.until).toLocaleString())+'</p>').join('')+'</details>':'';
-   const pendingCount=rows.filter(r=>r.status==='pending').length;
+   const needsReview=r=>r.status==='pending'||r.status==='syncing';
+   const pendingCount=rows.filter(needsReview).length;
    control?.reviewCount?.(pendingCount);
    const confirmed=rows.filter(r=>r.status==='approved');
    let walk='';
@@ -500,7 +501,12 @@ function start(root,event,control){
      const total=rows.length+Number(response.manualAtPublish||0);
      walk=total>=1000||(c.max&&total>=c.max)?'<p class="warn">All places are taken or held. Refresh before collecting payment.</p>':button('walk','+ Walk-in',true);
    }
-   const entries=rows.filter(r=>r.status!=='held').sort((a,b)=>Number(b.status==='pending')-Number(a.status==='pending'));
+   function groupField(r){
+     if(!['pending','syncing'].includes(r.status))return '';
+     const groups=control?.approvalGroups?.(r)||[];
+     return groups.length?'<label>Late entry · Assign group<select data-late><option value="">Choose group</option>'+groups.map(id=>'<option value="'+esc(id)+'">Group '+esc(id)+'</option>').join('')+'</select></label><small>Joins the end of the current queue. Completed stages require catch-up.</small>':'';
+   }
+   const entries=rows.filter(r=>r.status!=='held').sort((a,b)=>Number(needsReview(b))-Number(needsReview(a)));
    screen('<small class="eyebrow">'+esc(c.name)+'</small><h1>Registration centre</h1>'+(message?'<p role="status" class="flag">'+esc(message)+'</p>':'')+
    '<div class="stats">'+metric('Pending review',pendingCount)+metric('Approved',confirmed.length)+metric('Checked in',confirmed.filter(r=>r.arrived).length)+metric('Received',money(confirmed.filter(r=>r.paid).length*c.fee))+'</div><small>Online + walk-ins · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
    (demo?'':'<div class="cardBox"><div class="space"><b>Capacity</b><span>'+esc(c.max||'No custom limit')+' '+(c.size>1?'teams':'drivers')+'</span></div>'+button('editSettings','Edit settings')+'</div>')+
@@ -511,7 +517,7 @@ function start(root,event,control){
    entries.map(r=>'<section class="entryRow"><small>'+esc(r.id)+(r.walkIn&&r.status==='approved'?' · Walk-in':'')+' · '+status(r)+'</small><h2>'+esc(r.name||'Registration')+'</h2>'+
    (r.name?'<p>'+[r.phone,...(r.members||[])].filter(Boolean).map(esc).join(' · ')+'</p><p class="warn">'+payment(r)+'</p>':'')+
    (r.receipt&&safeUrl(r.receipt)?'<a href="'+safeUrl(r.receipt)+'" target="_blank" rel="noreferrer">Review receipt in Drive ↗</a>':'')+
-   (r.status==='pending'?button('approve:'+r.id,r.method==='QR'?'Verify payment & approve':'Approve entry',true)+button('revise:'+r.id,'Request correction')+button('decline:'+r.id,'Decline and release slot'):'')+
+   groupField(r)+(r.status==='pending'?button('approve:'+r.id,r.method==='QR'?'Verify payment & approve':'Approve entry',true)+button('revise:'+r.id,'Request correction')+button('decline:'+r.id,'Decline and release slot'):'')+
    (r.status==='walkSync'?button('retryWalk:'+r.id,'Retry walk-in sync',true):'')+
    (r.status==='syncing'?button('resume:'+r.id,'Retry roster sync',true):'')+
    (r.status==='approved'&&r.method==='Cash'&&!r.paid?button('paid:'+r.id,'Record cash received'):'')+
@@ -523,7 +529,7 @@ function start(root,event,control){
      const q=deskQuery.trim().toLowerCase();let count=0;
      root.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===deskFilter)));
      entries.forEach((r,i)=>{
-       const match=deskFilter==='all'||r.status===deskFilter||deskFilter==='due'&&r.status==='approved'&&r.method==='Cash'&&!r.paid;
+       const match=deskFilter==='all'||r.status===deskFilter||deskFilter==='pending'&&needsReview(r)||deskFilter==='due'&&r.status==='approved'&&r.method==='Cash'&&!r.paid;
        cards[i].hidden=!(match&&[r.id,r.name,r.phone,r.num?'#'+r.num:'',...(r.members||[])].join(' ').toLowerCase().includes(q));
        if(!cards[i].hidden)count++;
      });
@@ -620,16 +626,47 @@ function start(root,event,control){
          return desk();
        }
        case 'approve':case 'resume':{
-         if(!confirm('Approve '+r.name+'? '+(r.method==='QR'?'Confirm you verified the receipt and payment.':'')))return;
+         const resume=action==='resume';
+         const field=b.closest('.entryRow').querySelector('[data-late]');
+         const group=field?.value,groups=control?.approvalGroups?.(r)||[];
+         if(groups.length&&!group){field?.focus();throw Error(field?'Choose a late-entry group first.':'Race started. Refresh to choose a group.')}
+         if(group&&!groups.includes(group))throw Error('Group changed. Refresh the dashboard.');
+         const question=resume?'Resume roster sync for '+r.name+'? Do not collect payment again.':
+           'Approve '+r.name+'? '+(r.method==='QR'?'Confirm you verified the receipt and payment.':'');
+         if(!confirm(question+(group?' Late entry in Group '+group+'. Completed stages require catch-up.':'')))return;
          control.snapshot();
-         const locked=action==='resume'?r:await api('lock',{id,rev:r.rev});
-         let num;
-         try{num=await control.approve(locked,c)}
-         catch(err){
-           if(err.beforeWrite)await api('unlock',{id});
-           throw Error(err.message+' Refresh dashboard before retrying.');
+         let step='Registration check',num,finished=false;
+         b.disabled=true;
+         try{
+           const locked=resume?r:await api('lock',{id,rev:r.rev});
+           step='Main roster';
+           try{num=await control.approve(locked,c,group)}
+           catch(err){
+             // On resume a prior write may have succeeded even if its reply was lost.
+             if(!resume&&err.beforeWrite)await api('unlock',{id});
+             throw err;
+           }
+           step='Registration confirmation';
+           await api('finish',{id,num});
+           finished=true;
+           step='Dashboard refresh';
+           return await desk(id+' approved · #'+num);
+         }catch(err){
+           // Re-read status only. Never repeat an approval on a lost response.
+           if(!key&&!demo)throw err;
+           try{await desk()}catch{
+             throw Error((finished?id+' approved · #'+num:step+' · '+err.message)+' · Refresh before continuing. Do not collect payment again.');
+           }
+           const current=rows.find(x=>x.id===id);
+           if(current?.status==='approved'&&(!num||String(current.num)===String(num))){
+             const note=query('[role=alert]');
+             note.textContent=id+' approved · #'+current.num;
+             note.scrollIntoView({block:'nearest'});
+             return;
+           }
+           throw Error(id+' · '+step+' · '+err.message+(current?.status==='syncing'?
+             ' Open Review → Retry roster sync. Do not register again.':current?.status==='pending'?' Still pending. Review the latest entry.':' Check the latest entry.'));
          }
-         await api('finish',{id,num});return desk();
        }
        case 'decline':case 'paid':case 'revise':case 'checkin':
          if(!confirm(b.textContent+' for '+r.name+'?'))return;
