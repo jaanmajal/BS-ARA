@@ -26,11 +26,11 @@ function start(root,event,control){
    return result;
  }
  const base=new URL('register.html',location.href);base.searchParams.set('event',event);
- const share=gate=>base.href+'&v=306'+(gate?'&checkin=1':'');
+ const share=gate=>base.href+'&v=308'+(gate?'&checkin=1':'');
  const query=q=>root.querySelector(q);
  const money=x=>'RM'+Number(x).toFixed(2);
  const fee=()=>c.pay==='Free'?'Free':money(c.fee)+' per '+(c.size>1?'team':'driver');
- const status=r=>r.status==='held'?'Form started · Not submitted':r.status==='approved'?'Approved · #'+r.num:r.status==='revise'?'Corrections requested':r.status==='syncing'?'Approval in progress':'Awaiting review';
+ const status=r=>r.status==='removing'?'No-show sync in progress':r.status==='held'?'Form started · Not submitted':r.status==='approved'?'Approved · #'+r.num:r.status==='revise'?'Corrections requested':r.status==='syncing'?'Approval in progress':'Awaiting review';
  const payment=r=>r.method==='Free'?'Free entry':r.paid?'Paid · '+money(c.fee):r.method==='Cash'?'Cash due · '+money(c.fee):'Receipt under review';
  let stopRules;
  function screen(html){
@@ -317,6 +317,16 @@ function start(root,event,control){
    finally{if(indicator){indicator.disabled=false;indicator.textContent=label}}
    ({c,rows}=response);
    if(!demo)control.rememberKey(key);
+   const capable=Array.isArray(response.noShows)&&!!control?.removeAbsent;
+   const unlocked=capable&&control.canRemove();
+   const history=response.noShows||[];
+   const noShowInfo=history.length?'<details><summary>No-show history ('+history.length+')</summary>'+history.map(h=>'<p>'+esc(h.id)+' · #'+esc(h.num)+' · '+esc(h.name)+'<br><small>Unpaid cash · '+esc(new Date(h.at).toLocaleString())+'</small></p>').join('')+'</details>':'';
+   function noShowButton(r){
+     if(!capable||r.arrived||r.paid||r.method!=='Cash')return '';
+     if(r.status==='removing')return button('retryAbsent:'+r.id,'Retry no-show sync');
+     if(r.status!=='approved')return '';
+     return unlocked?'<button type="button" style="color:#ffada7;border-color:#a64540" data-do="absent:'+esc(r.id)+'">Mark as No Show</button>':'<small>No-show removal locked after group setup or race activity.</small>';
+   }
    const holds=rows.filter(r=>r.status==='held');
    const holdList=holds.length?'<details><summary>Unsubmitted reservations ('+holds.length+')</summary><small>These places are held while drivers complete the form. No review needed.</small>'+
      holds.map(r=>'<p>'+esc(r.id)+' · Expires '+esc(new Date(r.until).toLocaleString())+'</p>').join('')+'</details>':'';
@@ -326,13 +336,13 @@ function start(root,event,control){
    screen('<h1>Registration centre</h1><p>'+esc(c.name)+'</p><div class="grid"><b>'+confirmed.length+' approved</b><b style="'+(pendingCount?'background:#a62332;color:white;padding:8px;border-radius:8px':'')+'">'+pendingCount+' pending review</b><b>'+confirmed.filter(r=>r.arrived).length+' present</b><b>'+money(confirmed.filter(r=>r.paid).length*c.fee)+' received</b></div><small>Online applications only · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
    button('desk','Refresh')+'<details><summary>Registration controls & sharing</summary><small>Published settings locked · '+esc(c.size>1?'Team of '+c.size:'Solo driver')+' · '+fee()+'</small>'+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
    (demo?'':button('share','Share registration')+button('check','Share check-in'))+'<div id="share"></div></details>'+
-   holdList+rows.filter(r=>r.status!=='held').map(r=>'<section><small>'+esc(r.id)+' · '+status(r)+'</small><h2>'+esc(r.name||'Temporary hold')+'</h2>'+
+   noShowInfo+holdList+rows.filter(r=>r.status!=='held').map(r=>'<section><small>'+esc(r.id)+' · '+status(r)+'</small><h2>'+esc(r.name||'Temporary hold')+'</h2>'+
    (r.name?'<p>'+esc(r.phone)+' · '+esc(r.members.join(' / '))+'</p><p class="warn">'+payment(r)+'</p>':'')+
    (r.receipt&&safeUrl(r.receipt)?'<a href="'+safeUrl(r.receipt)+'" target="_blank" rel="noreferrer">Review receipt in Drive ↗</a>':'')+
    (r.status==='pending'?button('approve:'+r.id,r.method==='QR'?'Verify payment & approve':'Approve entry',true)+button('revise:'+r.id,'Request correction')+button('decline:'+r.id,'Decline and release slot'):'')+
    (r.status==='syncing'?button('resume:'+r.id,'Retry roster sync',true):'')+
    (r.status==='approved'&&r.method==='Cash'&&!r.paid?button('paid:'+r.id,'Record cash received'):'')+
-   (r.arrived?'<span class="flag">Checked in</span>':c.gate&&r.status==='approved'?button('checkin:'+r.id,'Manual check-in'):'')+'</section>').join(''));
+   noShowButton(r)+(r.arrived?'<span class="flag">Checked in</span>':c.gate&&r.status==='approved'?button('checkin:'+r.id,'Manual check-in'):'')+'</section>').join(''));
  }
  root.onclick=e=>{
    const b=e.target.closest('[data-do]');if(!b)return;
@@ -381,6 +391,24 @@ function start(root,event,control){
          const url=share(action==='check');
          query('#share').innerHTML='<a target="_blank" rel="noopener" href="'+esc(url)+'">'+esc(url)+'</a><canvas></canvas><a id="download" download="BS-ARA-'+action+'.png">Save QR</a><a class="btn" href="https://wa.me/?text='+encodeURIComponent(c.name+' · '+(action==='check'?'Check-in':'Registration')+' '+url)+'" target="_blank" rel="noreferrer">Share to WhatsApp</a>';
          drawQR(url);return;
+       }
+       case 'absent':case 'retryAbsent':{
+         if(!r||r.method!=='Cash'||r.paid||r.arrived)throw Error('Refresh and verify this entry.');
+         control.snapshot();
+         if(action==='absent'&&!control.canRemove())throw Error('Group setup or race activity has locked the roster.');
+         if(!confirm((action==='absent'?'Mark as No Show':'Retry no-show sync')+' — #'+r.num+' '+r.name+'? This removes the race entry, releases the place and clears the unpaid balance.'))return;
+         const args={id,num:r.num,rev:r.rev};
+         const item=action==='absent'?await api('absentStart',args):r;
+         args.removal=item.removal;
+         try{
+           await control.removeAbsent(item);
+         }catch(err){
+           if(err.beforeWrite)await api('absentCancel',args);
+           throw Error(err.message+' Refresh the dashboard and check the entry.');
+         }
+         try{await api('absentFinish',args)}
+         catch(err){throw Error('Refresh the dashboard. If removal is still pending, tap Retry no-show sync.')}
+         return desk();
        }
        case 'approve':case 'resume':{
          if(!confirm('Approve '+r.name+'? '+(r.method==='QR'?'Confirm you verified the receipt and payment.':'')))return;
