@@ -1,0 +1,195 @@
+/* BS-ARA Marshal premium visual layer v1
+   Presentation only: no DOM, storage, timing, scoring, Firebase or sync logic changes. */
+:root{
+  color-scheme:dark;
+  --ara-bg:#080e18;
+  --ara-panel:#111c2c;
+  --ara-panel-2:#162338;
+  --ara-line:#2b3c53;
+  --ara-text:#f4f7fc;
+  --ara-muted:#a8b7ca;
+  --ara-red:#e34848;
+  --ara-red-deep:#9e2934;
+  --ara-green:#19a76a;
+  --ara-amber:#d79a32;
+}
+html{background:var(--ara-bg)}
+body{
+  max-width:860px;
+  padding:clamp(12px,3vw,24px);
+  color:var(--ara-text);
+  background:
+    radial-gradient(ellipse at 50% -15%,rgba(227,72,72,.13),transparent 48%),
+    var(--ara-bg);
+  line-height:1.45;
+}
+header{
+  padding:12px 2px 18px;
+  border-bottom:1px solid rgba(148,163,184,.18);
+  margin-bottom:14px;
+}
+.brand{gap:14px;min-width:0}
+.brand-logo{width:58px;height:58px;border-radius:13px;background:#111c2c;padding:5px}
+h1{font-size:clamp(20px,4vw,27px);font-weight:900;letter-spacing:.045em}
+.brand small{display:block;max-width:520px;font-size:10px;letter-spacing:.12em;line-height:1.45}
+#status,.pill{border:1px solid var(--ara-line);background:#1a2940;color:#dbe7f6;font-weight:800}
+#syncHealth,#marshalScoringFormatBanner{
+  border-radius:12px;
+  padding:11px 14px;
+  font-size:12px;
+  letter-spacing:.045em;
+}
+#raceControlPanel,.card{
+  background:linear-gradient(155deg,rgba(22,35,56,.98),rgba(13,23,38,.99));
+  border:1px solid var(--ara-line);
+  border-radius:20px;
+  box-shadow:0 14px 36px rgba(0,0,0,.22);
+}
+#raceControlPanel{padding:clamp(14px,3vw,22px)}
+.marshal-identity{
+  padding:13px;
+  border:1px solid #334760;
+  border-radius:15px;
+  background:rgba(7,14,25,.48);
+  margin-bottom:18px;
+}
+.marshal-identity-head{gap:10px}
+.marshal-identity-icon{
+  width:40px;height:40px;border-radius:12px;
+  display:grid;place-items:center;
+  background:rgba(227,72,72,.14);color:#ffaaaa;font-size:21px;
+}
+.marshal-identity-copy strong{font-size:12px;letter-spacing:.1em}
+.marshal-identity-badge{border-radius:99px;padding:6px 10px;font-size:10px;letter-spacing:.06em}
+.marshal-identity-saved{gap:10px}
+.marshal-identity-saved-icon{
+  width:34px;height:34px;border-radius:50%;
+  display:grid;place-items:center;background:rgba(25,167,106,.18);color:#76e0ae;
+}
+.marshal-identity-saved-copy strong{font-size:15px}
+.marshal-control-head{margin:4px 0 12px;gap:10px}
+.marshal-control-head h2{font-size:13px;letter-spacing:.13em;font-weight:900}
+.connection-indicator{border-radius:99px;padding:7px 11px;font-size:11px;letter-spacing:.08em}
+.timer-selectors{gap:10px;margin:12px 0}
+.timer-selectors>div{
+  padding:11px;border:1px solid #34465f;border-radius:13px;background:rgba(7,14,25,.42);
+}
+label{font-size:10px!important;font-weight:850;letter-spacing:.1em;text-transform:uppercase;color:#aebed2!important}
+input,select,textarea{
+  min-height:46px;
+  border:1px solid #435873;
+  border-radius:11px;
+  background:#0a1423;
+  color:#f8fbff;
+}
+input:focus,select:focus,textarea:focus,button:focus-visible{
+  outline:3px solid rgba(227,72,72,.38);
+  outline-offset:2px;
+}
+#directStatus{font-size:12px!important;line-height:1.5}
+#directRetry{
+  border:1px solid #52677f;
+  background:#1b2a40;
+  font-size:12px;
+  letter-spacing:.04em;
+}
+#runInfo{
+  padding:10px 12px;
+  margin:10px 0;
+  border-left:3px solid var(--ara-red);
+  border-radius:0 10px 10px 0;
+  background:rgba(227,72,72,.08);
+  font-size:12px;
+}
+.marshal-clock-stage{
+  margin:16px 0 12px;
+  padding:clamp(16px,4vw,24px) 12px;
+  border:1px solid #3b4e68;
+  border-radius:18px;
+  background:
+    linear-gradient(135deg,rgba(227,72,72,.09),transparent 42%),
+    #080f1b;
+  text-align:center;
+}
+.marshal-clock-caption{
+  color:#aebed2;font-size:10px;font-weight:900;letter-spacing:.2em;
+}
+.clock{
+  margin:7px 0 0;
+  color:#fff;
+  font-size:clamp(52px,12vw,88px);
+  line-height:1.08;
+  letter-spacing:-.055em;
+  font-weight:900;
+  text-shadow:0 0 26px rgba(255,255,255,.08);
+}
+.marshal-primary-controls{gap:10px;margin:12px 0}
+.marshal-primary-controls button{
+  min-height:68px;border-radius:14px;font-size:clamp(18px,4vw,22px);
+  letter-spacing:.08em;box-shadow:inset 0 1px rgba(255,255,255,.12);
+}
+.marshal-primary-controls .start{
+  background:linear-gradient(145deg,#1dbb78,#087347);
+  border:1px solid #3ad294;
+}
+.marshal-primary-controls .stop{
+  background:linear-gradient(145deg,#ed5a5a,#a92835);
+  border:1px solid #ff8585;
+}
+.marshal-outcome-controls{gap:10px}
+.marshal-outcome-controls button{
+  min-height:48px;border-radius:12px;font-size:14px;font-weight:900;letter-spacing:.08em;
+}
+#dnf{background:#8e5b19;border-color:#c48b37}
+#markDns{background:#26364c;border-color:#52677f}
+#saveResult{
+  min-height:58px;border-radius:13px;font-size:16px;letter-spacing:.08em;
+}
+#confirmStop{border-radius:13px}
+#saveResultFeedback{border-radius:12px}
+.penalty-quick-wrap{
+  margin-top:18px;padding-top:16px;border-top:1px solid #34465f;
+}
+.penalty-quick-wrap>.flex strong{font-size:12px;letter-spacing:.14em}
+.penalty-counter-card{
+  background:#0c1727;border-color:#354a64;border-radius:13px;padding:11px;
+}
+.penalty-counter-name{font-size:12px}
+.penalty-count-actions button{border-radius:9px}
+.penalty-add-btn{background:#245ca5}
+.penalty-remove-btn{background:#76501f}
+#penaltyCounterSummary{font-size:12px}
+#bs28MarshalPanel{border-color:#354a64}
+.next-driver-ready{
+  border:1px solid rgba(25,167,106,.65);
+  border-radius:14px;
+  background:linear-gradient(120deg,rgba(25,167,106,.17),rgba(17,28,44,.96));
+  padding:13px 15px;
+}
+.next-driver-kicker{font-size:10px;letter-spacing:.16em}
+.next-driver-text strong{font-size:18px}
+.sync-health.online{border-color:#19a76a;background:#0c2b20}
+.sync-health.pending{border-color:#d79a32;background:#30230f}
+.sync-health.offline{border-color:#536277;background:#111b2b}
+button{transition:filter .14s ease,transform .14s ease,border-color .14s ease}
+button:not(:disabled):active{transform:translateY(1px);filter:brightness(1.12)}
+button:disabled{filter:saturate(.55)}
+details>summary{padding:12px 0;letter-spacing:.035em}
+section.card:not(#raceControlPanel){padding:14px 17px}
+table{font-size:13px}
+th{font-size:10px;letter-spacing:.07em;text-transform:uppercase}
+td,th{padding:11px 8px}
+@media(max-width:600px){
+  body{padding:10px}
+  header{align-items:flex-start}
+  .brand-logo{width:48px;height:48px}
+  .brand small{font-size:9px}
+  #raceControlPanel{padding:12px;border-radius:16px}
+  .timer-selectors>div{padding:9px}
+  .clock{font-size:clamp(48px,13vw,72px)}
+  .marshal-primary-controls button{min-height:64px}
+  .penalty-counter-card{padding:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
