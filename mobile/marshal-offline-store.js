@@ -5,9 +5,10 @@
 (function(root){
  'use strict';
  const DB_NAME='bsara-marshal-offline-v1';
- const DB_VERSION=1;
+ const DB_VERSION=2;
  const RESULT_STORE='results';
  const META_STORE='meta';
+ const RESERVATION_STORE='reservations';
  let opening=null;
 
  function requestResult(request){
@@ -36,6 +37,7 @@
      store.createIndex('byEventStage',['eventId','stageIndex'],{unique:false});
     }
     if(!db.objectStoreNames.contains(META_STORE))db.createObjectStore(META_STORE,{keyPath:'key'});
+    if(!db.objectStoreNames.contains(RESERVATION_STORE))db.createObjectStore(RESERVATION_STORE,{keyPath:'id'});
    };
    req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(db)};
    req.onerror=()=>reject(req.error||new Error('Could not open local result storage.'));
@@ -114,6 +116,54 @@
   const rows=await listAll(eventId);
   return {total:rows.length,pending:rows.filter(x=>x.status==='pending').length,synced:rows.filter(x=>x.status==='synced').length,conflicts:rows.filter(x=>x.status==='conflict').length};
  }
+
+ function validateReservation(record){
+  if(!record||typeof record!=='object')throw new Error('A stage reservation is required.');
+  const eventId=String(record.eventId||'').trim(),stageIndex=Number(record.stageIndex);
+  const reservationId=String(record.reservationId||'').trim(),authUid=String(record.authUid||'').trim();
+  const drivers=record.drivers&&typeof record.drivers==='object'&&!Array.isArray(record.drivers)?record.drivers:null;
+  if(!/^[a-zA-Z0-9-]{1,80}$/.test(eventId))throw new Error('Invalid reservation Event ID.');
+  if(!Number.isInteger(stageIndex)||stageIndex<0||stageIndex>19)throw new Error('Invalid reservation SS index.');
+  if(!reservationId||reservationId.length>180)throw new Error('A reservation ID is required.');
+  if(!authUid||authUid.length>160)throw new Error('A verified Marshal UID is required.');
+  if(!drivers||!Object.keys(drivers).length)throw new Error('The assigned driver roster is empty.');
+  for(const [driverId,allowed] of Object.entries(drivers)){
+   if(!driverId||driverId.length>120||allowed!==true)throw new Error('Invalid driver reservation roster.');
+  }
+  return {eventId,stageIndex,reservationId,authUid,drivers};
+ }
+ async function saveReservation(record){
+  const fields=validateReservation(record),id=fields.eventId+'|'+fields.stageIndex;
+  const db=await open(),tx=db.transaction(RESERVATION_STORE,'readwrite'),done=transactionDone(tx),store=tx.objectStore(RESERVATION_STORE);
+  const existing=await requestResult(store.get(id));
+  if(existing&&existing.status==='active'&&existing.reservationId!==fields.reservationId){
+   tx.abort();try{await done}catch(_){}throw new Error('A different active SS reservation already exists on this device.');
+  }
+  const saved={...clone(record),...fields,id,status:'active',updatedAt:Date.now()};
+  store.put(saved);await done;return saved;
+ }
+ async function getReservation(eventId,stageIndex){
+  const db=await open(),tx=db.transaction(RESERVATION_STORE,'readonly'),done=transactionDone(tx);
+  const row=await requestResult(tx.objectStore(RESERVATION_STORE).get(String(eventId)+'|'+Number(stageIndex)));
+  await done;return row?clone(row):null;
+ }
+ async function listReservations(eventId){
+  const db=await open(),tx=db.transaction(RESERVATION_STORE,'readonly'),done=transactionDone(tx);
+  const rows=await requestResult(tx.objectStore(RESERVATION_STORE).getAll());
+  await done;return rows.filter(row=>row.eventId===String(eventId)).map(clone);
+ }
+ async function clearReservation(eventId,stageIndex,reservationId){
+  const id=String(eventId)+'|'+Number(stageIndex),db=await open();
+  const tx=db.transaction([RESERVATION_STORE,RESULT_STORE],'readwrite'),done=transactionDone(tx);
+  const reservations=tx.objectStore(RESERVATION_STORE),row=await requestResult(reservations.get(id));
+  if(!row){await done;return {cleared:false,reason:'not-found'};}
+  if(row.reservationId!==String(reservationId)){tx.abort();try{await done}catch(_){}throw new Error('Reservation ID mismatch; reservation retained.');}
+  const results=tx.objectStore(RESULT_STORE),all=await requestResult(results.index('byEventStage').getAll(IDBKeyRange.bound([String(eventId),Number(stageIndex)],[String(eventId),Number(stageIndex)])));
+  const missing=Object.keys(row.drivers||{}).filter(driverId=>!all.some(item=>item.driverId===driverId&&item.status==='synced'));
+  if(missing.length){tx.abort();try{await done}catch(_){}throw new Error('Cannot clear SS reservation. '+missing.length+' assigned driver result(s) are not server-verified.');}
+  reservations.delete(id);await done;return {cleared:true};
+ }
+
  async function setMeta(key,value){
   const db=await open(),tx=db.transaction(META_STORE,'readwrite'),done=transactionDone(tx);
   tx.objectStore(META_STORE).put({key:String(key),value:clone(value),updatedAt:Date.now()});
@@ -124,5 +174,5 @@
   const row=await requestResult(tx.objectStore(META_STORE).get(String(key)));
   await done;return row?clone(row.value):null;
  }
- root.BSARA_OFFLINE_STORE=Object.freeze({open,putPending,listPending,listAll,markAcknowledged,markConflict,getSummary,setMeta,getMeta});
+ root.BSARA_OFFLINE_STORE=Object.freeze({open,putPending,listPending,listAll,markAcknowledged,markConflict,getSummary,saveReservation,getReservation,listReservations,clearReservation,setMeta,getMeta});
 })(window);
