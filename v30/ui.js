@@ -10,12 +10,27 @@ const box=(n,t,v)=>'<label><input type="checkbox" name="'+n+'" '+(v?'checked':''
 function start(root,event,control){
  let key='',c,info,pass,token,rows=[],busy=false;
  const storage=(demo?'demo-':'')+'bsara-pass-'+event;let memory='';
+ let summaryOnly=false,viewTime=0;
+ const posterKey='bsara-public-header-1:'+event;
+ function cachedPoster(){
+   if(demo)return;
+   try{const item=JSON.parse(sessionStorage.getItem(posterKey));if(item?.until>Date.now())return item}catch{}
+ }
+ async function loadView(){
+   const cache=cachedPoster();
+   const result=await api('view',cache?.version&&cache.ad?.banner?{bannerVersion:cache.version}:{});
+   if(result.reuseBanner&&cache)result.c.banner=cache.ad.banner;
+   const {name,date,venue,banner}=result.c;
+   if(!demo)try{sessionStorage.setItem(posterKey,JSON.stringify({until:Date.now()+300000,version:result.version,ad:{name,date,venue,banner}}))}catch{}
+   viewTime=Date.now();
+   return result;
+ }
  const base=new URL('register.html',location.href);base.searchParams.set('event',event);
- const share=gate=>base.href+'&v=303'+(gate?'&checkin=1':'');
+ const share=gate=>base.href+'&v=306'+(gate?'&checkin=1':'');
  const query=q=>root.querySelector(q);
  const money=x=>'RM'+Number(x).toFixed(2);
  const fee=()=>c.pay==='Free'?'Free':money(c.fee)+' per '+(c.size>1?'team':'driver');
- const status=r=>r.status==='approved'?'Approved · #'+r.num:r.status==='revise'?'Corrections requested':r.status==='syncing'?'Approval in progress':'Awaiting review';
+ const status=r=>r.status==='held'?'Form started · Not submitted':r.status==='approved'?'Approved · #'+r.num:r.status==='revise'?'Corrections requested':r.status==='syncing'?'Approval in progress':'Awaiting review';
  const payment=r=>r.method==='Free'?'Free entry':r.paid?'Paid · '+money(c.fee):r.method==='Cash'?'Cash due · '+money(c.fee):'Receipt under review';
  let stopRules;
  function screen(html){
@@ -57,14 +72,14 @@ function start(root,event,control){
      const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
      const w=img.naturalWidth,h=img.naturalHeight;
      if(!w||!h)throw Error('Invalid photo.');
-     for(const limit of (qr?[1440,1200,1000,840]:[1600,1280,1040,860,640])){
+     for(const limit of (qr?[1440,1200,1000,840]:[1440,1200,1040,860,640])){
        const scale=Math.min(1,limit/Math.max(w,h));
        canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
        ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
        ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,canvas.width,canvas.height);
        if(qr){const png=canvas.toDataURL('image/png');if(png.length<260000)return png}
-       const jpg=canvas.toDataURL('image/jpeg',qr ? .94 : .82);
-       if(jpg.length<(qr?280000:340000))return jpg;
+       const jpg=canvas.toDataURL('image/jpeg',qr ? .94 : .78);
+       if(jpg.length<(qr?280000:210000))return jpg;
      }
      throw Error(qr?'Crop the screenshot around the full QR and try again.':'Choose a smaller photo.');
    }finally{URL.revokeObjectURL(url)}
@@ -149,20 +164,41 @@ function start(root,event,control){
    return '<h1>'+esc(c.name)+'</h1><p>'+esc(c.date)+' · '+esc(c.venue)+'</p><section class="grid"><b>'+(c.size>1?'Team of '+c.size:'Solo driver')+'</b><b>'+fee()+'</b></section>'+publicRules();
  }
  async function home(){
-   key='';info=await api('view');c=info.c;
+   key='';
+   if(!info&&!demo){
+     const ad=cachedPoster()?.ad;
+     const preview=ad&&!params.has('paymentQR')&&!params.has('checkin');
+     screen((preview?'<h1>'+esc(ad.name)+'</h1>':'')+'<p role="status">Checking registration availability…</p>');
+     if(preview&&imageData(ad.banner)){
+       const img=document.createElement('img');img.className='hero';img.alt='Event banner';
+       img.style.aspectRatio='auto';img.decoding='async';img.src=ad.banner;query('article').prepend(img);
+     }
+   }
+   info=await loadView();c=info.c;
    if(params.has('paymentQR')&&imageData(c.qrPhoto)){
      screen('<h2>'+esc(c.name)+'</h2><p>'+fee()+'</p><img style="width:100%" alt="Payment QR" src="'+imageData(c.qrPhoto)+'"><small>Check the recipient before paying. Return to the registration tab to attach your receipt.</small>');return;
    }
-   screen('<img alt="Event banner" class="hero" style="aspect-ratio:auto;object-fit:contain" src="'+(imageData(c.banner)||safeUrl(c.banner)||'v30/crawler.jpg')+'"><p class="flag">'+(info.open?'Registration open':'Registration closed')+'</p>'+details()+
+   screen('<img alt="Event banner" class="hero" decoding="async" style="aspect-ratio:auto;object-fit:contain"><p class="flag">'+(info.open?'Registration open':'Registration closed')+'</p>'+details()+
    (c.max?'<progress value="'+info.used+'" max="'+c.max+'"></progress><small>'+info.used+' / '+c.max+' places taken or held</small>':'')+
    (c.deadline?'<small>Closes '+new Date(c.deadline).toLocaleString()+'</small>':'')+
    (info.open&&(!c.max||info.used<c.max)?button('begin','Register '+(c.size>1?'team':'driver'),true):'')+
    (c.show?'<details><summary>Confirmed entries ('+info.roster.length+')</summary>'+info.roster.map(r=>'<p>#'+esc(r.num)+' · '+esc(r.name)+'</p>').join('')+'</details>':'')+
    (params.has('checkin')?passFields('Event check-in'):''));
+   query('img.hero').src=imageData(c.banner)||(/^https:\/\//.test(c.banner)?c.banner:'v30/crawler.jpg');
    if(params.has('checkin'))query('#passLookup').scrollIntoView();
    else if(!control&&!demo)query('header button').outerHTML=button('lookup','Entry pass');
    else query('article').insertAdjacentHTML('beforeend',button('lookup','Entry pass'));
-   if(!params.has('checkin'))mountRules();
+   if(!params.has('checkin')){
+     if(!window.IntersectionObserver)mountRules();
+     else{
+       const observer=new IntersectionObserver(entries=>{
+         if(!entries.some(entry=>entry.isIntersecting&&entry.target.isConnected))return;
+         observer.disconnect();mountRules();
+       },{rootMargin:'350px'});
+       stopRules=()=>observer.disconnect();
+       observer.observe(query('#eventRules'));
+     }
+   }
  }
  function passFields(title){
    return '<section id="passLookup"><h2>'+title+'</h2>'+field('code','Private pass code',saved(),'autocomplete="off"')+button('track','Open my entry',true)+'</section>';
@@ -191,8 +227,11 @@ function start(root,event,control){
  }
  async function track(code){
    const [id,t]=code.trim().split('-');token=t;
-   info=await api('view');c=info.c;
-   pass=await api('track',{id,token});showPass();
+   pass=await api('track',{id,token});
+   if(!info||Date.now()-viewTime>30000||['revise','held','pending'].includes(pass.status)&&pass.version!==info.version){
+     info=await loadView();c=info.c;
+   }
+   showPass();
  }
  async function send(){
    const f=query('form');if(!f.reportValidity())return;
@@ -261,14 +300,23 @@ function start(root,event,control){
    query('#download').href=canvas.toDataURL();
  }
  async function desk(){
-   ({c,rows}=await api('desk'));
+   const indicator=query('[data-do="desk"]')||query('[data-do="unlock"]');
+   const label=indicator?.textContent;
+   if(indicator){indicator.disabled=true;indicator.textContent='Loading registrations…'}
+   let response;
+   try{response=await api('desk',{part:'list'})}
+   finally{if(indicator){indicator.disabled=false;indicator.textContent=label}}
+   ({c,rows}=response);summaryOnly=!!response.summaryOnly;
+   const holds=rows.filter(r=>r.status==='held');
+   const holdList=holds.length?'<details><summary>Unsubmitted reservations ('+holds.length+')</summary><small>These places are held while drivers complete the form. No review needed.</small>'+
+     holds.map(r=>'<p>'+esc(r.id)+' · Expires '+esc(new Date(r.until).toLocaleString())+'</p>').join('')+'</details>':'';
    const pendingCount=rows.filter(r=>r.status==='pending').length;
    control?.reviewCount?.(pendingCount);
    const confirmed=rows.filter(r=>r.status==='approved');
    screen('<h1>Registration centre</h1><p>'+esc(c.name)+'</p><div class="grid"><b>'+confirmed.length+' approved</b><b style="'+(pendingCount?'background:#a62332;color:white;padding:8px;border-radius:8px':'')+'">'+pendingCount+' pending review</b><b>'+confirmed.filter(r=>r.arrived).length+' present</b><b>'+money(confirmed.filter(r=>r.paid).length*c.fee)+' received</b></div><small>Online applications only · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
    button('desk','Refresh')+'<details><summary>Event settings & sharing</summary>'+button('settings','Update event and manual roster')+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
    (demo?'':button('share','Share registration')+button('check','Share check-in'))+'<div id="share"></div></details>'+
-   rows.map(r=>'<section><small>'+esc(r.id)+' · '+status(r)+'</small><h2>'+esc(r.name||'Temporary hold')+'</h2>'+
+   holdList+rows.filter(r=>r.status!=='held').map(r=>'<section><small>'+esc(r.id)+' · '+status(r)+'</small><h2>'+esc(r.name||'Temporary hold')+'</h2>'+
    (r.name?'<p>'+esc(r.phone)+' · '+esc(r.members.join(' / '))+'</p><p class="warn">'+payment(r)+'</p>':'')+
    (r.receipt&&safeUrl(r.receipt)?'<a href="'+safeUrl(r.receipt)+'" target="_blank" rel="noreferrer">Review receipt in Drive ↗</a>':'')+
    (r.status==='pending'?button('approve:'+r.id,r.method==='QR'?'Verify payment & approve':'Approve entry',true)+button('revise:'+r.id,'Request correction')+button('decline:'+r.id,'Decline and release slot'):'')+
@@ -299,13 +347,17 @@ function start(root,event,control){
        case 'close':if(demo)return home();return root.parentElement.close();
        case 'unlock':key=query('[name=key]').value;return desk();
        case 'setup':key=query('[name=key]').value;return settings();
-       case 'settings':return settings();
+       case 'settings':
+         if(summaryOnly){({c,rows}=await api('desk'));summaryOnly=false}
+         return settings();
        case 'publish':{
          const f=query('form');if(!f.reportValidity())return;
          const x=Object.fromEntries(new FormData(f));prepareSettings(x);
          for(const n of ['fee','max','minutes'])x[n]=Number(x[n]);
          for(const n of ['deadline','cashUntil'])x[n]=x[n]?Date.parse(x[n]):0;
-         await api('publish',{first:!c,config:{...x,...control.snapshot(),show:!!x.show,open:!!x.open,gate:c?.gate||false}});return desk();
+         await api('publish',{first:!c,config:{...x,...control.snapshot(),show:!!x.show,open:!!x.open,gate:c?.gate||false}});
+         try{sessionStorage.removeItem(posterKey)}catch{}
+         return desk();
        }
        case 'desk':return desk();
        case 'gate':case 'open':await api('toggle',{field:action,value:!c[action]});return desk();
