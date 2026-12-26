@@ -362,19 +362,24 @@ body:not(.results-hidden) #resultsVisibilityNotice{display:none}
 </style><style>.pending-list li{display:flex;align-items:center;gap:.5rem}.pending-list .pending-driver{flex:1;min-width:0}.pending-list .status-badge{flex-shrink:0}</style><style>
 .hero .hero-copy,.hero .hero-brand-copy{min-width:0;overflow-wrap:anywhere}
 .hero .event-when{font-size:clamp(14px,1.4vw,20px);line-height:1.4;letter-spacing:0;color:#fff;margin:9px 0 0;text-transform:none}
-#eventPoster{border:0;padding:0;cursor:zoom-in;flex:0 0 28%;max-width:270px;background:transparent}
-#eventPoster img{display:block;width:100%;max-height:180px;object-fit:contain;border-radius:8px}
+.hero.with-poster{padding:0;gap:0;min-height:0}
+.hero.with-poster .hero-copy{padding:18px 20px}
+.hero.with-poster .event-meta{padding:16px 20px 16px 0}
+#eventPoster{position:relative;z-index:1;grid-column:1/-1;width:100%;margin:0;padding:0;border:0;cursor:zoom-in;line-height:0;background:transparent;border-radius:0}
+#eventPoster[hidden]{display:none}
+#eventPoster img{display:block;width:100%;height:auto;max-height:none}
 #posterViewer{background:#101217;color:white;border:1px solid #49494c;padding:10px;border-radius:12px;max-width:94vw}
 #posterViewer::backdrop{background:#000d}
 #posterViewer img{display:block;max-height:76vh;max-width:85vw;object-fit:contain}
 #posterViewer button{display:block;margin:0 0 8px auto;color:white;background:#34363b;padding:10px 16px;border:0;border-radius:7px;cursor:pointer}
-@media(max-width:700px){.hero.with-poster .hero-brand-lockup{flex-direction:column;align-items:stretch}#eventPoster{max-width:none;flex:auto;width:100%}#eventPoster img{max-height:34vh}.hero .meta-chip strong{overflow-wrap:anywhere}}
+@media(max-width:800px){.hero.with-poster{grid-template-columns:minmax(0,1fr)}.hero.with-poster .hero-copy{padding:14px}.hero.with-poster .event-meta{padding:0 14px 14px}.hero .meta-chip strong{overflow-wrap:anywhere}}
 </style></head>
 <body class="results-hidden">
 <main class="shell" id="resultsShell">
   <header class="hero">
+    <button type="button" id="eventPoster" hidden aria-label="Enlarge event poster"><img alt="Event poster" referrerpolicy="no-referrer"></button>
     <div class="hero-copy">
-      <div class="hero-brand-lockup"><button type="button" id="eventPoster" hidden aria-label="Enlarge event poster"><img alt="Event poster" referrerpolicy="no-referrer"></button><img class="hero-brand-logo" src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER"><div class="hero-brand-copy"><div class="event-kicker">SABAH RC CRAWLER COMPETITION</div>
+      <div class="hero-brand-lockup"><img class="hero-brand-logo" src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER"><div class="hero-brand-copy"><div class="event-kicker">SABAH RC CRAWLER COMPETITION</div>
       <h1>RC CRAWLER <span>POINT &amp; TIME ATTACK SYSTEM</span></h1>
       <p class="hero-sub">Official timing · Scoring · Live competition results</p></div></div>
     </div>
