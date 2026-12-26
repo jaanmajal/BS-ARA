@@ -1696,7 +1696,8 @@ if(action==='check'){
 }
 return false}const confirmedLock=tx.snapshot.val();localStageLock={eventId,stage:stageName,driverId:String(driverId),runId:confirmedLock.runId,marshalSessionId,authUid};try{const activeLock={driverId:String(driverId),stageKey:String(stageIndex),stageName,runId:confirmedLock.runId,marshalSessionId,authUid,updatedAt:Date.now()};await marshalGateRef.child('activeLock').set(activeLock);const verifiedActive=(await marshalGateRef.child('activeLock').once('value')).val();if(!verifiedActive||verifiedActive.runId!==confirmedLock.runId||verifiedActive.driverId!==String(driverId)||verifiedActive.stageKey!==String(stageIndex))throw new Error('Firebase did not confirm the active marshal stage lock.');try{localStorage.setItem(stageLockLocalKey(eventId),JSON.stringify(localStageLock))}catch(e){}return true}catch(e){try{await ref.transaction(current=>current&&current.runId===confirmedLock.runId&&current.authUid===authUid?null:current,undefined,false)}catch(cleanupError){}localStageLock=null;try{localStorage.removeItem(stageLockLocalKey(eventId))}catch(cleanupError){}alert('Could not register the active marshal stage lock. Timer was not started: '+e.message);return false}}catch(e){alert('Could not acquire the Firebase stage lock. Timer was not started: '+e.message);return false}}
 async function acquireStageLock(driverId,stageIndex){
- if(!marshalLinkMode)return acquireFirebaseStageLock(driverId,stageIndex);
+ // Keep the proven production lock path active until the matching Firebase Rules are reviewed and deployed.
+ if(!marshalLinkMode||window.BSARA_MARSHAL_RESERVATIONS_ENABLED!==true)return acquireFirebaseStageLock(driverId,stageIndex);
  const gate=await ensureMarshalStageReservation(String(driverId),Number(stageIndex));
  if(!gate.ok){setMsg(gate.error,true);alert(gate.error);return false}
  const reservation=gate.reservation;
