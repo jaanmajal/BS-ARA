@@ -26,11 +26,21 @@ function doPost(e){
       check(bytes.length<=3145728&&sig[m[1]].every((n,i)=>(bytes[i]&255)===n),'Invalid receipt or over 3 MB');
       return folder().createFile(Utilities.newBlob(bytes,m[1],name+'-'+Date.now()+'.'+m[1].split('/')[1])).getUrl();
     }
+    const previous=p.action==='submit'&&state.entries.find(r=>r.id===p.id);
+    const before=previous&&previous.status;
     const result=route(state,p,admin,Date.now(),upload);
+    const notify=p.action==='submit'&&result.status==='pending'&&
+      (before==='held'||before==='revise'||(p.method==='QR'&&!!p.file));
     if(!['view','desk','track'].includes(p.action)){
       const json=JSON.stringify(state);
       if(file) file.setContent(json);
       else props.setProperty(key,folder().createFile('private.json',json,MimeType.PLAIN_TEXT).getId());
+    }
+    // Only notify after Drive confirms the write. No mail operation holds the event lock.
+    if(notify){
+      lock.releaseLock();
+      try{sendReviewNotice_(props)}
+      catch(_){console.warn('Review email failed for '+p.event+' / '+result.id+'. Check mail authorization and quota.')}
     }
     return out({result});
   }catch(err){return out({error:err.userMessage||'Request failed. Check setup or retry.'})}
@@ -117,4 +127,25 @@ function route(s,p,admin,now,upload){
     Object.assign(r,{status:'approved',num:p.num,paid:r.method==='QR',until:0});return true;
   }
   check(false,'Unknown request');
+}
+
+
+// Run once from the private Apps Script editor to authorize MailApp without sending mail.
+function checkReviewEmail(){
+  const address=reviewRecipient_(PropertiesService.getScriptProperties());
+  if(!address)throw Error('Set REVIEW_EMAIL to one organiser email address in Script Properties.');
+  console.log('Review email configured. Remaining recipients today: '+MailApp.getRemainingDailyQuota());
+}
+function reviewRecipient_(props){
+  const address=(props.getProperty('REVIEW_EMAIL')||'').trim();
+  return /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(address)?address:'';
+}
+function sendReviewNotice_(props){
+  const to=reviewRecipient_(props);
+  if(!to)return;
+  MailApp.sendEmail({
+    to,
+    subject:'[BS-ARA] Registration needs review',
+    body:'A registration is ready for review. Open Main Control, select your event and go to Driver Registration > Registration Centre > Load dashboard.\n\nhttps://jaanmajal.github.io/BS-ARA/'
+  });
 }
