@@ -60,7 +60,7 @@
  function clone(value){return value==null?value:JSON.parse(JSON.stringify(value))}
  async function putPending(record){
   const fields=validate(record),id=[fields.eventId,fields.stageIndex,fields.driverId,fields.runId].join('|');
-  const db=await open(),tx=db.transaction(RESULT_STORE,'readwrite'),store=tx.objectStore(RESULT_STORE);
+  const db=await open(),tx=db.transaction(RESULT_STORE,'readwrite'),done=transactionDone(tx),store=tx.objectStore(RESULT_STORE);
   const existing=await requestResult(store.get(id));
   const payload=clone(record.result);
   if(existing){
@@ -68,7 +68,7 @@
     tx.abort();
     throw new Error('A different result already exists for this run. Preserve it for organiser review.');
    }
-   await transactionDone(tx);
+   await done;
    return {id,created:false,record:existing};
   }
   const now=Date.now(),saved={
@@ -76,32 +76,32 @@
    createdAt:now,updatedAt:now,attempts:0
   };
   store.add(saved);
-  await transactionDone(tx);
+  await done;
   return {id,created:true,record:saved};
  }
  async function listPending(eventId){
-  const db=await open(),tx=db.transaction(RESULT_STORE,'readonly'),store=tx.objectStore(RESULT_STORE);
+  const db=await open(),tx=db.transaction(RESULT_STORE,'readonly'),done=transactionDone(tx),store=tx.objectStore(RESULT_STORE);
   const index=store.index('byEventStatus');
   const rows=await requestResult(index.getAll(IDBKeyRange.bound([String(eventId),'pending'],[String(eventId),'pending'])));
-  await transactionDone(tx);
+  await done;
   return rows.sort((a,b)=>a.createdAt-b.createdAt);
  }
  async function listAll(eventId){
-  const db=await open(),tx=db.transaction(RESULT_STORE,'readonly'),store=tx.objectStore(RESULT_STORE);
+  const db=await open(),tx=db.transaction(RESULT_STORE,'readonly'),done=transactionDone(tx),store=tx.objectStore(RESULT_STORE);
   const rows=await requestResult(store.index('byEventStage').getAll(IDBKeyRange.bound([String(eventId),0],[String(eventId),19])));
-  await transactionDone(tx);
+  await done;
   return rows.sort((a,b)=>a.stageIndex-b.stageIndex||a.createdAt-b.createdAt);
  }
  async function markAcknowledged(id,receipt){
   if(!receipt||receipt.verified!==true||!receipt.serverPath||!receipt.serverAt){
    throw new Error('A verified server receipt is required before acknowledging a result.');
   }
-  const db=await open(),tx=db.transaction(RESULT_STORE,'readwrite'),store=tx.objectStore(RESULT_STORE);
+  const db=await open(),tx=db.transaction(RESULT_STORE,'readwrite'),done=transactionDone(tx),store=tx.objectStore(RESULT_STORE);
   const row=await requestResult(store.get(String(id)));
   if(!row){tx.abort();throw new Error('Pending result was not found.');}
   if(row.status==='conflict'){tx.abort();throw new Error('A conflicted result cannot be acknowledged automatically.');}
   row.status='synced';row.updatedAt=Date.now();row.receipt={serverPath:String(receipt.serverPath),serverAt:Number(receipt.serverAt),verified:true};
-  store.put(row);await transactionDone(tx);return row;
+  store.put(row);await done;return row;
  }
  async function markConflict(id,reason){
   const db=await open(),tx=db.transaction(RESULT_STORE,'readwrite'),store=tx.objectStore(RESULT_STORE);
@@ -115,14 +115,14 @@
   return {total:rows.length,pending:rows.filter(x=>x.status==='pending').length,synced:rows.filter(x=>x.status==='synced').length,conflicts:rows.filter(x=>x.status==='conflict').length};
  }
  async function setMeta(key,value){
-  const db=await open(),tx=db.transaction(META_STORE,'readwrite');
+  const db=await open(),tx=db.transaction(META_STORE,'readwrite'),done=transactionDone(tx);
   tx.objectStore(META_STORE).put({key:String(key),value:clone(value),updatedAt:Date.now()});
-  await transactionDone(tx);
+  await done;
  }
  async function getMeta(key){
-  const db=await open(),tx=db.transaction(META_STORE,'readonly');
+  const db=await open(),tx=db.transaction(META_STORE,'readonly'),done=transactionDone(tx);
   const row=await requestResult(tx.objectStore(META_STORE).get(String(key)));
-  await transactionDone(tx);return row?clone(row.value):null;
+  await done;return row?clone(row.value):null;
  }
  root.BSARA_OFFLINE_STORE=Object.freeze({open,putPending,listPending,listAll,markAcknowledged,markConflict,getSummary,setMeta,getMeta});
 })(window);
