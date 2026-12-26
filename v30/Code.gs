@@ -29,6 +29,20 @@ function doPost(e){
     const previous=p.action==='submit'&&state.entries.find(r=>r.id===p.id);
     const before=previous&&previous.status;
     const result=route(state,p,admin,Date.now(),upload);
+    // Optional compact responses for newer clients. Keep the stored settings intact.
+    if(p.action==='view' && p.part==='poster'){
+      const {name,date,venue,banner}=result.c;
+      return out({result:{c:{name,date,venue,banner},version:state.version}});
+    }
+    if(p.action==='desk' && p.part==='list'){
+      const {banner,qrPhoto,manual,...summary}=result.c;
+      result.c=summary;
+      result.summaryOnly=true;
+    }
+    if(p.action==='view' && p.bannerVersion && p.bannerVersion===state.version){
+      delete result.c.banner;
+      result.reuseBanner=true;
+    }
     const notify=p.action==='submit'&&result.status==='pending'&&
       (before==='held'||before==='revise'||(p.method==='QR'&&!!p.file));
     if(!['view','desk','track'].includes(p.action)){
