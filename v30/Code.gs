@@ -80,7 +80,7 @@ function route(s,p,admin,now,upload){
   const live=r=>!r.until||r.until>now;
   if(a==='desk' && admin && p.part==='list'){
     const rows=list.filter(live).map(r=>({...own(r),receipt:r.receipt}));
-    return {c,rows,noShows:s.noShows||[]};
+    return {c,rows,walkInEnabled:true,manualAtPublish:(c.manual||[]).length,noShows:s.noShows||[]};
   }
   if(['absentStart','absentCancel','absentFinish'].includes(a)){
     check(admin,'Organiser only');
@@ -103,6 +103,39 @@ function route(s,p,admin,now,upload){
       s.entries=list.filter(x=>x.id!==d.id);
     }
     return true;
+  }
+  // On-site entries use the same serial, capacity and roster sync as online entries.
+  if(a==='walkStart'){
+    check(admin,'Organiser only');
+    const name=clean(p.name,80),phone=clean(p.phone,20),method=p.method;
+    check(/^\+?[\d -]+$/.test(phone)&&/^\d{8,15}$/.test(phone.replace(/\D/g,'')),'Check WhatsApp number');
+    check((c.pay==='Both'?['Cash','QR']:[c.pay]).includes(method),'Check the payment method');
+    check(p.present===true&&(method==='Free'||p.received===true),'Confirm attendance and payment');
+    check(Array.isArray(p.members)&&p.members.length===(c.size===1?0:c.size),'Complete the team');
+    const members=p.members.map(m=>clean(m,80));
+    const active=list.filter(live);
+    const same=d=>String(d.name||'').trim().toUpperCase()===name.toUpperCase();
+    check(!active.some(d=>same(d)&&String(d.phone||'').replace(/\D/g,'')===phone.replace(/\D/g,'')),'Entry already exists. Refresh before retrying.');
+    check(!(c.manual||[]).some(same),'Name already in the manual roster. Check Main Control.');
+    const count=active.length+Math.max((c.manual||[]).length,Number(p.manualCount)||0);
+    check(count<1000&&(!c.max||count<c.max),'All places are taken or held.');
+    const entry={id:'R'+(s.serial=(s.serial||0)+1),token:Utilities.getUuid(),name,phone,method,members,
+      walkIn:true,status:'walkSync',rev:1,until:0,version:s.version,started:now};
+    active.push(entry);
+    s.entries=active;
+    return own(entry);
+  }
+  if(a==='walkFinish'||a==='walkCancel'){
+    check(admin,'Organiser only');
+    const entry=list.find(x=>x.id===p.id);
+    check(entry&&entry.walkIn&&entry.status==='walkSync','Refresh dashboard before retrying.');
+    if(a==='walkCancel'){
+      s.entries=list.filter(x=>x.id!==entry.id);
+      return true;
+    }
+    check(typeof p.num==='string'&&/^\d+$/.test(p.num),'Check race number');
+    Object.assign(entry,{status:'approved',num:p.num,paid:entry.method!=='Free',arrived:entry.started});
+    return own(entry);
   }
   const used=list.filter(live).length+(c.manual||[]).length;
   const open=c.open&&(!c.deadline||now<c.deadline);
