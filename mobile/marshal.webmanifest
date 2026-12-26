@@ -4,7 +4,7 @@
   "short_name": "ARA Marshal",
   "description": "Stage timing and penalties for authorised marshals.",
   "start_url": "../marshal.html",
-  "scope": "../",
+  "scope": "../marshal.html",
   "display": "standalone",
   "theme_color": "#080e18",
   "background_color": "#080e18",

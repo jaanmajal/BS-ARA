@@ -1,0 +1,58 @@
+// One immutable outbox envelope per run. Retrying never allocates a new run ID.
+(function(root){
+'use strict';
+function conflict(message){const e=Error(message);e.review=true;throw e}
+function assignment(v,s){
+ const p=v.groupRotationV28,stage='SS'+(s+1),groupId=p?.enabled?p.stageOwners?.[stage]||'':'';
+ const draw=p?.orders?.[groupId]?.[stage];
+ return {groupId:String(groupId),drawId:String(draw?.drawId||''),epoch:String(v.raceResetId||''),
+ order:Object.values(p?.enabled?draw?.order||{}:v.drawOrders?.[s]||{}).map(String)}
+}
+function sameVisit(r,v){
+ const a=assignment(v,r.stageIndex);
+ return r.epoch===a.epoch&&r.groupId===a.groupId&&r.drawId===a.drawId&&
+   JSON.stringify(r.order)===JSON.stringify(a.order)&&(!r.groupId||a.order.includes(r.driverId))
+}
+async function replay(r,c){
+ const {eventId,stageIndex:s,driverId:d,runId}=r;
+ const path='results/'+d+'/'+s,pen='penalties/'+d+'/'+s;
+ const check=()=>{if(!c.ready())throw Error('Waiting for the original idle Marshal session.')};
+ check();
+ if(r.schema!==3||!runId||r.result.runId!==runId||!Array.isArray(r.penalties))conflict('Incomplete legacy run. Export for review.');
+ if(eventId!==c.event||r.authUid!==c.uid||r.sessionId!==c.session)throw Error('Restore original device identity or request organiser review.');
+ const expected=r.penalties.length?r.penalties:null;
+ async function inspect(){
+  check();const v=await c.read();check();
+  if(!v||!v.drivers?.[d]||r.epoch!==String(v.raceResetId||''))conflict('Event reset or registration changed.');
+  const result=v.results?.[d]?.[s],items=c.normalize(v.penalties?.[d]?.[s]);
+  if(result!=null){
+    if(!c.equal(result,r.result)||!c.equal(items,expected))conflict('Official result or penalties differ.');
+    return {done:true}
+  }
+  if(r.groupId){
+   const plan=v.groupRotationV28,stage='SS'+(s+1),group=plan?.groups?.[r.groupId],info=plan?.stages?.[stage];
+   if(!plan?.enabled||plan.phase!=='RACING'||!info?.included||!info.open||info.cancelled||group?.currentStage!==stage||!['READY','RACING'].includes(group.status)||!root.BS28.memberIds(group.members).includes(d))conflict('Stage closed or roster changed.');
+  }
+  if(!sameVisit(r,v))conflict('Draw or group assignment changed.');
+  if(items!==null&&!c.equal(items,expected))conflict('Existing penalties differ.');
+  return {done:false,missing:items===null&&expected!==null}
+ }
+ let state=await inspect();
+ if(!state.done){
+  check();await c.claim(r);check();
+  state=await inspect();
+  if(!state.done&&state.missing){
+   await c.create(pen,expected);state=await inspect();
+  }
+  if(!state.done){
+   if(state.missing)throw Error('Penalty write not verified.');
+   check();await c.create(path,r.result);
+   if(!(await inspect()).done)throw Error('Result not verified.');
+  }
+ }
+ check();await c.release(r);check();
+ if(!(await inspect()).done)throw Error('Verification interrupted.');
+ await c.ack(r,'events/'+eventId+'/'+path);
+}
+root.BSARA_REPLAY=Object.freeze({assignment,sameVisit,replay});
+})(globalThis);

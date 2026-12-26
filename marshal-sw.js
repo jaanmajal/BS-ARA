@@ -1,10 +1,6 @@
-/* BS-ARA Marshal service worker v1
-   Caches only the Marshal app shell and first-party static assets.
-   Firebase/CDN/API requests are deliberately network-only.
-*/
 'use strict';
 const CACHE_PREFIX='bsara-marshal-shell-';
-const CACHE_NAME=CACHE_PREFIX+'v2';
+const CACHE_NAME=CACHE_PREFIX+'v3';
 const CORE_FILES=[
  './marshal.html',
  './mobile/app.css',
@@ -17,7 +13,7 @@ const CORE_FILES=[
  './bs28-scoring.js',
  './bs28-sync.js',
  './firebase-config.js',
- './logo.png',
+ './mobile/marshal-replay.js',
  './mobile/marshal192.png',
  './mobile/marshal512.png',
  'https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js',
@@ -27,7 +23,7 @@ const CORE_FILES=[
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
   const cache=await caches.open(CACHE_NAME);
-  await cache.addAll(CORE_FILES.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})));
+  await cache.addAll(CORE_FILES.map(path=>new Request(new URL(path,self.location.href),{cache:'reload'})));
   await self.skipWaiting();
  })());
 });
@@ -38,31 +34,20 @@ self.addEventListener('activate',event=>{
   await self.clients.claim();
  })());
 });
+
+// Never accept another navigation as the offline shell, even during a scope migration.
+const assets=new Set(CORE_FILES.map(p=>new URL(p,self.location.href).href));
+const shell=new URL('./marshal.html',self.location.href).href;
 self.addEventListener('fetch',event=>{
- const request=event.request;
- if(request.method!=='GET')return;
- const url=new URL(request.url);
- const scope=new URL(self.registration.scope);
- const firebaseSdk=url.origin==='https://www.gstatic.com'&&url.pathname.startsWith('/firebasejs/10.12.5/');
- if(!firebaseSdk&&(url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname)))return;
- const isDocument=request.mode==='navigate'||request.destination==='document';
- event.respondWith((async()=>{
-  const cache=await caches.open(CACHE_NAME);
-  if(isDocument){
-   try{
-    const fresh=await fetch(request);
-    if(fresh.ok)await cache.put(new URL('marshal.html',scope),fresh.clone());
-    return fresh;
-   }catch(error){
-    const cached=await cache.match(request)||await cache.match(new URL('marshal.html',scope));
-    if(cached)return cached;
-    throw error;
-   }
-  }
-  const cached=await cache.match(request);
-  if(cached)return cached;
-  const response=await fetch(request);
-  if(response.ok&&response.type==='basic')await cache.put(request,response.clone());
-  return response;
- })());
+ const r=event.request;
+ if(r.method!=='GET')return;
+ const u=new URL(r.url);u.search='';u.hash='';
+ if(!assets.has(u.href))return;
+ if(r.mode==='navigate'||r.destination==='document'){
+   if(u.href!==shell)return;
+   event.respondWith(caches.open(CACHE_NAME).then(async c=>(await c.match(shell))||fetch(r)));
+   return;
+ }
+ if(u.href===shell)return;
+ event.respondWith(caches.open(CACHE_NAME).then(async c=>(await c.match(u.href))||fetch(r)));
 });

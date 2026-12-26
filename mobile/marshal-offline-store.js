@@ -39,7 +39,7 @@
     if(!db.objectStoreNames.contains(META_STORE))db.createObjectStore(META_STORE,{keyPath:'key'});
     if(!db.objectStoreNames.contains(RESERVATION_STORE))db.createObjectStore(RESERVATION_STORE,{keyPath:'id'});
    };
-   req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(db)};
+   req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>{opening=null;db.close()};resolve(db)};
    req.onerror=()=>reject(req.error||new Error('Could not open local result storage.'));
    req.onblocked=()=>reject(new Error('Local result storage upgrade is blocked by another open Marshal tab.'));
   }).catch(error=>{opening=null;throw error});
@@ -65,16 +65,22 @@
   const db=await open(),tx=db.transaction(RESULT_STORE,'readwrite'),done=transactionDone(tx),store=tx.objectStore(RESULT_STORE);
   const existing=await requestResult(store.get(id));
   const payload=clone(record.result);
+  const extra={schema:3,order:clone(record.order||[]),penalties:clone(record.penalties||[]),authUid:record.authUid,sessionId:record.sessionId,
+   reservationId:record.reservationId||'',groupId:record.groupId||'',drawId:record.drawId||'',epoch:record.epoch||'',
+   marshalName:payload.marshalName||'',savedAt:payload.at};
+  if(!extra.authUid||!extra.sessionId||payload.runId!==fields.runId||!Array.isArray(extra.penalties)){
+   await done;throw Error('Missing run identity, session or penalties.');
+  }
   if(existing){
-   if(JSON.stringify(existing.result)!==JSON.stringify(payload)){
-    tx.abort();
+   if(JSON.stringify(existing.result)!==JSON.stringify(payload)||Object.keys(extra).some(k=>JSON.stringify(extra[k])!==JSON.stringify(existing[k]))){
+    await done;
     throw new Error('A different result already exists for this run. Preserve it for organiser review.');
    }
    await done;
    return {id,created:false,record:existing};
   }
   const now=Date.now(),saved={
-   id,...fields,result:payload,status:'pending',
+   id,...fields,...extra,result:payload,status:'pending',
    createdAt:now,updatedAt:now,attempts:0
   };
   store.add(saved);
@@ -100,8 +106,8 @@
   }
   const db=await open(),tx=db.transaction(RESULT_STORE,'readwrite'),done=transactionDone(tx),store=tx.objectStore(RESULT_STORE);
   const row=await requestResult(store.get(String(id)));
-  if(!row){tx.abort();throw new Error('Pending result was not found.');}
-  if(row.status==='conflict'){tx.abort();throw new Error('A conflicted result cannot be acknowledged automatically.');}
+  if(!row){await done;throw new Error('Pending result was not found.');}
+  if(row.status==='conflict'){await done;throw new Error('A conflicted result cannot be acknowledged automatically.');}
   row.status='synced';row.updatedAt=Date.now();row.receipt={serverPath:String(receipt.serverPath),serverAt:Number(receipt.serverAt),verified:true};
   store.put(row);await done;return row;
  }
@@ -159,7 +165,7 @@
   if(!row){await done;return {cleared:false,reason:'not-found'};}
   if(row.reservationId!==String(reservationId)){tx.abort();try{await done}catch(_){}throw new Error('Reservation ID mismatch; reservation retained.');}
   const results=tx.objectStore(RESULT_STORE),all=await requestResult(results.index('byEventStage').getAll(IDBKeyRange.bound([String(eventId),Number(stageIndex)],[String(eventId),Number(stageIndex)])));
-  const missing=Object.keys(row.drivers||{}).filter(driverId=>!all.some(item=>item.driverId===driverId&&item.status==='synced'));
+  const missing=Object.keys(row.drivers||{}).filter(driverId=>!all.some(item=>item.driverId===driverId&&item.status==='synced'&&item.reservationId===reservationId&&item.sessionId===row.sessionId&&item.authUid===row.authUid));
   if(missing.length){tx.abort();try{await done}catch(_){}throw new Error('Cannot clear SS reservation. '+missing.length+' assigned driver result(s) are not server-verified.');}
   reservations.delete(id);await done;return {cleared:true};
  }

@@ -777,7 +777,7 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
 
 
 
-<footer>© TEC-ARTS CRAWLER • RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · V30.3 beta · HH:MM:SS</footer><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="v30/config.js"></script><script src="v30/qr.js"></script><script src="v30/ui.js?v=315"></script><script src="v30/device.js?v=315"></script><script src="v30/bridge.js?v=314"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script>
+<footer>© TEC-ARTS CRAWLER • RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · V30.3 beta · HH:MM:SS</footer><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="v30/config.js"></script><script src="v30/qr.js"></script><script src="v30/ui.js?v=315"></script><script src="v30/device.js?v=315"></script><script src="v30/bridge.js?v=314"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="mobile/marshal-replay.js"></script><script src="mobile/marshal-reservations.js?v=3"></script><script src="bs28-sync.js?v=repair1"></script><script>
 (()=>{'use strict';
 let resultsAccessSaving=false;
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
@@ -970,6 +970,68 @@ async function flushOne(owner,bound){try{if(!await checkRaceRestartBeforeSync())
 // Firebase organiser authentication, active-run guards and separate destructive
 // reset/prepare passwords remain unchanged.
 function isUnlocked(){return true}
+// No pilot writes in production. Integration tests use isolated emulator hosts only.
+(function(){
+ const pilot=false;
+ const panel=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('div');
+ title.textContent='Smart Sync · Plan A / B';panel.append(title,body);
+ document.querySelector('#marshalStageManagement details').append(panel);
+ const onlineNow=()=>online&&connectedToServer&&navigator.onLine&&controlSessionOwner;
+ function line(text){const p=document.createElement('p');p.textContent=text;body.append(p)}
+ function button(label,f){
+  const b=document.createElement('button');b.textContent=label;b.type='button';body.append(b);
+  b.onclick=async()=>{b.disabled=true;try{if(!onlineNow())throw Error('Connect Main Control first.');await f();await refresh()}catch(e){line(e.message)}finally{b.disabled=false}};
+ }
+ let busy=false;
+ async function refresh(){
+  if(!panel.open||busy)return;
+  busy=true;
+  try{
+   body.replaceChildren();
+   if(!onlineNow()){line('Offline · no verified connection. Keep all phone backups.');return}
+   const id=activeEventId(),db=app.database(),read=async path=>(await db.ref(path+'/'+id).get()).val()||{};
+   const locks=await read('stageLocks');
+   if(id!==activeEventId())return;
+   line('Connected · '+(pilot?'Pilot':'Plan A • Plan B disabled pending validation'));
+   for(const [stage,l] of Object.entries(locks))line(stage+' • '+l.marshalName+' • '+l.driverName+' • '+l.status);
+   if(!pilot)return;
+   const [v,sessions,visits,summaries]=await Promise.all(['events','marshalSessions','marshalStageReservations','marshalSyncStatus'].map(read));
+   if(id!==activeEventId())return;
+   const R=BSARA_MARSHAL_RESERVATIONS;
+   function confirmHere(msg){if(!onlineNow()||id!==activeEventId()||!confirm(msg))throw Error('No change')}
+   for(const [uid,m] of Object.entries(sessions)){
+    if(!m.enabled||!m.marshalSessionId)continue;
+    const z=summaries[uid];
+    line(m.marshalName+' • '+(z?z.pending+' pending / '+z.conflicts+' conflicts • last report '+new Date(z.at).toLocaleTimeString():'No phone report'));
+    if(z?.review)line('Review on phone • '+Object.values(z.review).join(', '));
+    button('Approve Plan B for '+m.marshalName,async()=>{
+     const s=Number(prompt('Assigned SS number'))-1,stage='SS'+(s+1);
+     if(!Number.isInteger(s)||s<0||s>=v.cutoffs.length||locks[stage]||visits[stage])throw Error('SS unavailable');
+     const a=BSARA_REPLAY.assignment(v,s),p=v.groupRotationV28;
+     if(p?.enabled?(!a.groupId||p.groups?.[a.groupId]?.currentStage!==stage||!p.stages?.[stage]?.open||p.stages[stage].cancelled||p.phase!=='RACING'):!v.drawLocks?.[s])throw Error('Confirm a current draw first.');
+     const ids=a.order.filter(d=>v.drivers[d]&&!v.results?.[d]?.[s]);
+     if(!ids.length||Object.values(visits).some(x=>x.authUid===uid||ids.some(d=>x.drivers[d])))throw Error('Empty or overlapping roster');
+     confirmHere('Reserve '+stage+' for '+m.marshalName+' • '+ids.map(d=>v.drivers[d].name).join(', ')+'?');
+     const visit={...a,status:'active',eventId:id,stageIndex:s,drivers:Object.fromEntries(ids.map(d=>[d,true])),authUid:uid,sessionId:m.marshalSessionId,reservationId:crypto.randomUUID()};
+     const tx=await db.ref(R.pathFor(id,s)).transaction(x=>R.issue(x,visit),undefined,false);
+     if(!tx.committed)throw Error('Reservation not granted.');
+    });
+   }
+   for(const [stage,row] of Object.entries(visits)){
+    const s=row.stageIndex;
+    line(stage+' • '+(row.groupId||'Manual')+' • '+Object.keys(row.drivers).filter(d=>v.results?.[d]?.[s]).length+'/'+Object.keys(row.drivers).length+' received');
+    if(!locks[stage]&&R.complete(v,row,summaries[row.authUid]))button('Verify and release '+stage,async()=>{
+     confirmHere('Approve progression after review?');
+     const live=await read('events'),latest=await read('marshalSyncStatus');
+     if(!R.complete(live,row,latest[row.authUid])||(await read('stageLocks'))[stage]||id!==activeEventId())throw Error('Stage changed');
+     await db.ref(R.pathFor(id,s)).transaction(x=>x?.reservationId===row.reservationId?null:undefined,undefined,false);
+    });
+   }
+  }catch(e){line(e.message)}finally{busy=false}
+ }
+ panel.ontoggle=refresh;setInterval(refresh,15000);
+})();
+
 function refreshAdmin(){
  const correct=$('correct');if(correct)correct.disabled=!!pendingRun;
  for(const id of ['addStage','removeStage','saveStageSetupAll']){const el=$(id);if(!el)continue;if(id==='removeStage'&&el.dataset.bs28Guard==='1')el.disabled=el.disabled||!!running||!!pendingRun;else el.disabled=!!running||!!pendingRun}
