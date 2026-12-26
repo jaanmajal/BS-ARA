@@ -250,7 +250,16 @@ if(phone){
    }
    if(!loaded||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave||host.hasPendingForEvent(event)||host.flushing)throw Error('Finish all timers, saves and sync first.');
    if(state.mode===mode||!confirm('Switch '+event+' to Plan '+mode+' for all marshals?'))return;
-   state=(await request('mode',{mode})).state;paint();await inspect();
+   const id=event,version=state.version;
+   let out=await request('mode',{mode});
+   if(out.needsCheck){
+    if(id!==host.activeEventId()||version!==state.version)throw Error('Event changed. Refresh Main.');
+    if(!confirm(out.stages.join(', ')+' · Old marshal session marker, no server stage lock. Check the phone first. Is the timer stopped with NO unsynced results? OK switches to Plan '+mode+' and keeps existing records. Cancel if unsure.'))return;
+    if(id!==host.activeEventId()||version!==state.version||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave||host.hasPendingForEvent(id)||host.flushing)throw Error('Race state changed. Check Main before retrying.');
+    out=await request('mode',{mode,checkedMarkers:out.token});
+    if(out.needsCheck)throw Error('Marshal session changed. Check the phone again.');
+   }
+   state=out.state;paint();await inspect();
   }).dataset.mode=mode;
  }
  button(controls,'Emergency Marshal Recovery',inspect);

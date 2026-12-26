@@ -1,6 +1,6 @@
 'use strict';
 const CACHE_PREFIX='bsara-marshal-shell-';
-const CACHE_NAME=CACHE_PREFIX+'v10';
+const CACHE_NAME=CACHE_PREFIX+'v11';
 const CORE_FILES=[
  './mobile/spark-engine.js','./mobile/spark-db.js',
  './mobile/race-operations.js','./mobile/race-operations.css',

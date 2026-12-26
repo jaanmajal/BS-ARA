@@ -35,7 +35,7 @@ async function spark(db,actor,p,valid){
   const before=copy(state);
   if((await get(desk+'/seq')||0)!==seq)continue;
   const out=BSARA_SPARK_APPLY(state,actor,p);
-  if(action==='status')return out;
+  if(action==='status'||out.needsCheck)return out;
   const patch={},reg=state.marshalStageReservations[id],old=before.marshalStageReservations[id],prior=before.raceOperations[id];
   if(out.conflict&&!prior.review[p.conflictKey])patch[desk+'/alerts/'+ss+'/'+p.conflictKey]=true;
   if(action==='resolve')patch[desk+'/alerts/'+prior.review[p.key].stage+'/'+p.key]=null;
