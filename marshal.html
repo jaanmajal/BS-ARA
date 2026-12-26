@@ -3164,6 +3164,31 @@ async function bs28RecordFirstStart(id,si){
  const eid=activeEventId(),st=bs28Core.ss(si),driverId=String(id),now=Date.now();
  const owned=localStageLock?{...localStageLock}:null;
  const path='events/'+eid+'/groupRotationV28';
+ if(marshalLinkMode&&(!online||!connectedToServer||navigator.onLine===false)){
+  try{
+   if(!owned||owned.offline!==true||owned.eventId!==eid||owned.stage!==st||owned.driverId!==driverId||!owned.reservationId)throw Error('The offline SS reservation does not match this driver.');
+   const plan=clone(bs28Plan()),groupId=plan?.stageOwners?.[st],group=plan?.groups?.[groupId],draw=plan?.orders?.[groupId]?.[st];
+   const order=Array.isArray(draw?.order)?draw.order.map(String):Object.values(draw?.order||{}).map(String);
+   if(!plan?.enabled||plan.phase!=='RACING'||!plan.stages?.[st]?.included||!plan.stages[st].open||plan.stages[st].cancelled||!group||group.currentStage!==st||!['READY','RACING'].includes(group.status)||!bs28Core.memberIds(group.members).includes(driverId)||!order.includes(driverId))throw Error('Cached Group Rotation assignment no longer authorises this driver.');
+   const currentFirst=bs28ConfirmedFirstStarter(group,st);
+   if(!currentFirst){
+    const recorded=bs28Core.recordFirstStart(group,st,driverId,order,now,'firstDriverHistory');
+    if(!recorded.ok||!recorded.recorded)throw Error(recorded.reason||'Could not record local first-start history.');
+    plan.audit=plan.audit||{};
+    plan.audit['offline-first-start-'+groupId+'-'+st+'-'+now]={action:'OFFLINE_FIRST_START_PENDING',groupId,stage:st,driverId,queuePosition:order.indexOf(driverId)+1,at:now,marshalUid:String(auth?.currentUser?.uid||''),reservationId:owned.reservationId};
+    data.groupRotationV28=plan;
+    persist();
+    await window.BSARA_OFFLINE_STORE.setMeta('first-start:'+eid+':'+st,{status:'pending-review',groupId,stage:st,driverId,queuePosition:order.indexOf(driverId)+1,at:now,marshalUid:String(auth?.currentUser?.uid||''),reservationId:owned.reservationId});
+   }else if(currentFirst!==driverId){
+    throw Error('Another first-start record already exists for this SS. Contact Main Control.');
+   }
+   return true;
+  }catch(e){
+   bs28FirstStartError='Offline first-start record was not accepted: '+e.message;
+   setMsg(bs28FirstStartError,true);
+   return false;
+  }
+ }
  let expectedGroup='',expectedDraw='';
  const checkSession=()=>{
   if(!marshalLinkMode||marshalAccessRevoked||!online||!connectedToServer||!app||navigator.onLine===false||activeEventId()!==eid){
