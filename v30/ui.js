@@ -11,7 +11,7 @@ function start(root,event,control){
  let key='',c,info,pass,token,rows=[],busy=false;
  const storage=(demo?'demo-':'')+'bsara-pass-'+event;let memory='';
  const base=new URL('register.html',location.href);base.searchParams.set('event',event);
- const share=gate=>base.href+(gate?'&checkin=1':'');
+ const share=gate=>base.href+'&v=303'+(gate?'&checkin=1':'');
  const query=q=>root.querySelector(q);
  const money=x=>'RM'+Number(x).toFixed(2);
  const fee=()=>c.pay==='Free'?'Free':money(c.fee)+' per '+(c.size>1?'team':'driver');
@@ -41,12 +41,78 @@ function start(root,event,control){
    return code;
  }
  function saved(){try{return memory||localStorage.getItem(storage)||''}catch{return memory}}
+ const imageData=u=>typeof u==='string'&&/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(u)?u:'';
+ const rulesLink=()=>'<a href="rules.html?event='+encodeURIComponent(event)+'&amp;from=results" target="_blank" rel="noopener">View event rules ↗</a>';
+ const ruleSummary=v=>'<b>'+esc(v.scoring)+'</b><pre>'+esc([v.stages,v.penalties,v.rules].filter(Boolean).join('\n'))+'</pre>'+rulesLink();
+ const qrPage=base.href+'&paymentQR=1';
+ let prepareSettings;
+ async function compress(file,qr){
+   if(!file||file.size>25000000)throw Error('Choose an image under 25 MB.');
+   const img=new Image(),url=URL.createObjectURL(file);
+   try{
+     img.src=url;
+     await img.decode().catch(()=>{throw Error('Cannot open this photo. Try a JPG or PNG screenshot.')});
+     const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+     const w=img.naturalWidth,h=img.naturalHeight;
+     if(!w||!h)throw Error('Invalid photo.');
+     for(const limit of (qr?[1440,1200,1000,840]:[1600,1280,1040,860,640])){
+       const scale=Math.min(1,limit/Math.max(w,h));
+       canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+       ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+       ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,canvas.width,canvas.height);
+       if(qr){const png=canvas.toDataURL('image/png');if(png.length<260000)return png}
+       const jpg=canvas.toDataURL('image/jpeg',qr ? .94 : .82);
+       if(jpg.length<(qr?280000:340000))return jpg;
+     }
+     throw Error(qr?'Crop the screenshot around the full QR and try again.':'Choose a smaller photo.');
+   }finally{URL.revokeObjectURL(url)}
+ }
+ function photoField(id,title){
+   return '<section id="'+id+'Box"><b>'+title+'</b><small>Public image · Choose a photo or screenshot. Never select a receipt.</small>'+
+   '<input type="file" aria-label="'+title+'" accept="image/*" style="font-size:16px;padding:10px">'+
+   '<small role="status"></small><img hidden alt="'+title+' preview" style="width:100%;max-height:300px;object-fit:contain;margin:8px 0">'+
+   '<button type="button" hidden>Remove image</button><details><summary>Use an image link instead</summary><input aria-label="'+title+' URL" type="url" placeholder="https://" inputmode="url"></details></section>';
+ }
+ function attachPhoto(id,initial){
+   const box=query('#'+id+'Box'),pick=box.querySelector('[type=file]'),link=box.querySelector('[type=url]'),preview=box.querySelector('img'),remove=box.querySelector('button'),msg=box.querySelector('[role=status]');
+   let data=imageData(initial),loading=false,failed=false;
+   if(!data&&safeUrl(initial))link.value=initial;
+   const current=()=>data||link.value.trim();
+   function draw(){
+     const value=current();failed=false;
+     preview.hidden=remove.hidden=!value;msg.textContent='';
+     if(!value){preview.removeAttribute('src');return}
+     if(!data&&!safeUrl(value)){failed=true;preview.hidden=true;msg.textContent='Use an HTTPS image link.';return}
+     preview.referrerPolicy='no-referrer';
+     preview.src=value;
+     msg.textContent=id==='qr'?'Check the full code and recipient in your banking app before publishing.':'Check the preview before publishing.';
+   }
+   preview.onerror=()=>{if(current()){failed=true;msg.textContent='Image unavailable. Replace or remove it.'}};
+   link.oninput=()=>{data='';pick.value='';draw()};
+   remove.onclick=()=>{link.value=pick.value=data='';draw()};
+   pick.onchange=async()=>{
+     if(!pick.files.length)return;
+     loading=pick.disabled=link.disabled=remove.disabled=true;msg.textContent='Preparing photo…';
+     try{data=await compress(pick.files[0],id==='qr');link.value='';draw()}
+     catch(e){failed=true;msg.textContent=e.message}
+     finally{loading=pick.disabled=link.disabled=remove.disabled=false;pick.value=''}
+   };
+   draw();
+   return ()=>{
+     if(loading)throw Error('Wait for the photo preview.');
+     if(failed||current()&&(!preview.complete||!preview.naturalWidth))throw Error('Check the '+id+' preview or remove the image.');
+     return current();
+   };
+ }
  function details(){
-   return '<h1>'+esc(c.name)+'</h1><p>'+esc(c.date)+' · '+esc(c.venue)+'</p><section class="grid"><b>'+(c.size>1?'Team of '+c.size:'Solo driver')+'</b><b>'+fee()+'</b></section><b>'+esc(c.scoring)+'</b><details><summary>Rules & penalties</summary><pre>'+esc(c.rules)+'\n'+esc(c.penalties)+'</pre></details>';
+   return '<h1>'+esc(c.name)+'</h1><p>'+esc(c.date)+' · '+esc(c.venue)+'</p><section class="grid"><b>'+(c.size>1?'Team of '+c.size:'Solo driver')+'</b><b>'+fee()+'</b></section><details><summary>Rules &amp; penalties</summary>'+ruleSummary(c)+'</details>';
  }
  async function home(){
    key='';info=await api('view');c=info.c;
-   screen('<img alt="Event banner" class="hero" src="'+(safeUrl(c.banner)||'v30/crawler.jpg')+'"><p class="flag">'+(info.open?'Registration open':'Registration closed')+'</p>'+details()+
+   if(params.has('paymentQR')&&imageData(c.qrPhoto)){
+     screen('<h2>'+esc(c.name)+'</h2><p>'+fee()+'</p><img style="width:100%" alt="Payment QR" src="'+imageData(c.qrPhoto)+'"><small>Check the recipient before paying. Return to the registration tab to attach your receipt.</small>');return;
+   }
+   screen('<img alt="Event banner" class="hero" style="aspect-ratio:auto;object-fit:contain" src="'+(imageData(c.banner)||safeUrl(c.banner)||'v30/crawler.jpg')+'"><p class="flag">'+(info.open?'Registration open':'Registration closed')+'</p>'+details()+
    (c.max?'<progress value="'+info.used+'" max="'+c.max+'"></progress><small>'+info.used+' / '+c.max+' places taken or held</small>':'')+
    (c.deadline?'<small>Closes '+new Date(c.deadline).toLocaleString()+'</small>':'')+
    (info.open&&(!c.max||info.used<c.max)?button('begin','Register '+(c.size>1?'team':'driver'),true):'')+
@@ -61,10 +127,10 @@ function start(root,event,control){
    '<form>'+field('name',c.size>1?'Team name':'Driver name',pass.name,'required maxlength="80"')+
    (c.size>1?Array.from({length:c.size},(_,i)=>field('member',i?'Driver '+(i+1):'Captain (driver 1)',pass.members?.[i],'required maxlength="80"')).join(''):'')+
    field('phone','WhatsApp number',pass.phone,'type="tel" required maxlength="20"')+select('method','Payment method',methods,pass.method)+
-   '<div id="proof">'+(safeUrl(c.qr)?'<a href="'+safeUrl(c.qr)+'" target="_blank" rel="noreferrer"><img class="payment" alt="Open payment QR" src="'+safeUrl(c.qr)+'"></a>':'')+
-   '<p>'+esc(c.instructions)+'</p>'+field('file',pass.hasReceipt&&pass.status==='pending'?'Replace receipt (optional)':'Attach receipt • JPG, PNG or PDF up to 3 MB','','type="file" accept="image/jpeg,image/png,application/pdf"')+'</div>'+
+   '<p style="white-space:pre-line">'+esc(c.instructions)+'</p><div id="proof">'+(safeUrl(c.qr)?'<a href="'+safeUrl(c.qr)+'" target="_blank" rel="noreferrer"><img class="payment" alt="Open payment QR" src="'+(imageData(c.qrPhoto)||safeUrl(c.qr))+'"></a>':'')+
+   field('file',pass.hasReceipt&&pass.status==='pending'?'Replace receipt (optional)':'Attach receipt • JPG, PNG or PDF up to 3 MB','','type="file" accept="image/jpeg,image/png,application/pdf"')+'</div>'+
    '<p class="warn" id="due"></p><small>Names may appear in race results and the lucky draw. Contact details and receipts are for the organiser.</small>'+
-   box('accept','I agree to the event rules',false)+button('send','Submit registration',true)+'</form>');
+   rulesLink()+box('accept','I agree to the event rules',false)+button('send','Submit registration',true)+'</form>');
    const method=query('select');
    method.onchange=()=>{query('#proof').hidden=method.value!=='QR';query('#due').textContent=method.value==='Cash'?money(c.fee)+' due at event':fee()};
    method.onchange();query('form').onsubmit=e=>e.preventDefault();
@@ -93,19 +159,52 @@ function start(root,event,control){
  }
  function settings(){
    const x=c||{},dt=t=>t?new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,16):'';
-   screen('<h1>Publish event</h1><small>'+esc(event)+' · Use public HTTPS image links only. Keep receipts private.</small><form>'+
-   field('venue','Venue & time',x.venue)+field('banner','Banner image URL (optional)',x.banner,'type="url"')+
-   '<label>Event rules<textarea name="rules" required>'+esc(x.rules)+'</textarea></label>'+
+   const eventInfo=control.snapshot();
+   screen('<h1>Publish event</h1><small>'+esc(event)+' · Public event details</small><form>'+
+   field('venue','Venue & time',x.venue)+photoField('banner','Event banner (optional)')+
+   '<section><h2>Event rules</h2><small>From New Event · Same rules page as Results</small>'+ruleSummary(eventInfo)+'</section>'+
+   '<label>Additional rules (optional)<textarea name="rules" rows="2">'+esc(x.rules)+'</textarea></label>'+
    select('pay','Payment',[['Free','Free'],['Cash','Cash only'],['QR','QR only'],['Both','QR and cash']],x.pay)+
    field('fee','Fee in RM per '+(control.snapshot().size>1?'team':'driver'),x.fee||0,'type="number" min="0" step=".01"')+
-   field('qr','Public payment QR image URL',x.qr,'type="url"')+field('instructions','Payment instructions',x.instructions,'')+
+   photoField('qr','Payment QR')+
+   '<label>Payment instructions<textarea name="instructions" rows="6">'+esc(x.instructions)+'</textarea></label><button type="button" id="redraft">Use suggested instructions</button>'+
    field('max','Capacity (0 for unlimited)',x.max??0,'type="number" required min="0"')+
    field('minutes','Reservation minutes',x.minutes??30,'type="number" min="1" max="1440" required')+
    field('deadline','Close registration (local time)',dt(x.deadline),'type="datetime-local"')+
    field('cashUntil','Unapproved cash expiry (optional)',dt(x.cashUntil),'type="datetime-local"')+
    box('open','Open registration',x.open??true)+box('show','Show confirmed entries',x.show??true)+
    button('publish','Publish event',true)+button('desk','Refresh dashboard')+'</form>');
-   query('form').onsubmit=e=>e.preventDefault();
+   const getBanner=attachPhoto('banner',x.banner),getQR=attachPhoto('qr',x.qrPhoto||x.qr);
+   const f=query('form'),pay=f.elements.pay,amount=f.elements.fee,note=f.elements.instructions;
+   const hasQR=()=>['QR','Both'].includes(pay.value);
+   function draft(){
+     const unit=eventInfo.size>1?'team':'driver';
+     const feeText=Number(amount.value)>0?money(amount.value):'the registration fee';
+     const cash='Pay '+feeText+' per '+unit+' in cash at check-in. Show your entry pass to the organiser.';
+     const qr='Scan the QR or save it to Photos and select it in your banking app. Check the recipient and pay '+feeText+' per '+unit+'. Use your '+unit+' name as the reference. Attach your receipt below. Your entry is confirmed after the organiser verifies payment.';
+     return {Free:'Entry is free. Submit your details and keep your private pass code to check approval.',Cash:cash,QR:qr,Both:'QR · '+qr+'\n\nCash · '+cash}[pay.value];
+   }
+   let custom=!!x.instructions&&!x.autoInstructions;
+   function refresh(){
+     query('#qrBox').hidden=!hasQR();
+     query('#qrBox [type=url]').disabled=!hasQR();
+     amount.closest('label').hidden=amount.disabled=pay.value==='Free';
+     amount.required=!amount.disabled;amount.min='0.01';
+     if(!custom)note.value=draft();
+   }
+   note.oninput=()=>{custom=true};
+   query('#redraft').onclick=()=>{custom=false;refresh()};
+   amount.oninput=pay.onchange=refresh;refresh();
+   prepareSettings=values=>{
+     values.banner=getBanner();values.autoInstructions=!custom;
+     if(!custom)values.instructions=draft();
+     if(pay.value==='Free')values.fee=0;
+     const code=hasQR()?getQR():'';
+     if(hasQR()&&!code)throw Error('Choose your payment QR image first.');
+     values.qrPhoto=imageData(code);
+     values.qr=values.qrPhoto?qrPage:code;
+   };
+   f.onsubmit=e=>e.preventDefault();
  }
  function drawQR(url){
    const qr=new RaceQR(0,0);qr.addData(url);qr.make();
@@ -153,7 +252,7 @@ function start(root,event,control){
        case 'settings':return settings();
        case 'publish':{
          const f=query('form');if(!f.reportValidity())return;
-         const x=Object.fromEntries(new FormData(f));
+         const x=Object.fromEntries(new FormData(f));prepareSettings(x);
          for(const n of ['fee','max','minutes'])x[n]=Number(x[n]);
          for(const n of ['deadline','cashUntil'])x[n]=x[n]?Date.parse(x[n]):0;
          await api('publish',{first:!c,config:{...x,...control.snapshot(),show:!!x.show,open:!!x.open,gate:c?.gate||false}});return desk();
