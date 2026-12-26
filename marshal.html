@@ -1911,6 +1911,13 @@ async function flushOne(owner,bound){try{if(!await checkRaceRestartBeforeSync())
  if(latest.manualPair){
  throw Error('Reopen Main Control to submit the manual pair.');
  }
+ const queuedMarshalPath=/^(results|penalties)\\/([^/]+)\\/(\\d+)$/.exec(String(item.path||''));
+ if(marshalLinkMode&&queuedMarshalPath){
+  if(!online||!connectedToServer||!navigator.onLine||!app)throw Error('Reconnect to Firebase before uploading this queued Marshal result.');
+  const queuedDriverId=queuedMarshalPath[2],queuedStageIndex=Number(queuedMarshalPath[3]);
+  if(bs28IsActive()&&!await bs28ValidateStart(queuedDriverId,queuedStageIndex))throw Error('The queued driver is no longer authorised for this SS. Result retained for organiser review.');
+  if(!await acquireFirebaseStageLock(queuedDriverId,queuedStageIndex))throw Error('Could not reacquire the Firebase SS lock for driver '+queuedDriverId+'. Queued result retained.');
+ }
  const rawLocalValue=clone(latest.value);let localValue=normalizeSyncPathValue(item.path,rawLocalValue);if(stableStringify(localValue)!==stableStringify(rawLocalValue)){latest.value=clone(localValue);latest.updatedAt=new Date().toISOString();if(!savePendingQueue())throw new Error('Could not persist the normalized sync queue. Export a JSON backup before continuing.')}const ref=dbRef.child(item.path);const remote=normalizeSyncPathValue(item.path,(await ref.once('value')).val());
  if(!sameEvent(owner,bound))throw Error('Event changed');
  if(!sameValue(latest.value,localValue)||!pending.includes(latest))continue;
