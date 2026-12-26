@@ -41,6 +41,16 @@ async function replay(r,c){
  if(!state.done){
   check();await c.claim(r);check();
   state=await inspect();
+  if(!state.done&&c.createPair){
+   check();
+   const patch={[path]:r.result};
+   if(state.missing)patch[pen]=expected;
+   try{await c.createPair(patch)}catch(error){
+    if(!(await inspect()).done)throw error;
+   }
+   state=await inspect();
+   if(!state.done)throw Error('Batch not verified.');
+  }
   if(!state.done&&state.missing){
    await c.create(pen,expected);state=await inspect();
   }

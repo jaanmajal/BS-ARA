@@ -1,14 +1,26 @@
-# Marshal offline checkpoint
+# Marshal offline checkpoint · 27 Dec 2026
 
-Branch only. Both pilot switches remain false. No deployment, Firebase network test, or modification to checked-in production rules. Plan C is distributed separately. Main Control's Smart Sync panel reads existing stage locks when opened. The approval, visit, review and progression controls require a validated test backend and are dormant.
+Development only. Both pilot switches remain false. The live rules, template firebase_rules_v28.json and production services are unchanged. Plan C is distributed separately. Main Control reads existing stage locks on opening the Smart Sync panel. Pilot writes and offline reservations remain disabled.
 
-## Evidence and remaining gates
+## Reproduce locally
 
-- 1, 8, 16. Main and Marshal rendered in Chromium with remote dependencies blocked. No authenticated multi-device competition or live Firebase writes tested.
-- 2–5. Plan C local station simulation with multiple drivers out of coverage, penalties, finish, DNF, DNS. Online Marshal interruption before and during timing still requires device tests.
-- 6–7. Chromium persistent profile retained three IndexedDB envelopes after browser restart. Plan C localhost service worker reopened offline after each run. Device reboot and iOS eviction remain untested.
-- 9–11, 14. Run node tests/marshal-replay.cjs for mock retries, interrupted penalty upload, duplicate acknowledgement, stale draw/reset, wrong session, conflicts, and navigation isolation. Plan C also rejected a second SS request and conflicting result at the Python server.
-- 12–15. Group/manual rotation, first starter fairness, catch-up, reassignments, forced intervention and release must be exercised against the authenticated emulator. tests/ownership-model.cjs is a policy fixture only. It has not been compiled by the Rules emulator. Do not publish it. Verify restrictions on all parent paths, cross-stage roster races, session revocation, immutable results, result/penalty race windows and restart during outstanding writes. No automatic unlock on conflicting devices. Old queue-only records require manual export and review.
-- 17–20. Plan C server restart preserved three results. Five fixed-stamp PDF types matched Main byte-for-byte on solo classic and team pure time synthetic fixtures. Test Windows, Android, iPhone, TLS PWA, large rosters, all presets, power loss, archival restore and branch rollback before operational use.
+Use a fresh, disposable Realtime Database emulator with no real events. The test uses localhost, synthetic identities, the demo-bsara namespace and loads a generated test policy. It clears its own test registry. Do not publish the fixture. Use a fresh emulator for each run.
 
-Always preserve original browser storage and export pending/conflict records before switching builds. Revert the development commit for code rollback only, never clear pending records. Run separate test events with the emulator. No deployment or merge without renewed approval.
+- Node 24, firebase 11.10.0, @firebase/rules-unit-testing 4.0.1 in an isolated test environment. Set NODE_PATH to that environment's node_modules.
+- Start the official Firebase Realtime Database emulator v4.11.2 on 127.0.0.1 port 9902 with Java 21.
+- Run node tests/reservation-emulator.cjs from the repository root. Expected permission_denied messages come from negative assertions. All five PASS lines and exit code zero are required.
+- Run node tests/marshal-replay.cjs and CHROME=/path/to/chromium python tests/phone-session.py with Playwright installed. The browser test uses a synthetic in-page session and the production switches remain off.
+
+## Evidence
+
+The emulator accepted the combined rules fixture. Two clients racing for one SS or one shared driver produced a single successful reservation. The event transaction keeps the SS, driver and user indexes together. Tests rejected wrong marshal, stage, run, session, non-roster driver, stale event, cross-user summary, unauthorised release and direct marshal change to group history.
+
+A reserved timing and its penalties were committed in one update. The test deliberately dropped the acknowledgement, disconnected the SDK and reconnected. Two retries found one official result, with one write and the same run ID. It retained conflicting timing or penalties for review. Empty SDK transaction caches previously prevented clearing the old run. The regression test checks both run locks disappear, the SS stays reserved, the following DNS is accepted, and only Main releases the visit. Main requires zero pending/conflicts and matching verified result and penalty data. An unreserved Plan A lock was also accepted.
+
+The phone submitted an immutable first-starter record to an isolated inbox. Main checked it against the group, stage, order, membership and result. Approval twice counted the driver once. A different first starter required review.
+
+Chromium simulation covered manual order, three local finish/DNF/DNS saves, wrong driver, wrong stage, repeated driver, changed draw, and a 360 px status panel. Separate smoke checks rendered Main and Marshal with external resources blocked. A persistent browser profile recovered three IndexedDB records after browser restart. Previous Plan C Beta 2.1 tests covered local station restart, three runs and ten matching fixed-stamp PDFs.
+
+## Remaining gates
+
+These are module and emulator tests, not full Main-to-phone UI tests. Validate the deployed project's rules structure against the fixture in isolation. Exercise real sign-in, revocation, catch-up, movement during retries, repeated visits, race reset during an in-flight update, concurrent admin changes, and recovery from a lost phone. Admin release checks results and locks before a separate registry transaction. Do not assume those reads are atomic with the release. The emulator model trusts the organiser and has not been approved for production. Test actual Android/iPhone reboot, PWA installation, real network transitions, full Plan A regression, and rollback with archived pending records. Preserve original browser storage and export conflicts before switching builds. No deployment or merge without approval.

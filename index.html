@@ -777,7 +777,7 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
 
 
 
-<footer>© TEC-ARTS CRAWLER • RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · V30.3 beta · HH:MM:SS</footer><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="v30/config.js"></script><script src="v30/qr.js"></script><script src="v30/ui.js?v=315"></script><script src="v30/device.js?v=315"></script><script src="v30/bridge.js?v=314"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="mobile/marshal-replay.js"></script><script src="mobile/marshal-reservations.js?v=3"></script><script src="bs28-sync.js?v=repair1"></script><script>
+<footer>© TEC-ARTS CRAWLER • RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · V30.3 beta · HH:MM:SS</footer><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="v30/config.js"></script><script src="v30/qr.js"></script><script src="v30/ui.js?v=315"></script><script src="v30/device.js?v=315"></script><script src="v30/bridge.js?v=314"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-reservations.js?v=4"></script><script src="bs28-sync.js?v=repair1"></script><script>
 (()=>{'use strict';
 let resultsAccessSaving=false;
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
@@ -995,9 +995,10 @@ function isUnlocked(){return true}
    line('Connected · '+(pilot?'Pilot':'Plan A • Plan B disabled pending validation'));
    for(const [stage,l] of Object.entries(locks))line(stage+' • '+l.marshalName+' • '+l.driverName+' • '+l.status);
    if(!pilot)return;
-   const [v,sessions,visits,summaries]=await Promise.all(['events','marshalSessions','marshalStageReservations','marshalSyncStatus'].map(read));
+   const [v,sessions,registry,summaries,audits]=await Promise.all(['events','marshalSessions','marshalStageReservations','marshalSyncStatus','marshalFirstStarts'].map(read));
    if(id!==activeEventId())return;
-   const R=BSARA_MARSHAL_RESERVATIONS;
+   const visits=Object.fromEntries(Object.entries(registry).filter(([k])=>/^SS[0-9]+$/.test(k)));
+   const R=BSARA_MARSHAL_RESERVATIONS,all=db.ref('marshalStageReservations/'+id);
    function confirmHere(msg){if(!onlineNow()||id!==activeEventId()||!confirm(msg))throw Error('No change')}
    for(const [uid,m] of Object.entries(sessions)){
     if(!m.enabled||!m.marshalSessionId)continue;
@@ -1013,18 +1014,31 @@ function isUnlocked(){return true}
      if(!ids.length||Object.values(visits).some(x=>x.authUid===uid||ids.some(d=>x.drivers[d])))throw Error('Empty or overlapping roster');
      confirmHere('Reserve '+stage+' for '+m.marshalName+' • '+ids.map(d=>v.drivers[d].name).join(', ')+'?');
      const visit={...a,status:'active',eventId:id,stageIndex:s,drivers:Object.fromEntries(ids.map(d=>[d,true])),authUid:uid,sessionId:m.marshalSessionId,reservationId:crypto.randomUUID()};
-     const tx=await db.ref(R.pathFor(id,s)).transaction(x=>R.issue(x,visit),undefined,false);
+     const latest=await read('events'),who=(await read('marshalSessions'))[uid];
+     if(!onlineNow()||activeEventId()!==id||!who?.enabled||who.marshalSessionId!==m.marshalSessionId||
+       ids.some(d=>!latest.drivers?.[d]||latest.results?.[d]?.[s]||!BSARA_REPLAY.sameVisit({...visit,driverId:d},latest)))throw Error('Event changed. Refresh the roster.');
+     const tx=await R.transact(all,x=>onlineNow()&&id===activeEventId()?R.book(x,visit):undefined);
      if(!tx.committed)throw Error('Reservation not granted.');
     });
    }
    for(const [stage,row] of Object.entries(visits)){
     const s=row.stageIndex;
     line(stage+' • '+(row.groupId||'Manual')+' • '+Object.keys(row.drivers).filter(d=>v.results?.[d]?.[s]).length+'/'+Object.keys(row.drivers).length+' received');
-    if(!locks[stage]&&R.complete(v,row,summaries[row.authUid]))button('Verify and release '+stage,async()=>{
+    const audit=audits[row.reservationId],first=R.firstState(v,row,audit);
+    if(first!=='verified')line('First starter • '+first);
+    if(first==='review'&&v.results?.[audit.driverId]?.[s])button('Review first starter • '+stage+' • '+v.drivers[audit.driverId].name,async()=>{
+     confirmHere('Record '+v.drivers[audit.driverId].name+' as first starter for '+stage+'?');
+     if((await read('marshalStageReservations'))[stage]?.reservationId!==row.reservationId)throw Error('Reservation changed.');
+     const tx=await R.transact(db.ref('events/'+id),x=>x&&onlineNow()&&activeEventId()===id?R.approveFirst(x,row,audit):undefined);
+     if(!tx.committed)throw Error('Review changed first starter in Main.');
+    });
+    if(first==='verified'&&!locks[stage]&&R.complete(v,row,summaries[row.authUid]))button('Verify and release '+stage,async()=>{
      confirmHere('Approve progression after review?');
      const live=await read('events'),latest=await read('marshalSyncStatus');
-     if(!R.complete(live,row,latest[row.authUid])||(await read('stageLocks'))[stage]||id!==activeEventId())throw Error('Stage changed');
-     await db.ref(R.pathFor(id,s)).transaction(x=>x?.reservationId===row.reservationId?null:undefined,undefined,false);
+     if(R.firstState(live,row,(await read('marshalFirstStarts'))[row.reservationId])!=='verified'||!R.complete(live,row,latest[row.authUid])||(await read('stageLocks'))[stage]||id!==activeEventId())throw Error('Stage changed');
+     await all.get();
+     const tx=await R.transact(all,x=>onlineNow()&&id===activeEventId()?R.release(x,row):undefined);
+     if(!tx.committed)throw Error('Reservation changed. Refresh before releasing.');
     });
    }
   }catch(e){line(e.message)}finally{busy=false}

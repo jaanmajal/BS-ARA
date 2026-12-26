@@ -19,7 +19,7 @@ async function test(){
  const visit={...r,status:'active',reservationId:'visit',drivers:{d:true}};
  assert.equal(R.issue(visit,{...visit,authUid:'Z'}),undefined);
  assert.ok(R.valid(visit,'E',0,'M','S','d',v));assert.ok(!R.valid(visit,'E',0,'M','S','x',v));
- const summary={reservationId:'visit',sessionId:'S',runs:{d:'original'}};
+ const summary={proofs:{d:R.proof(r.result,r.penalties)},pending:0,conflicts:0,reservationId:'visit',sessionId:'S',runs:{d:'original'}};
  assert.ok(!R.complete(v,visit,{...summary,conflicts:1}));assert.ok(R.complete(v,visit,summary));
  v.groupRotationV28={enabled:true,stageOwners:{SS1:'G'},orders:{G:{SS1:{drawId:'a',order:['d']}}}};
  const cached={...r,...assignment(v,0)};v.groupRotationV28.orders.G.SS1.drawId='b';assert.ok(!sameVisit(cached,v));
