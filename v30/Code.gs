@@ -68,7 +68,7 @@ function route(s,p,admin,now,upload){
   if(a==='publish'){
     check(admin,'Organiser key required');
     const x=p.config;
-    check(!c||!p.first,'Already published. Load dashboard before editing.');
+    check(!c,'Registration settings are locked after first publication.');
     check(['Free','QR','Cash','Both'].includes(x.pay)&&Number.isInteger(x.size)&&x.size>=1&&x.size<=99&&Number.isInteger(x.max)&&x.max>=0&&x.minutes>=1&&x.minutes<=1440,'Check event settings');
     check(x.pay==='Free'||Number.isFinite(x.fee)&&x.fee>0,'Enter a fee');
     check(!['Both','QR'].includes(x.pay)||/^https:\/\//.test(x.qr),'Add a public payment QR image URL');
