@@ -106,11 +106,11 @@
   store.put(row);await done;return row;
  }
  async function markConflict(id,reason){
-  const db=await open(),tx=db.transaction(RESULT_STORE,'readwrite'),store=tx.objectStore(RESULT_STORE);
+  const db=await open(),tx=db.transaction(RESULT_STORE,'readwrite'),done=transactionDone(tx),store=tx.objectStore(RESULT_STORE);
   const row=await requestResult(store.get(String(id)));
-  if(!row){tx.abort();throw new Error('Result record was not found.');}
+  if(!row){tx.abort();try{await done}catch(_){}throw new Error('Result record was not found.');}
   row.status='conflict';row.conflictReason=String(reason||'Requires review').slice(0,500);row.updatedAt=Date.now();
-  store.put(row);await transactionDone(tx);return row;
+  store.put(row);await done;return row;
  }
  async function getSummary(eventId){
   const rows=await listAll(eventId);
