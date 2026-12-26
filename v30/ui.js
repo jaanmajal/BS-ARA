@@ -478,7 +478,7 @@ function start(root,event,control){
    try{response=await api('desk',{part:'list'})}
    finally{if(indicator){indicator.disabled=false;indicator.textContent=label}}
    ({c,rows}=response);
-   if(!demo)control.rememberKey(key);
+   if(!demo)await control.rememberKey(key);
    const capable=Array.isArray(response.noShows)&&!!control?.removeAbsent;
    const unlocked=capable&&control.canRemove();
    const history=response.noShows||[];
@@ -675,7 +675,7 @@ function start(root,event,control){
    });
  };
  function login(){
-   screen('<h1>Registration centre</h1><p>'+esc(event)+'</p><small>Unlock once for this Main Control session.</small>'+field('key','Private organiser key','','type="password" autocomplete="off"')+button('unlock','Continue',true));
+   screen('<h1>Registration centre</h1><p>'+esc(event)+'</p><small>'+(control?.trusted?.()?'Unlock once on this private device. Disconnect in Main to forget access.':'Unlock once for this Main Control session.')+'</small>'+field('key','Private organiser key','','type="password" autocomplete="off"')+button('unlock','Continue',true));
  }
  async function openDashboard(){
    try{await desk()}

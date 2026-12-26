@@ -604,8 +604,9 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
       <div><label for="email">Email</label><input id="email" type="email" placeholder="organiser@example.com" autocomplete="username" spellcheck="false"></div>
       <div><label for="password">Password</label><input id="password" type="password" placeholder="Enter your password" autocomplete="current-password"></div>
     </div>
+    <label style="display:flex;align-items:center;gap:10px;min-height:46px"><input id="keepMain" type="checkbox" style="width:21px;height:21px;flex:none">Keep me signed in on this device</label>
     <div class="event-settings-buttons"><button id="connect" class="primary" type="button">Connect / Sign In</button><button id="disconnect" type="button">Disconnect</button></div>
-    <div class="muted event-settings-help">Refresh reconnects this tab after sign-in. Use Disconnect to sign out before changing events or leaving a shared phone.</div>
+    <div class="muted event-settings-help">Private devices only. This remembers Main and Registration Centre for this event. Use Disconnect to sign out and forget access.</div>
     
     <div id="syncMsg" class="muted" role="status" aria-live="polite"></div>
   </details>
@@ -776,7 +777,7 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
 
 
 
-<footer>© TEC-ARTS CRAWLER • RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · V30.3 beta · HH:MM:SS</footer><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="v30/config.js"></script><script src="v30/qr.js"></script><script src="v30/ui.js?v=314"></script><script src="v30/bridge.js?v=314"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script>
+<footer>© TEC-ARTS CRAWLER • RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · V30.3 beta · HH:MM:SS</footer><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="v30/config.js"></script><script src="v30/qr.js"></script><script src="v30/ui.js?v=315"></script><script src="v30/device.js?v=315"></script><script src="v30/bridge.js?v=314"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script>
 (()=>{'use strict';
 let resultsAccessSaving=false;
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
@@ -814,7 +815,13 @@ $('restartStageButton').onclick=handleStageRestartClick;
 async function handleStageRestartClick(){const ctx=stageRestartContext;if(!ctx||Date.now()>stageRestartUntil){hideStageRestartButton();return}if(!app||!online||!connectedToServer||!navigator.onLine)return alert('Connect to Firebase before restarting a cleared stage.');try{const current=(await app.database().ref('stageLocks/'+ctx.eventId+'/'+ctx.stageName).once('value')).val();if(current&&current.status==='running'){hideStageRestartButton();return alert(ctx.stageName+' has been claimed again. Do not restart; use the active marshal session.')}if(running||pendingRun){if(!confirm('Restart this cleared stage? Any unsaved local attempt on this device will be discarded. Continue only because the stage was cleared after a fault.'))return;if(running&&tick){clearInterval(tick);tick=null}running=null;pendingRun=null;try{localStorage.removeItem(activeRunKey);localStorage.removeItem(pendingRunKey)}catch(e){}releaseWake()}if(!data.drivers?.[ctx.driverId])return alert('The previous driver is not available in this event. Select the correct driver manually.');stage=ctx.stageIndex;localStorage.setItem('bs28-stage',String(stage));localStorage.setItem(selectedDriverKey,ctx.driverId);const stageSelect=$('stageSelect'),driverSelect=$('driver');if(stageSelect)stageSelect.value=String(stage);if(driverSelect)driverSelect.value=ctx.driverId;localStorage.setItem(lastClockKey,'0');$('clock').textContent='00:00.00';if(typeof render==='function')render();hideStageRestartButton();setMsg(ctx.stageName+' cleared after a fault. Ready to restart. Press START to begin a new attempt; Firebase will check the stage lock again.',false)}catch(e){alert('Could not verify the cleared stage. No restart was made: '+e.message)}}
 
 // Single-organizer-device session lock. A takeover waits until the active run is verified in Firebase.
-const controlSessionId=(()=>{let id='';try{id=sessionStorage.getItem('bs28-test-control-session')||'';if(!id){id=(crypto?.randomUUID?crypto.randomUUID():('sess-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)));sessionStorage.setItem('bs28-test-control-session',id)}}catch(e){id='sess-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)}return id})();
+const controlSessionId=MainDevice.id;
+$('keepMain').disabled=!MainDevice.supported;
+MainDevice.ready.then(ok=>{
+ if(!ok){$('keepMain').disabled=true;return}
+ try{sessionStorage.setItem(MainDevice.tab,controlSessionId)}catch{}
+ $('keepMain').checked=MainDevice.trusted();
+});
 let controlSessionRef=null,controlSessionSub=null,controlSessionOwner=false,controlSessionWaiting=false,controlSessionEvent='',controlRunPendingSave=false,controlLockOverlay=null;
 function showControlSessionOverlay(message){updateCentreAccess();if(!controlLockOverlay){controlLockOverlay=document.createElement('div');controlLockOverlay.id='controlSessionLockOverlay';controlLockOverlay.style.cssText='position:fixed;inset:0;z-index:999998;background:rgba(5,10,20,.96);display:flex;align-items:center;justify-content:center;padding:24px;color:#eef4ff;text-align:center;font:600 17px/1.5 system-ui';document.body.appendChild(controlLockOverlay)}const isOrganiser=!!(auth?.currentUser&&!auth.currentUser.isAnonymous&&String(auth.currentUser.email||'').toLowerCase()==='ara2@gmail.com');controlLockOverlay.innerHTML='<div style="max-width:520px;width:100%;background:#172238;border:1px solid #526783;border-radius:22px;padding:clamp(22px,5vw,32px)"><div style="font-size:42px;margin-bottom:12px">🔒</div><h2 style="margin:0 0 10px">Main Race Control locked</h2><p id="controlSessionOverlayMessage" style="margin:0;line-height:1.6"></p>'+(isOrganiser?'<div style="margin-top:20px;padding-top:16px;border-top:1px solid #526783"><p style="font-size:12px;color:#f7c5cc;margin:0 0 10px">If the previous Main Control device is lost or stuck, the authorised organiser can force-release all event locks.</p><button type="button" id="emergencyResetFromOverlay" style="width:100%;min-height:50px;border:2px solid #fb7185;border-radius:11px;background:#991b35;color:#fff;font-weight:950">⚠ EMERGENCY ADMIN RESET · ALL LOCKS</button></div>':'')+'</div>';controlLockOverlay.querySelector('#controlSessionOverlayMessage').textContent=message;const emergencyButton=controlLockOverlay.querySelector('#emergencyResetFromOverlay');if(emergencyButton)emergencyButton.onclick=()=>emergencyAdminResetAllLocks(emergencyButton);controlLockOverlay.style.display='flex'}
 function hideControlSessionOverlay(){updateCentreAccess();if(controlLockOverlay)controlLockOverlay.style.display='none'}
@@ -1534,6 +1541,7 @@ function updateCentreAccess(){
  if(!button)return;
  button.hidden=!centreAllowed();
  if(button.hidden||!centreMemory?.valid()){
+   if(!connectedToServer&&online&&controlSessionOwner&&centreMemory){$('raceDialog')?.close();return}
    centreMemory=null;
    $('raceDialog')?.close();
    $('reviewBadge').hidden=true;
@@ -1545,7 +1553,7 @@ function approvalGroups(v,r){
  return bs28BaseGroups(p).map(([id])=>id);
 }
 function installRegistration(){
- $('openCentre').onclick=()=>{
+ $('openCentre').onclick=async()=>{
    updateCentreAccess();
    if(!centreAllowed()||$('raceDialog'))return;
    const id=activeEventId(),ref=dbRef,uid=auth.currentUser.uid;
@@ -1563,9 +1571,20 @@ function installRegistration(){
        manual:Object.entries(data.drivers||{}).filter(([k])=>!k.startsWith('online-')).map(([,d])=>({name:d.name,num:d.num}))};
    }
    try{snapshot()}catch(e){return alert(e.message)}
+   if(!session.key&&MainDevice.trusted()){
+     const saved=await MainDevice.load(uid,id);
+     if(centreMemory!==session||!session.valid()||$('raceDialog'))return;
+     session.key=saved;
+   }
    BSARAOpen(id,{snapshot,assertAccess,
+     trusted:MainDevice.trusted,
      readKey(){assertAccess();return session.key},
-     rememberKey(value){assertAccess();session.key=value},
+     async rememberKey(value){
+       assertAccess();
+       if(session.key===value&&value)return;
+       session.key=value;
+       if(MainDevice.trusted())try{await MainDevice.save(uid,id,value)}catch{alert('Registration access could not be saved. Unlock again next time.')}
+     },
      reviewCount(count){
      const badge=$('reviewBadge');
      badge.dataset.event=id;
@@ -2705,20 +2724,31 @@ async function emergencyAdminResetAllLocks(sourceButton){
 }
 
 const copyMarshalBtn=$('copyMarshalLink');if(copyMarshalBtn)copyMarshalBtn.onclick=async()=>{const shareUrl=$('marshalLink')?.href;if(!shareUrl)return;try{await navigator.clipboard.writeText(shareUrl);setMsg('Marshal link copied.');if($('quickLinkFeedback'))$('quickLinkFeedback').textContent='Marshal link copied.'}catch(e){prompt('Copy this marshal link:',shareUrl)}};const closeMarshalLinkBtn=$('closeMarshalLink'),showMarshalLinkBtn=$('showMarshalLink'),marshalSharePanel=$('marshalSharePanel');if(closeMarshalLinkBtn&&showMarshalLinkBtn&&marshalSharePanel){closeMarshalLinkBtn.onclick=async()=>{const eventId=activeEventId();if(!online||!connectedToServer||!navigator.onLine){alert('Connect the main page to Firebase first. The marshal link cannot be revoked while offline.');return}if(!confirm('Close marshal access for Event ID '+eventId+'? All open links for this event will stop working until you reopen the marshal link. Other events are not affected.'))return;closeMarshalLinkBtn.disabled=true;try{await ensureMarshalGate(eventId,false);marshalSharePanel.style.display='none';showMarshalLinkBtn.style.display='inline-block';setMsg('Marshal access REVOKED for Event ID '+eventId+'. Existing links for this event are blocked. Use Open Marshal Access to reactivate it.',false)}catch(e){alert('Could not revoke marshal access: '+e.message);setMsg('Marshal access was not confirmed closed: '+e.message,true)}finally{closeMarshalLinkBtn.disabled=false}};showMarshalLinkBtn.onclick=async()=>{const eventId=activeEventId();if(!online||!connectedToServer||!navigator.onLine){alert('Connect the main page to Firebase first. Marshal access cannot be re-enabled while offline.');return}showMarshalLinkBtn.disabled=true;try{await ensureMarshalGate(eventId,true);marshalSharePanel.style.display='block';showMarshalLinkBtn.style.display='none';setMsg('Marshal access enabled for Event ID '+eventId+'. This link is unique to this event.',false)}catch(e){alert('Could not enable marshal access: '+e.message);setMsg('Marshal access could not be enabled: '+e.message,true)}finally{showMarshalLinkBtn.disabled=false}}}
-// Only the organiser tab which completed sign-in can resume. Firebase manages the credential.
+// Resume only after verifying the account, event and original control owner.
 const resumeKey='bs29-main-resume',mainAppName='bs-main-'+controlSessionId;
 let connectingMain=false,connectionWatch=null,authStop=null;
 function rememberMain(id){
  try{
    if(!auth?.currentUser||auth.currentUser.isAnonymous)return;
-   sessionStorage.setItem(resumeKey,JSON.stringify({id,uid:auth.currentUser.uid,session:controlSessionId}));
+   const record=JSON.stringify({id,uid:auth.currentUser.uid,session:controlSessionId});
+   sessionStorage.setItem(resumeKey,record);
+   if(MainDevice.trusted())localStorage.setItem(resumeKey,record);
    const url=new URL(location.href);
    if(url.searchParams.has('event')&&url.searchParams.get('event')!==id){
      url.searchParams.set('event',id);window.history.replaceState(null,'',url);
    }
  }catch(e){setMsg('Automatic reconnect unavailable. Sign in again after refresh.',true)}
 }
-function forgetMain(){try{sessionStorage.removeItem(resumeKey)}catch(e){}}
+function forgetMain(){
+ try{
+   sessionStorage.removeItem(resumeKey);
+   if(MainDevice.trusted()){
+     MainDevice.remember(false);
+     localStorage.removeItem(resumeKey);
+     MainDevice.save('','','').catch(()=>setMsg('Device storage unavailable.',true));
+   }
+ }catch{}
+}
 function detachMain(){
  centreMemory=null;$('raceDialog')?.close();
  if(connectionWatch)connectionWatch();connectionWatch=null;
@@ -2733,9 +2763,25 @@ function detachMain(){
 }
 function mainBusy(value){
  connectingMain=value;
+ $('keepMain').disabled=value||!MainDevice.supported;
  $('connect').disabled=$('disconnect').disabled=value;
  $('eventId').disabled=value||online;
 }
+$('keepMain').onchange=async()=>{
+ if(!online||connectingMain)return;
+ const keep=$('keepMain').checked,owner=auth,id=activeEventId(),uid=owner.currentUser?.uid;
+ if(!uid||!controlSessionOwner||!await MainDevice.ready){$('keepMain').checked=MainDevice.trusted();return}
+ mainBusy(true);
+ try{
+   await owner.setPersistence(keep?firebase.auth.Auth.Persistence.LOCAL:firebase.auth.Auth.Persistence.SESSION);
+   if(auth!==owner||owner.currentUser?.uid!==uid||!online||!controlSessionOwner||activeEventId()!==id)throw Error('Reconnect and try again.');
+   if(keep)MainDevice.remember(true);else forgetMain();
+   rememberMain(id);
+   if(keep&&centreMemory?.valid()&&centreMemory.key)await MainDevice.save(uid,id,centreMemory.key);
+   setMsg(keep?'This device will remember Main. Use Disconnect to sign out.':'Only this tab will stay signed in.');
+ }catch(e){$('keepMain').checked=MainDevice.trusted();alert('Could not update saved access. '+e.message)}
+ finally{mainBusy(false)}
+};
 function listenMain(eventId){
  const ownerApp=app,uid=auth.currentUser.uid;
  online=true;connectedToServer=false;
@@ -2764,11 +2810,13 @@ function listenMain(eventId){
      forgetMain();detachMain();setMsg('Organiser session ended. Sign in again.',true);
    }
  });
+ if($('keepMain').checked&&MainDevice.supported)try{MainDevice.remember(true)}catch{setMsg('Could not save device access.',true)}
  rememberMain(eventId);updateConnectionIndicator();
 }
 async function resumeMain(){
  let saved;
- try{saved=JSON.parse(sessionStorage.getItem(resumeKey)||'null')}catch(e){return}
+ if(!await MainDevice.ready){setMsg('Main is already open. Close the other tab and reload.',true);return}
+ try{saved=JSON.parse((MainDevice.trusted()?localStorage:sessionStorage).getItem(resumeKey)||'null')}catch(e){return}
  if(!saved||online||connectingMain||!navigator.onLine)return;
  const id=activeEventId();
  if(saved.session!==controlSessionId||saved.id!==id||loadedLocalEventId()!==id||!/^[a-zA-Z0-9-]{1,80}$/.test(id))return;
@@ -2786,7 +2834,7 @@ async function resumeMain(){
    const [session,event,gate]=await Promise.race([deadline,Promise.all([control.once('value'),ref.once('value'),db.ref(marshalGatePath(id)).once('value')])]);
    if(activeEventId()!==id||loadedLocalEventId()!==id||auth.currentUser?.uid!==saved.uid||!event.exists())throw Error('Check the Event ID and sign in manually.');
    if(session.val()?.activeSessionId!==controlSessionId){
-     forgetMain();throw Error('Main Control ownership changed. Sign in manually to request control.');
+     forgetMain();await auth.signOut();throw Error('Main Control ownership changed. Sign in manually to request control.');
    }
    if(!running&&!pendingRun&&!hasPendingForEvent(id)&&stableStringify(normalizeData(data))!==stableStringify(normalizeData(event.val()))){
      safetySnapshot('before restoring Firebase after reload');
@@ -2802,21 +2850,30 @@ async function resumeMain(){
  }catch(e){
    detachMain();
    if(app)try{await app.delete()}catch(ignore){}
-   app=auth=null;setMsg('Automatic reconnect paused. '+e.message,true);
+   app=auth=null;$('keepMain').checked=MainDevice.trusted();setMsg('Automatic reconnect paused. '+e.message,true);
  }finally{clearTimeout(timer);if(off)off();mainBusy(false)}
 }
 $('connect').onclick=async()=>{
  if(connectingMain||online)return;
+ if(!await MainDevice.ready)return alert('Main is already open. Close the other tab and reload.');
  mainBusy(true);forgetMain();
  try{await signInMain()}finally{mainBusy(false)}
 };
 window.addEventListener('online',resumeMain);
+window.addEventListener('pageshow',e=>{if(e.persisted&&!online)resumeMain()});
 setTimeout(resumeMain,0);
 async function authenticateOrganiser(config,organiserEmail,password){
  if(app)await app.delete();app=firebase.initializeApp(config,mainAppName);auth=app.auth();
-try{await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION)}
-catch(e){await auth.setPersistence(firebase.auth.Auth.Persistence.NONE)}
-return auth.signInWithEmailAndPassword(organiserEmail,password);
+if(!await MainDevice.ready)throw Error('Close the other Main tab and reload.');
+const keep=$('keepMain').checked&&MainDevice.supported;
+try{
+ await auth.setPersistence(keep?firebase.auth.Auth.Persistence.LOCAL:firebase.auth.Auth.Persistence.SESSION);
+}catch(e){
+ if(keep)throw Error('Device storage unavailable. Turn off Keep me signed in to use this tab only.');
+ await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+}
+const signed=await auth.signInWithEmailAndPassword(organiserEmail,password);
+return signed;
 }
 async function signInMain(){if(online)return alert('Already connected. Disconnect before changing the Event ID or reconnecting.');
 if(running){let stored=null;try{stored=JSON.parse(localStorage.getItem(activeRunKey)||'null')}catch(e){}const runEvent=String(stored?.eventId||runEventId());if(runEvent!==$('eventId').value.trim()){updateLoginTimerRecoveryUI();return alert('The saved timer belongs to Event ID '+runEvent+'. Select that same Event ID and finish or recover the previous attempt before connecting to another event. No local data was changed.')}}
@@ -2824,7 +2881,7 @@ showConnectionToast('loading','Connecting…','Signing in and checking Firebase 
 const unsavedSourceEvent=localStorage.getItem(dataEventKey)||localStorage.getItem(eventStorageKey)||window.RC_EVENT_ID||'bs28-test';
 if((running||pendingRun)&&unsavedSourceEvent!==eventId)throw Error('An unfinished local run or result belongs to Event ID '+unsavedSourceEvent+'. Do not switch events until it is completed or safely recovered.');
 const organiserEmail=$('email').value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(organiserEmail))throw Error('Enter a valid organiser email address.');localStorage.setItem(organiserEmailStorageKey,organiserEmail);localStorage.setItem(eventStorageKey,eventId);updatePublicResultsLink();// Firebase configuration is supplied by firebase-config.js. The organiser email is remembered. The password is never saved by Main Control.
-const credential=await authenticateOrganiser(config,organiserEmail,$('password').value);dbRef=app.database().ref('events/'+eventId);try{await ensureMarshalGate(eventId)}catch(gateErr){setMsg('Main Firebase connection is active, but marshal access control is not ready: '+gateErr.message,true)}const snap=await dbRef.once('value');const sourceEvent=localStorage.getItem(dataEventKey)||savedEventId||window.RC_EVENT_ID||'bs28-test';const eventChanged=sourceEvent!==eventId;const localHasRecords=Object.keys(data.drivers||{}).length>0||Object.values(data.results||{}).some(byStage=>byStage&&Object.keys(byStage).length>0);if(!snap.exists()&&(!BS28_SCORING.normalizeFormat(data.scoringFormat)||(eventChanged&&localStorage.getItem(preparedEventIdKey)!==eventId)))throw Error('This Firebase Event ID does not exist yet. Change to the new Event ID, save its initial scoring format in Event Utilities, press Prepare New Race (Offline), and confirm the format in the popup before connecting.');if(!snap.exists()){if(eventChanged){if(localHasRecords)safetySnapshot('before switching local data from Event ID '+sourceEvent+' to new Event ID '+eventId);const createEmpty=confirm('No online data exists for Event ID '+eventId+'.\n\nThis device is tagged to Event ID '+sourceEvent+' and may contain an old race. To prevent old data overwriting the new event, the new event will be created EMPTY.\n\nOK = create an empty event for '+eventId+'.\nCancel = stop connecting.');if(!createEmpty){await auth.signOut();await app.delete();app=null;auth=null;dbRef=null;setMsg('Connection cancelled. Local data for Event ID '+sourceEvent+' has been kept unchanged.',true);return}data=window.RC_DRY_RUN_MODE?fresh():{...fresh(),cutoffs:clone(data.cutoffs),gateTotals:clone(data.gateTotals),penaltyRules:clone(data.penaltyRules),scoringFormat:clone(data.scoringFormat),penaltySetupInitialized:true};localStorage.setItem(key,JSON.stringify(data));await BS28_SYNC.create(dbRef,data,()=>false);render()}else{const createUsingLocal=confirm('No online event exists for Event ID '+eventId+'.\n\nCreate it using this device\'s local race data? Only continue if you are certain this local data belongs to the SAME Event ID.');if(!createUsingLocal){await auth.signOut();await app.delete();app=null;auth=null;dbRef=null;setMsg('Connection cancelled. Local data was not uploaded.',true);return}await BS28_SYNC.create(dbRef,data,()=>false)}}else{const remoteData=normalizeData(snap.val());if(eventChanged){if(localHasRecords)safetySnapshot('before switching from local Event ID '+sourceEvent+' to existing Firebase Event ID '+eventId);data=remoteData;try{localStorage.setItem(key,JSON.stringify(data))}catch(e){setMsg('Firebase data loaded, but local cache storage failed: '+e.message,true)}setMsg('Connected to Event ID '+eventId+'. Local data belonged to '+sourceEvent+' and was NOT uploaded. Existing Firebase data was loaded; the old local race remains in the safety backup.')}else if(hasPendingForEvent(eventId)||running||pendingRun){safetySnapshot('local data preserved during reconnect with unsaved run or pending changes');setMsg('Preserving local data, unsaved timer/result and pending uploads while signing in. Firebase data will not replace this local race while a run is unfinished.')}else{if(localHasRecords&&stableStringify(normalizeData(data))!==stableStringify(remoteData)){safetySnapshot('before Firebase connection - local and online data differ');const useRemote=confirm('This device has local data that differs from Firebase for the SAME Event ID. A local safety snapshot will be kept. OK = load Firebase data. Cancel = stop connecting so you can export/compare the local backup first.');if(!useRemote){await auth.signOut();await app.delete();app=null;auth=null;dbRef=null;setMsg('Connection cancelled. Export the local JSON backup before connecting again.',true);return}}data=remoteData;try{localStorage.setItem(key,JSON.stringify(data))}catch(e){setMsg('Firebase data loaded, but local cache storage failed: '+e.message,true)}render()}}await claimControlSession(eventId);listenMain(eventId);setMsg('Signed in as '+credential.user.email+'. The stopwatch indicator shows whether Firebase is currently connected.'+(running||pendingRun?' The unfinished local timer/result is preserved; review it in Race Control before starting another run.':''));$('password').value='';render()}catch(e){online=false;connectedToServer=false;updateConnectionIndicator();showConnectionToast('error','Connection failed',e.message||'Please check your credentials and network.',4000);setMsg(e.message,true)}};// Keyboard race control: Space toggles START / STOP & SAVE using existing handlers.
+const credential=await authenticateOrganiser(config,organiserEmail,$('password').value);dbRef=app.database().ref('events/'+eventId);try{await ensureMarshalGate(eventId)}catch(gateErr){setMsg('Main Firebase connection is active, but marshal access control is not ready: '+gateErr.message,true)}const snap=await dbRef.once('value');const sourceEvent=localStorage.getItem(dataEventKey)||savedEventId||window.RC_EVENT_ID||'bs28-test';const eventChanged=sourceEvent!==eventId;const localHasRecords=Object.keys(data.drivers||{}).length>0||Object.values(data.results||{}).some(byStage=>byStage&&Object.keys(byStage).length>0);if(!snap.exists()&&(!BS28_SCORING.normalizeFormat(data.scoringFormat)||(eventChanged&&localStorage.getItem(preparedEventIdKey)!==eventId)))throw Error('This Firebase Event ID does not exist yet. Change to the new Event ID, save its initial scoring format in Event Utilities, press Prepare New Race (Offline), and confirm the format in the popup before connecting.');if(!snap.exists()){if(eventChanged){if(localHasRecords)safetySnapshot('before switching local data from Event ID '+sourceEvent+' to new Event ID '+eventId);const createEmpty=confirm('No online data exists for Event ID '+eventId+'.\n\nThis device is tagged to Event ID '+sourceEvent+' and may contain an old race. To prevent old data overwriting the new event, the new event will be created EMPTY.\n\nOK = create an empty event for '+eventId+'.\nCancel = stop connecting.');if(!createEmpty){await auth.signOut();await app.delete();app=null;auth=null;dbRef=null;setMsg('Connection cancelled. Local data for Event ID '+sourceEvent+' has been kept unchanged.',true);return}data=window.RC_DRY_RUN_MODE?fresh():{...fresh(),cutoffs:clone(data.cutoffs),gateTotals:clone(data.gateTotals),penaltyRules:clone(data.penaltyRules),scoringFormat:clone(data.scoringFormat),penaltySetupInitialized:true};localStorage.setItem(key,JSON.stringify(data));await BS28_SYNC.create(dbRef,data,()=>false);render()}else{const createUsingLocal=confirm('No online event exists for Event ID '+eventId+'.\n\nCreate it using this device\'s local race data? Only continue if you are certain this local data belongs to the SAME Event ID.');if(!createUsingLocal){await auth.signOut();await app.delete();app=null;auth=null;dbRef=null;setMsg('Connection cancelled. Local data was not uploaded.',true);return}await BS28_SYNC.create(dbRef,data,()=>false)}}else{const remoteData=normalizeData(snap.val());if(eventChanged){if(localHasRecords)safetySnapshot('before switching from local Event ID '+sourceEvent+' to existing Firebase Event ID '+eventId);data=remoteData;try{localStorage.setItem(key,JSON.stringify(data))}catch(e){setMsg('Firebase data loaded, but local cache storage failed: '+e.message,true)}setMsg('Connected to Event ID '+eventId+'. Local data belonged to '+sourceEvent+' and was NOT uploaded. Existing Firebase data was loaded; the old local race remains in the safety backup.')}else if(hasPendingForEvent(eventId)||running||pendingRun){safetySnapshot('local data preserved during reconnect with unsaved run or pending changes');setMsg('Preserving local data, unsaved timer/result and pending uploads while signing in. Firebase data will not replace this local race while a run is unfinished.')}else{if(localHasRecords&&stableStringify(normalizeData(data))!==stableStringify(remoteData)){safetySnapshot('before Firebase connection - local and online data differ');const useRemote=confirm('This device has local data that differs from Firebase for the SAME Event ID. A local safety snapshot will be kept. OK = load Firebase data. Cancel = stop connecting so you can export/compare the local backup first.');if(!useRemote){await auth.signOut();await app.delete();app=null;auth=null;dbRef=null;setMsg('Connection cancelled. Export the local JSON backup before connecting again.',true);return}}data=remoteData;try{localStorage.setItem(key,JSON.stringify(data))}catch(e){setMsg('Firebase data loaded, but local cache storage failed: '+e.message,true)}render()}}await claimControlSession(eventId);listenMain(eventId);setMsg('Signed in as '+credential.user.email+'. The stopwatch indicator shows whether Firebase is currently connected.'+(running||pendingRun?' The unfinished local timer/result is preserved; review it in Race Control before starting another run.':''));$('password').value='';render()}catch(e){if(auth?.currentUser)try{await auth.signOut()}catch{}online=false;connectedToServer=false;updateConnectionIndicator();showConnectionToast('error','Connection failed',e.message||'Please check your credentials and network.',4000);setMsg(e.message,true)}};// Keyboard race control: Space toggles START / STOP & SAVE using existing handlers.
 // Ignore typing, modifier keys, repeated keydown events, and disabled buttons.
 document.addEventListener('keydown',e=>{
  if(e.code!=='Space'&&e.key!==' ')return;
@@ -2901,7 +2958,7 @@ async function loadMarshalRecoveryInbox(){
 }
 const recoveryLoadButton=$('loadMarshalRecovery');if(recoveryLoadButton)recoveryLoadButton.onclick=loadMarshalRecoveryInbox;
 
-$('retrySync').onclick=()=>{if(!online||!connectedToServer){setMsg('Connect to Firebase and wait for ONLINE before retrying pending uploads.',true);return}flushPending()};$('disconnect').onclick=async()=>{const count=eventPendingCount(activeEventId());if(count&&!confirm('There are '+count+' unsynchronized change(s). They will remain in this browser and upload only after reconnecting to Event ID '+activeEventId()+'. Disconnect anyway?'))return;forgetMain();mainBusy(true);try{detachMain();if(auth)await auth.signOut()}finally{mainBusy(false)}showConnectionToast('offline','Disconnected','You are now offline. Local data is retained.',2500);setMsg(count?'Disconnected. '+count+' change(s) remain queued locally for Event ID '+activeEventId()+'.':'Disconnected; local copy retained.');updateSyncHealth()};window.addEventListener('online',()=>{updateConnectionIndicator();if(online&&controlSessionOwner)flushPending()});window.addEventListener('offline',()=>{updateConnectionIndicator();if(hadFirebaseConnection)notifyFirebaseDisconnected();updateSyncHealth()});window.addEventListener('beforeunload',()=>{const lastEventId=$('eventId').value.trim();if(/^[a-zA-Z0-9-]{1,80}$/.test(lastEventId))localStorage.setItem(eventStorageKey,lastEventId);const lastEmail=$('email').value.trim();if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lastEmail))localStorage.setItem(organiserEmailStorageKey,lastEmail)});window.addEventListener('beforeunload',e=>{if(hasPendingForEvent(activeEventId())||pendingRun||running){e.preventDefault();e.returnValue='';}});updateSafetyStatus();clearCorrectionInputs();render();updateSyncHealth();if(running){acquireWake();tick=setInterval(updateClock,40);updateClock()}if(pendingRun)syncManualOverrideInputs()
+$('retrySync').onclick=()=>{if(!online||!connectedToServer){setMsg('Connect to Firebase and wait for ONLINE before retrying pending uploads.',true);return}flushPending()};$('disconnect').onclick=async()=>{const count=eventPendingCount(activeEventId());if(count&&!confirm('There are '+count+' unsynchronized change(s). They will remain in this browser and upload only after reconnecting to Event ID '+activeEventId()+'. Disconnect anyway?'))return;forgetMain();$('keepMain').checked=false;mainBusy(true);try{detachMain();if(auth)await auth.signOut()}finally{mainBusy(false)}showConnectionToast('offline','Disconnected','You are now offline. Local data is retained.',2500);setMsg(count?'Disconnected. '+count+' change(s) remain queued locally for Event ID '+activeEventId()+'.':'Disconnected; local copy retained.');updateSyncHealth()};window.addEventListener('online',()=>{updateConnectionIndicator();if(online&&controlSessionOwner)flushPending()});window.addEventListener('offline',()=>{updateConnectionIndicator();if(hadFirebaseConnection)notifyFirebaseDisconnected();updateSyncHealth()});window.addEventListener('beforeunload',()=>{const lastEventId=$('eventId').value.trim();if(/^[a-zA-Z0-9-]{1,80}$/.test(lastEventId))localStorage.setItem(eventStorageKey,lastEventId);const lastEmail=$('email').value.trim();if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lastEmail))localStorage.setItem(organiserEmailStorageKey,lastEmail)});window.addEventListener('beforeunload',e=>{if(hasPendingForEvent(activeEventId())||pendingRun||running){e.preventDefault();e.returnValue='';}});updateSafetyStatus();clearCorrectionInputs();render();updateSyncHealth();if(running){acquireWake();tick=setInterval(updateClock,40);updateClock()}if(pendingRun)syncManualOverrideInputs()
 /* v28.0 Group Draw / Stage Readiness / Marshal-selected Rotation.
    This code lives inside the existing Main Control closure and uses its Firebase
    Auth, dbRef, controlSessionOwner, data and race helpers. */
