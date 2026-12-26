@@ -26,16 +26,20 @@ function start(root,event,control){
    return result;
  }
  const base=new URL('register.html',location.href);base.searchParams.set('event',event);
- const share=gate=>base.href+'&v=308'+(gate?'&checkin=1':'');
+ const share=gate=>base.href+'&v=311'+(gate?'&checkin=1':'');
  const query=q=>root.querySelector(q);
  const money=x=>'RM'+Number(x).toFixed(2);
  const fee=()=>c.pay==='Free'?'Free':money(c.fee)+' per '+(c.size>1?'team':'driver');
  const status=r=>r.status==='walkSync'?'Walk-in · Sync incomplete':r.status==='removing'?'No-show sync in progress':r.status==='held'?'Form started · Not submitted':r.status==='approved'?'Approved · #'+r.num:r.status==='revise'?'Corrections requested':r.status==='syncing'?'Approval in progress':'Awaiting review';
  const payment=r=>r.status==='walkSync'?'Payment recorded on completion · Do not collect twice':r.method==='Free'?'Free entry':r.paid?'Paid · '+money(c.fee):r.method==='Cash'?'Cash due · '+money(c.fee):'Receipt under review';
- let stopRules;
+ let stopRules,clock,deskQuery='',deskFilter='all';
+ const dateTime=t=>new Date(t).toLocaleString('en-MY',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+ const unit=()=>c.size>1?'team':'driver';
+ const title=()=>c.size>1?'Team of '+c.size:'Solo driver';
+ const metric=(a,b)=>'<div><small>'+esc(a)+'</small><b>'+esc(b)+'</b></div>';
  function screen(html){
-   if(stopRules){stopRules();stopRules=null;}
-   root.innerHTML='<header><b>BS-ARA <em>///</em></b>'+button(control?'close':demo?'demoDesk':'home',control?'Close':demo?'Demo organiser':'Event')+'</header><article>'+(demo?'<small>LOCAL DEMO · Sample data only</small>':'')+html+'<p role="alert"></p></article>';
+   clearInterval(clock);if(stopRules){stopRules();stopRules=null;}
+   root.innerHTML='<header><b><em>///</em> BS-ARA</b>'+button(control?'close':demo?'demoDesk':'home',control?'Close':demo?'Demo organiser':'Event')+'</header><article>'+(demo?'<small>LOCAL DEMO · Sample data only</small>':'')+html+'<p role="alert"></p></article>';
    root.parentElement.scrollTop=0;if(!control)window.scrollTo(0,0);
  }
  async function api(action,args={}){
@@ -55,11 +59,16 @@ function start(root,event,control){
    if(out.error)throw Error(out.error);return out.result;
  }
  async function run(fn){
-   if(busy)return;busy=true;
+   if(busy)return;busy=true;root.setAttribute('aria-busy','true');
    const msg=query('[role=alert]');if(msg)msg.textContent='Working…';
    try{await fn();if(msg)msg.textContent=''}
-   catch(e){if(!query('[role=alert]'))screen('');query('[role=alert]').textContent=e.message}
-   finally{busy=false}
+   catch(e){
+     if(!query('[role=alert]'))screen('');
+     const error=query('[role=alert]');error.textContent=e.message;
+     if(!control&&query('article > [role=status]'))query('article > [role=status]').innerHTML=button('home','Retry');
+     error.scrollIntoView({block:'nearest'});
+   }
+   finally{busy=false;root.removeAttribute('aria-busy')}
  }
  function savePass(){
    const code=pass.id+'-'+token;
@@ -154,7 +163,7 @@ function start(root,event,control){
      const doc=frame.contentDocument,main=doc?.querySelector('.shell'),status=doc?.getElementById('connectionStatus');
      if(!main||!status)return;
      const style=doc.createElement('style');
-     style.textContent=':root{--bg:#181a1e;--panel:#22252a;--line:#414248;--yellow:#ff893d;--muted:#ccced1}body{min-height:0;background:var(--bg);overflow-wrap:anywhere}.shell{width:100%;padding:12px 0}.top,header,.actions,.footer{display:none}.card{margin:10px 0}table{width:100%;table-layout:fixed}';
+     style.textContent=':root{--bg:#101a2a;--panel:#172438;--line:#314259;--yellow:#ff9963;--muted:#bfcede}body{min-height:0;background:var(--bg);overflow-wrap:anywhere}.shell{width:100%;padding:12px 0}.top,header,.actions,.footer{display:none}.card{margin:10px 0}table{width:100%;table-layout:fixed}';
      doc.head.append(style);
      const fit=()=>{
        const ready=!status.matches('.pending,.error');
@@ -169,11 +178,22 @@ function start(root,event,control){
    frame.src='rules.html?event='+encodeURIComponent(event)+'&from=results';
    host.style.position='relative';host.append(frame);
  }
- function details(){
-   return '<h1>'+esc(c.name)+'</h1><p>'+esc(c.date)+' · '+esc(c.venue)+'</p><section class="grid"><b>'+(c.size>1?'Team of '+c.size:'Solo driver')+'</b><b>'+fee()+'</b></section>'+publicRules();
+ function eventCard(){
+   const full=!!(c.max&&info.used>=c.max)||info.used>=1000;
+   const open=info.open&&!full;
+   const capacity=c.max?Math.max(0,c.max-info.used):null;
+   const action=button('begin','Register '+unit()+' →',true);
+   return '<div class="eventCard"><span class="tag '+(open?'live':'')+'">'+(!info.open?'Registration closed':full?'Fully booked':'Registration open')+'</span>'+
+    '<h1>'+esc(c.name)+'</h1><p class="place">'+[c.date,c.venue].filter(Boolean).map(esc).join(' · ')+'</p>'+
+    '<div class="stats">'+metric('Format',title())+metric('Entry fee',c.pay==='Free'?'Free':money(c.fee)+' / '+unit())+'</div>'+
+    (capacity!==null?'<div class="space"><b>'+capacity+' of '+c.max+' available</b><small>'+info.used+' taken or held</small></div><progress aria-label="Places taken or held" max="'+c.max+'" value="'+info.used+'"></progress>':'')+
+    (c.deadline?'<small>Registration deadline · '+esc(dateTime(c.deadline))+'</small>':'')+
+    (!params.has('checkin')&&open?action:'')+
+    (saved()&&!params.has('checkin')?button('resumePass','Open saved entry'):'')+'</div>';
  }
  async function home(){
    key='';
+   if(!demo&&!/^[a-zA-Z0-9-]{1,80}$/.test(event||'')){screen('<h1>Event link needed</h1><p>Open the full registration link from the organiser.</p>');return}
    if(!info&&!demo){
      const ad=cachedPoster()?.ad;
      const preview=ad&&!params.has('paymentQR')&&!params.has('checkin');
@@ -187,17 +207,16 @@ function start(root,event,control){
    if(params.has('paymentQR')&&imageData(c.qrPhoto)){
      screen('<h2>'+esc(c.name)+'</h2><p>'+fee()+'</p><img style="width:100%" alt="Payment QR" src="'+imageData(c.qrPhoto)+'"><small>Check the recipient before paying. Return to the registration tab to attach your receipt.</small>');return;
    }
-   screen('<img alt="Event banner" class="hero" decoding="async" style="aspect-ratio:auto;object-fit:contain"><p class="flag">'+(info.open?'Registration open':'Registration closed')+'</p>'+details()+
-   (c.max?'<progress value="'+info.used+'" max="'+c.max+'"></progress><small>'+info.used+' / '+c.max+' places taken or held</small>':'')+
-   (c.deadline?'<small>Closes '+new Date(c.deadline).toLocaleString()+'</small>':'')+
-   (info.open&&(!c.max||info.used<c.max)?button('begin','Register '+(c.size>1?'team':'driver'),true):'')+
-   (c.show?'<details><summary>Confirmed entries ('+info.roster.length+')</summary>'+info.roster.map(r=>'<p>#'+esc(r.num)+' · '+esc(r.name)+'</p>').join('')+'</details>':'')+
-   (params.has('checkin')?passFields('Event check-in'):''));
-   query('img.hero').src=imageData(c.banner)||(/^https:\/\//.test(c.banner)?c.banner:'v30/crawler.jpg');
+   screen((params.has('checkin')?passFields('Event check-in'):'')+
+     '<img alt="Event banner" class="hero" decoding="async">'+eventCard()+
+     (c.show?'<details class="confirmed"><summary>Confirmed entries ('+info.roster.length+')</summary>'+(info.roster.length?info.roster.map(r=>'<p><b>#'+esc(r.num)+'</b> '+esc(r.name)+'</p>').join(''):'<small>No confirmed entries yet.</small>')+'</details>':'')+
+     publicRules()+(info.open&&info.used<1000&&(!c.max||info.used<c.max)&&!params.has('checkin')?button('begin','Register '+unit()+' →',true):''));
+   const banner=query('img.hero');banner.onerror=()=>banner.hidden=true;
+   banner.src=imageData(c.banner)||(/^https:\/\//.test(c.banner)?c.banner:'v30/crawler.jpg');
    if(params.has('checkin'))query('#passLookup').scrollIntoView();
    else if(!control&&!demo)query('header button').outerHTML=button('lookup','Entry pass');
    else query('article').insertAdjacentHTML('beforeend',button('lookup','Entry pass'));
-   if(!params.has('checkin')){
+   {
      if(!window.IntersectionObserver)mountRules();
      else{
        const observer=new IntersectionObserver(entries=>{
@@ -213,29 +232,79 @@ function start(root,event,control){
    return '<section id="passLookup"><h2>'+title+'</h2>'+field('code','Private pass code',saved(),'autocomplete="off"')+button('track','Open my entry',true)+'</section>';
  }
  function form(){
-   const methods=c.pay==='Both'?[['QR','Pay by QR'],['Cash','Cash at event']]:[[c.pay,c.pay]];
-   screen('<h1>'+(c.size>1?'Team':'Driver')+' registration</h1><small>'+esc(c.name)+' · '+fee()+'</small>'+
-   (pass.until?'<p class="warn">Reserved until '+new Date(pass.until).toLocaleString()+'</p>':'')+
-   '<form>'+field('name',c.size>1?'Team name':'Driver name',pass.name,'required maxlength="80"')+
-   (c.size>1?Array.from({length:c.size},(_,i)=>field('member',i?'Driver '+(i+1):'Captain (driver 1)',pass.members?.[i],'required maxlength="80"')).join(''):'')+
-   field('phone','WhatsApp number',pass.phone,'type="tel" required maxlength="20"')+select('method','Payment method',methods,pass.method)+
-   '<p style="white-space:pre-line">'+esc(c.instructions)+'</p><div id="proof">'+(safeUrl(c.qr)?'<a href="'+safeUrl(c.qr)+'" target="_blank" rel="noreferrer"><img class="payment" alt="Open payment QR" src="'+(imageData(c.qrPhoto)||safeUrl(c.qr))+'"></a>':'')+
-   field('file',pass.hasReceipt&&pass.status==='pending'?'Replace receipt (optional)':'Attach receipt • JPG, PNG or PDF up to 3 MB','','type="file" accept="image/jpeg,image/png,application/pdf"')+'</div>'+
-   '<p class="warn" id="due"></p><small>Names may appear in race results and the lucky draw. Contact details and receipts are for the organiser.</small>'+
-   rulesLink()+box('accept','I agree to the event rules',false)+button('send','Submit registration',true)+'</form>');
-   const method=query('select');
-   method.onchange=()=>{query('#proof').hidden=method.value!=='QR';query('#due').textContent=method.value==='Cash'?money(c.fee)+' due at event':fee()};
-   method.onchange();query('form').onsubmit=e=>e.preventDefault();
+   const methods=(c.pay==='Both'?['QR','Cash']:[c.pay]).map(m=>[m,({QR:'QR transfer',Cash:'Cash at event',Free:'Free entry'})[m]]);
+   const team=c.size>1,qr=imageData(c.qrPhoto)||safeUrl(c.qr);
+   const hold=pass.until&&['held','revise'].includes(pass.status);
+   screen('<small class="eyebrow">'+esc(c.name)+'</small><h1>'+ (team?'Team':'Driver')+' registration</h1>'+
+     '<div class="steps"><span>1 &nbsp; Details</span><span>2 &nbsp; Review &amp; submit</span></div>'+
+     (hold?'<p class="hold" id="hold"></p>':'')+
+     '<form id="entryForm"><div id="identity" class="cardBox">'+field('name',team?'Team name':'Driver name',pass.name,'required maxlength="80" autocomplete="'+(team?'organization':'name')+'"')+
+     (team?Array.from({length:c.size},(_,i)=>field('member',i?'Driver '+(i+1):'Captain (driver 1)',pass.members?.[i],'required maxlength="80"')).join(''):'')+
+     field('phone','WhatsApp number',pass.phone,'type="tel" autocomplete="tel" placeholder="+60 12 345 6789" required maxlength="20"')+
+     '<small>Names may appear in results and the lucky draw. Only the organiser sees your phone number and receipt.</small></div>'+
+     '<button type="button" class="go" id="nextStep">Continue to review →</button>'+
+     '<div id="review" hidden><div class="cardBox"><small class="eyebrow">Your entry</small><div id="recap"></div><button id="editDetails" type="button">Edit details</button></div>'+
+     '<div class="cardBox"><div class="space"><h2>Payment</h2><b>'+fee()+'</b></div>'+select('method','Payment method',methods,pass.method)+
+     '<p id="instructions"></p><div id="proof">'+(qr?'<a href="'+(safeUrl(c.qr)||esc(qrPage))+'" target="_blank" rel="noreferrer"><img class="payment" alt="Open payment QR" src="'+qr+'"></a>':'')+
+     field('file',pass.hasReceipt&&pass.status==='pending'?'Replace receipt (optional)':'Attach receipt · JPG, PNG or PDF up to 3 MB','','type="file" accept="image/jpeg,image/png,application/pdf"')+'</div><strong id="due"></strong></div>'+
+     '<div class="cardBox">'+rulesLink()+box('accept','I agree to the event rules',false)+'</div>'+button('send','Submit registration',true)+'</div></form>');
+   const f=query('#entryForm'),method=f.elements.method,receipt=f.elements.file;
+   const submit=query('[data-do=send]'),next=query('#nextStep');
+   const details=[...query('#identity').querySelectorAll('input')];
+   f.elements.accept.required=true;
+   method.onchange=()=>{
+     const qr=method.value==='QR';
+     query('#proof').hidden=receipt.disabled=!qr;
+     receipt.required=qr&&!(pass.hasReceipt&&pass.status==='pending');
+     const note=String(c.instructions||'');
+     query('#instructions').textContent=c.autoInstructions&&c.pay==='Both'?(note.split('\n\n').find(s=>s.startsWith(method.value+' · '))||note):note;
+     query('#due').textContent=method.value==='Cash'?money(c.fee)+' due at check-in':qr?'Attach proof of payment for organiser review.':'No payment required.';
+   };
+   function view(review){
+     query('#identity').hidden=next.hidden=review;query('#review').hidden=!review;
+     query('.steps').classList.toggle('second',review);
+     query('[role=alert]').textContent='';
+     if(review)query('#recap').innerHTML=details.map(el=>'<div class="space"><small>'+esc(el.parentNode.firstChild.textContent)+'</small><b>'+esc(el.value)+'</b></div>').join('');
+     if(review)method.onchange();
+     root.parentElement.scrollTop=0;if(!control)window.scrollTo(0,0);
+   }
+   next.onclick=()=>{
+     if(busy)return;
+     for(const el of details){
+       el.value=el.value.trim();
+       el.setCustomValidity(el.name==='phone'?(!/^\+?[\d -]+$/.test(el.value)||!/^\d{8,15}$/.test(el.value.replace(/\D/g,''))?'Enter a WhatsApp number with 8 to 15 digits.':''):/[<>]/.test(el.value)?'Remove < and > from the name.':'');
+       el.oninput=()=>el.setCustomValidity('');
+       if(!el.reportValidity())return;
+     }
+     view(true);
+   };
+   query('#editDetails').onclick=()=>{if(!busy)view(false)};
+   f.onsubmit=e=>{e.preventDefault();if(!next.hidden)next.click()};
+   if(hold){
+     function tick(){
+       if(!root.isConnected){clearInterval(clock);return}
+       const sec=Math.ceil((pass.until-Date.now())/1000);
+       if(sec<=0){
+         clearInterval(clock);submit.disabled=next.disabled=true;
+         query('#hold').textContent='Reservation expired. Return to Event to check availability.';return;
+       }
+       query('#hold').textContent=(pass.status==='revise'?'Correction time':'Place held')+' · '+[Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(v=>String(v).padStart(2,'0')).join(':')+' left';
+     }
+     clock=setInterval(tick,1000);tick();
+   }
  }
  function showPass(){
    if(pass.status==='held')return form();
-   screen('<h1>Entry pass</h1><small>'+esc(c.name)+'</small><h2>'+esc(pass.name)+'</h2><div class="num">'+(pass.num?'#'+esc(pass.num):'')+'</div><div class="flag">'+status(pass)+'</div><p class="warn">'+payment(pass)+'</p><section>'+pass.members.map(esc).join(' · ')+'</section>'+
-   '<small>Private code · Save this to reopen your entry. Do not share it.</small><p>'+esc(savePass())+'</p>'+button('copy','Copy private code')+
-   (['pending','revise'].includes(pass.status)?button('edit','Edit registration'):'')+
-   (pass.arrived?'<p class="flag">Checked in</p>':c.gate&&pass.status==='approved'?button('arrive','Confirm attendance',true):'<p>Check-in unavailable</p>')+button('refresh','Refresh status')+button('print','Print / Save PDF'));
+   const approved=pass.status==='approved';
+   screen('<small class="eyebrow">Entry pass</small><h1>'+esc(c.name)+'</h1><div class="ticket"><span class="tag '+(approved?'live':'')+'">'+status(pass)+'</span><h2>'+esc(pass.name)+'</h2>'+
+     (pass.members?.length?'<p>'+pass.members.map(esc).join(' · ')+'</p>':'')+
+     '<b>'+esc(payment(pass))+'</b><p>'+(pass.arrived?'Checked in':pass.status==='pending'?'Submitted. The organiser will review your entry.':pass.status==='revise'?'Update your registration and submit it again.':approved?'Show this pass at check-in.':'Refresh to check your status.')+'</p>'+
+     '<div class="secret"><small>Private code · Keep this to reopen your entry. Do not share it.</small><code>'+esc(savePass())+'</code>'+button('copy','Copy private code')+'</div></div>'+
+     (['pending','revise'].includes(pass.status)?button('edit','Edit registration'):'')+
+     (!pass.arrived&&c.gate&&approved?button('arrive','Confirm attendance',true):'')+button('refresh','Refresh status',true)+button('print','Print / Save PDF'));
  }
  async function track(code){
-   const [id,t]=code.trim().split('-');token=t;
+   const [id,t]=code.trim().split('-');if(!id||!t)throw Error('Enter the full private pass code.');token=t;
    pass=await api('track',{id,token});
    if(!info||Date.now()-viewTime>30000||['revise','held','pending'].includes(pass.status)&&pass.version!==info.version){
      info=await loadView();c=info.c;
@@ -243,7 +312,8 @@ function start(root,event,control){
    showPass();
  }
  async function send(){
-   const f=query('form');if(!f.reportValidity())return;
+   const f=query('form');if(!query('#identity').hidden)return;
+   if(!f.reportValidity())return;
    const d=new FormData(f),file=d.get('file');let raw='';
    if(d.get('method')==='QR'&&file.size){
      if(file.size>3145728)throw Error('Maximum receipt size is 3 MB');
@@ -364,26 +434,48 @@ function start(root,event,control){
    let walk='';
    if(!demo&&response.walkInEnabled&&control.canRemove()){
      const total=rows.length+Number(response.manualAtPublish||0);
-     walk=total>=1000||(c.max&&total>=c.max)?'<p class="warn">All places are taken or held. Refresh before collecting payment.</p>':button('walk','+ Register walk-in',true);
+     walk=total>=1000||(c.max&&total>=c.max)?'<p class="warn">All places are taken or held. Refresh before collecting payment.</p>':button('walk','+ Walk-in',true);
    }
-   screen('<h1>Registration centre</h1><p>'+esc(c.name)+'</p>'+(message?'<p role="status" class="flag">'+esc(message)+'</p>':'')+'<div class="grid"><b>'+confirmed.length+' approved</b><b style="'+(pendingCount?'background:#a62332;color:white;padding:8px;border-radius:8px':'')+'">'+pendingCount+' pending review</b><b>'+confirmed.filter(r=>r.arrived).length+' present</b><b>'+money(confirmed.filter(r=>r.paid).length*c.fee)+' received</b></div><small>Online + walk-ins · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
-   walk+button('desk','Refresh')+'<details><summary>Registration controls & sharing</summary><small>Published settings locked · '+esc(c.size>1?'Team of '+c.size:'Solo driver')+' · '+fee()+'</small>'+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
+   const entries=rows.filter(r=>r.status!=='held').sort((a,b)=>Number(b.status==='pending')-Number(a.status==='pending'));
+   screen('<small class="eyebrow">'+esc(c.name)+'</small><h1>Registration centre</h1>'+(message?'<p role="status" class="flag">'+esc(message)+'</p>':'')+
+   '<div class="stats">'+metric('Pending review',pendingCount)+metric('Approved',confirmed.length)+metric('Checked in',confirmed.filter(r=>r.arrived).length)+metric('Received',money(confirmed.filter(r=>r.paid).length*c.fee))+'</div><small>Online + walk-ins · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
+   '<div class="'+(walk?'grid':'')+'">'+walk+button('desk','Refresh')+'</div><details><summary>Registration controls & sharing</summary><small>Published settings locked · '+esc(title())+' · '+fee()+'</small>'+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
    (demo?'':button('share','Share registration')+button('check','Share check-in'))+'<div id="share"></div></details>'+
-   noShowInfo+holdList+rows.filter(r=>r.status!=='held').map(r=>'<section><small>'+esc(r.id)+(r.walkIn&&r.status==='approved'?' · Walk-in':'')+' · '+status(r)+'</small><h2>'+esc(r.name||'Temporary hold')+'</h2>'+
-   (r.name?'<p>'+esc(r.phone)+' · '+esc(r.members.join(' / '))+'</p><p class="warn">'+payment(r)+'</p>':'')+
+   noShowInfo+holdList+'<h2>Entries</h2><input id="entrySearch" type="search" aria-label="Search entries" placeholder="Name, race number or phone">'+
+   '<div class="filters">'+[['all','All'],['pending','Review'],['approved','Approved'],['due','Cash due']].map(([id,label])=>'<button type="button" data-filter="'+id+'">'+label+'</button>').join('')+'</div>'+
+   entries.map(r=>'<section class="entryRow"><small>'+esc(r.id)+(r.walkIn&&r.status==='approved'?' · Walk-in':'')+' · '+status(r)+'</small><h2>'+esc(r.name||'Registration')+'</h2>'+
+   (r.name?'<p>'+[r.phone,...(r.members||[])].filter(Boolean).map(esc).join(' · ')+'</p><p class="warn">'+payment(r)+'</p>':'')+
    (r.receipt&&safeUrl(r.receipt)?'<a href="'+safeUrl(r.receipt)+'" target="_blank" rel="noreferrer">Review receipt in Drive ↗</a>':'')+
    (r.status==='pending'?button('approve:'+r.id,r.method==='QR'?'Verify payment & approve':'Approve entry',true)+button('revise:'+r.id,'Request correction')+button('decline:'+r.id,'Decline and release slot'):'')+
    (r.status==='walkSync'?button('retryWalk:'+r.id,'Retry walk-in sync',true):'')+
    (r.status==='syncing'?button('resume:'+r.id,'Retry roster sync',true):'')+
    (r.status==='approved'&&r.method==='Cash'&&!r.paid?button('paid:'+r.id,'Record cash received'):'')+
-   noShowButton(r)+(r.arrived?'<span class="flag">Checked in</span>':c.gate&&r.status==='approved'?button('checkin:'+r.id,'Manual check-in'):'')+'</section>').join(''));
+   noShowButton(r)+(r.arrived?'<span class="flag">Checked in</span>':c.gate&&r.status==='approved'?button('checkin:'+r.id,'Manual check-in'):'')+'</section>').join('')+'<p id="noMatches" hidden>No matching entries.</p>');
+   const search=query('#entrySearch'),cards=root.querySelectorAll('.entryRow');
+   search.value=deskQuery;
+   function filter(){
+     deskQuery=search.value;
+     const q=deskQuery.trim().toLowerCase();let count=0;
+     root.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===deskFilter)));
+     entries.forEach((r,i)=>{
+       const match=deskFilter==='all'||r.status===deskFilter||deskFilter==='due'&&r.status==='approved'&&r.method==='Cash'&&!r.paid;
+       cards[i].hidden=!(match&&[r.id,r.name,r.phone,r.num?'#'+r.num:'',...(r.members||[])].join(' ').toLowerCase().includes(q));
+       if(!cards[i].hidden)count++;
+     });
+     query('#noMatches').hidden=count>0;
+   }
+   search.oninput=filter;
+   root.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{deskFilter=b.dataset.filter;filter()});
+   filter();
+
  }
  root.onclick=e=>{
    const b=e.target.closest('[data-do]');if(!b)return;
    run(async()=>{
      const [action,id]=b.dataset.do.split(':'),r=rows.find(x=>x.id===id);
      switch(action){
-       case 'home':return home();
+       case 'home':if(query('#entryForm')&&!confirm('Leave registration? Unsent details will be lost.'))return;return home();
+       case 'resumePass':return track(saved());
        case 'lookup':return screen(passFields('Entry pass'));
        case 'demoDesk':key='demo';return desk();
        case 'begin':{
