@@ -17,7 +17,9 @@ function start(root,event,control){
  const fee=()=>c.pay==='Free'?'Free':money(c.fee)+' per '+(c.size>1?'team':'driver');
  const status=r=>r.status==='approved'?'Approved · #'+r.num:r.status==='revise'?'Corrections requested':r.status==='syncing'?'Approval in progress':'Awaiting review';
  const payment=r=>r.method==='Free'?'Free entry':r.paid?'Paid · '+money(c.fee):r.method==='Cash'?'Cash due · '+money(c.fee):'Receipt under review';
+ let stopRules;
  function screen(html){
+   if(stopRules){stopRules();stopRules=null;}
    root.innerHTML='<header><b>BS-ARA <em>///</em></b>'+button(control?'close':demo?'demoDesk':'home',control?'Close':demo?'Demo organiser':'Event')+'</header><article>'+(demo?'<small>LOCAL DEMO · Sample data only</small>':'')+html+'<p role="alert"></p></article>';
    root.parentElement.scrollTop=0;if(!control)window.scrollTo(0,0);
  }
@@ -104,8 +106,47 @@ function start(root,event,control){
      return current();
    };
  }
+ function publicRules(){
+   const stages=String(c.stages||'').split('\n').filter(Boolean).map(line=>{
+     const cells=line.split(' · ');
+     return cells.length===3?'<tr>'+cells.map(t=>'<td style="padding:6px 0;border-bottom:1px solid #414248">'+esc(t)+'</td>').join('')+'</tr>':'<tr><td colspan="3">'+esc(line)+'</td></tr>';
+   }).join('');
+   return '<section id="eventRules"><h2>Event rules</h2>'+
+     (stages?'<h3>Special stages</h3><table style="width:100%;border-collapse:collapse;text-align:left"><thead><tr><th>Stage</th><th>Gates</th><th>Time limit</th></tr></thead><tbody>'+stages+'</tbody></table>':'')+
+     (c.rules?'<h3>Additional rules</h3><pre>'+esc(c.rules)+'</pre>':'')+
+     '<div id="publishedRules"><small>Published summary · Open the rules link below if live rules are unavailable.</small><h3>'+esc(c.scoring)+'</h3><pre>'+esc(c.penalties)+'</pre></div>'+
+     '<div id="liveRules"></div>'+rulesLink()+'</section>';
+ }
+ // Use the same event-specific rules document as Results, including live changes.
+ function mountRules(){
+   const host=query('#liveRules'),fallback=query('#publishedRules');
+   if(!host||demo||!/^[A-Za-z0-9-]{1,80}$/.test(event)||!window.ResizeObserver)return;
+   const frame=document.createElement('iframe');
+   frame.title='Scoring, penalties and important rules';
+   frame.style.cssText='width:100%;height:1px;display:block;border:0;position:absolute;visibility:hidden';
+   let sizes,changes;
+   stopRules=()=>{sizes?.disconnect();changes?.disconnect();frame.onload=null;frame.remove()};
+   frame.onload=()=>{
+     const doc=frame.contentDocument,main=doc?.querySelector('.shell'),status=doc?.getElementById('connectionStatus');
+     if(!main||!status)return;
+     const style=doc.createElement('style');
+     style.textContent=':root{--bg:#181a1e;--panel:#22252a;--line:#414248;--yellow:#ff893d;--muted:#ccced1}body{min-height:0;background:var(--bg);overflow-wrap:anywhere}.shell{width:100%;padding:12px 0}.top,header,.actions,.footer{display:none}.card{margin:10px 0}table{width:100%;table-layout:fixed}';
+     doc.head.append(style);
+     const fit=()=>{
+       const ready=!status.matches('.pending,.error');
+       fallback.hidden=ready;
+       frame.style.position=ready?'static':'absolute';
+       frame.style.visibility=ready?'visible':'hidden';
+       frame.style.height=ready?Math.ceil(main.getBoundingClientRect().height)+'px':'1px';
+     };
+     sizes=new ResizeObserver(fit);sizes.observe(main);
+     changes=new MutationObserver(fit);changes.observe(status,{attributes:true,childList:true});fit();
+   };
+   frame.src='rules.html?event='+encodeURIComponent(event)+'&from=results';
+   host.style.position='relative';host.append(frame);
+ }
  function details(){
-   return '<h1>'+esc(c.name)+'</h1><p>'+esc(c.date)+' · '+esc(c.venue)+'</p><section class="grid"><b>'+(c.size>1?'Team of '+c.size:'Solo driver')+'</b><b>'+fee()+'</b></section><details><summary>Rules &amp; penalties</summary>'+ruleSummary(c)+'</details>';
+   return '<h1>'+esc(c.name)+'</h1><p>'+esc(c.date)+' · '+esc(c.venue)+'</p><section class="grid"><b>'+(c.size>1?'Team of '+c.size:'Solo driver')+'</b><b>'+fee()+'</b></section>'+publicRules();
  }
  async function home(){
    key='';info=await api('view');c=info.c;
@@ -117,8 +158,14 @@ function start(root,event,control){
    (c.deadline?'<small>Closes '+new Date(c.deadline).toLocaleString()+'</small>':'')+
    (info.open&&(!c.max||info.used<c.max)?button('begin','Register '+(c.size>1?'team':'driver'),true):'')+
    (c.show?'<details><summary>Confirmed entries ('+info.roster.length+')</summary>'+info.roster.map(r=>'<p>#'+esc(r.num)+' · '+esc(r.name)+'</p>').join('')+'</details>':'')+
-   '<section><h2>'+(params.has('checkin')?'Event check-in':'My entry')+'</h2>'+field('code','Private pass code',saved(),'autocomplete="off"')+button('track','Open my entry',params.has('checkin'))+'</section>');
-   if(params.has('checkin'))query('section:last-of-type').scrollIntoView();
+   (params.has('checkin')?passFields('Event check-in'):''));
+   if(params.has('checkin'))query('#passLookup').scrollIntoView();
+   else if(!control&&!demo)query('header button').outerHTML=button('lookup','Entry pass');
+   else query('article').insertAdjacentHTML('beforeend',button('lookup','Entry pass'));
+   if(!params.has('checkin'))mountRules();
+ }
+ function passFields(title){
+   return '<section id="passLookup"><h2>'+title+'</h2>'+field('code','Private pass code',saved(),'autocomplete="off"')+button('track','Open my entry',true)+'</section>';
  }
  function form(){
    const methods=c.pay==='Both'?[['QR','Pay by QR'],['Cash','Cash at event']]:[[c.pay,c.pay]];
@@ -233,6 +280,7 @@ function start(root,event,control){
      const [action,id]=b.dataset.do.split(':'),r=rows.find(x=>x.id===id);
      switch(action){
        case 'home':return home();
+       case 'lookup':return screen(passFields('Entry pass'));
        case 'demoDesk':key='demo';return desk();
        case 'begin':{
          if(saved()&&!confirm('Starting another entry replaces the saved pass on this device. Save your old private code first. Continue?'))return;
