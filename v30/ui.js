@@ -10,7 +10,7 @@ const box=(n,t,v)=>'<label><input type="checkbox" name="'+n+'" '+(v?'checked':''
 function start(root,event,control){
  let key='',c,info,pass,token,rows=[],busy=false;
  const storage=(demo?'demo-':'')+'bsara-pass-'+event;let memory='';
- let summaryOnly=false,viewTime=0;
+ let viewTime=0;
  const posterKey='bsara-public-header-1:'+event;
  function cachedPoster(){
    if(demo)return;
@@ -39,11 +39,20 @@ function start(root,event,control){
    root.parentElement.scrollTop=0;if(!control)window.scrollTo(0,0);
  }
  async function api(action,args={}){
+   if(control&&!demo)control.assertAccess();
    const p={event,action,...args};if(key)p.key=key;
    if(demo)return window.demoAPI(p);
    if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(window.BSARA_ENDPOINT))throw Error('Online registration is not connected. Configure v30/config.js first.');
    const res=await fetch(window.BSARA_ENDPOINT,{method:'POST',body:JSON.stringify(p),credentials:'omit'});
-   const out=await res.json();if(out.error)throw Error(out.error);return out.result;
+   const out=await res.json();
+   if(control&&!demo){
+     control.assertAccess();
+     if(!root.isConnected||root.parentElement?.open===false)throw Error('Registration centre closed.');
+     if(['Check organiser key','Organiser only','Organiser key required'].includes(out.error)){
+       control.rememberKey('');key='';login();
+     }
+   }
+   if(out.error)throw Error(out.error);return out.result;
  }
  async function run(fn){
    if(busy)return;busy=true;
@@ -259,7 +268,7 @@ function start(root,event,control){
    field('deadline','Close registration (local time)',dt(x.deadline),'type="datetime-local"')+
    field('cashUntil','Unapproved cash expiry (optional)',dt(x.cashUntil),'type="datetime-local"')+
    box('open','Open registration',x.open??true)+box('show','Show confirmed entries',x.show??true)+
-   button('publish','Publish event',true)+button('desk','Refresh dashboard')+'</form>');
+   button('publish','Publish & lock registration settings',true)+button('desk','Refresh dashboard')+'</form>');
    const getBanner=attachPhoto('banner',x.banner),getQR=attachPhoto('qr',x.qrPhoto||x.qr);
    const f=query('form'),pay=f.elements.pay,amount=f.elements.fee,note=f.elements.instructions;
    const hasQR=()=>['QR','Both'].includes(pay.value);
@@ -306,7 +315,8 @@ function start(root,event,control){
    let response;
    try{response=await api('desk',{part:'list'})}
    finally{if(indicator){indicator.disabled=false;indicator.textContent=label}}
-   ({c,rows}=response);summaryOnly=!!response.summaryOnly;
+   ({c,rows}=response);
+   if(!demo)control.rememberKey(key);
    const holds=rows.filter(r=>r.status==='held');
    const holdList=holds.length?'<details><summary>Unsubmitted reservations ('+holds.length+')</summary><small>These places are held while drivers complete the form. No review needed.</small>'+
      holds.map(r=>'<p>'+esc(r.id)+' · Expires '+esc(new Date(r.until).toLocaleString())+'</p>').join('')+'</details>':'';
@@ -314,7 +324,7 @@ function start(root,event,control){
    control?.reviewCount?.(pendingCount);
    const confirmed=rows.filter(r=>r.status==='approved');
    screen('<h1>Registration centre</h1><p>'+esc(c.name)+'</p><div class="grid"><b>'+confirmed.length+' approved</b><b style="'+(pendingCount?'background:#a62332;color:white;padding:8px;border-radius:8px':'')+'">'+pendingCount+' pending review</b><b>'+confirmed.filter(r=>r.arrived).length+' present</b><b>'+money(confirmed.filter(r=>r.paid).length*c.fee)+' received</b></div><small>Online applications only · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
-   button('desk','Refresh')+'<details><summary>Event settings & sharing</summary>'+button('settings','Update event and manual roster')+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
+   button('desk','Refresh')+'<details><summary>Registration controls & sharing</summary><small>Published settings locked · '+esc(c.size>1?'Team of '+c.size:'Solo driver')+' · '+fee()+'</small>'+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
    (demo?'':button('share','Share registration')+button('check','Share check-in'))+'<div id="share"></div></details>'+
    holdList+rows.filter(r=>r.status!=='held').map(r=>'<section><small>'+esc(r.id)+' · '+status(r)+'</small><h2>'+esc(r.name||'Temporary hold')+'</h2>'+
    (r.name?'<p>'+esc(r.phone)+' · '+esc(r.members.join(' / '))+'</p><p class="warn">'+payment(r)+'</p>':'')+
@@ -345,17 +355,23 @@ function start(root,event,control){
        case 'print':return window.print();
        case 'arrive':pass=await api('checkin',{id:pass.id,token});return showPass();
        case 'close':if(demo)return home();return root.parentElement.close();
-       case 'unlock':key=query('[name=key]').value;return desk();
-       case 'setup':key=query('[name=key]').value;return settings();
-       case 'settings':
-         if(summaryOnly){({c,rows}=await api('desk'));summaryOnly=false}
+       case 'reenter':key='';control.rememberKey('');return login();
+       case 'retryDesk':return openDashboard();
+       case 'unlock':
+         key=query('[name=key]').value;
+         if(!key)throw Error('Enter the private organiser key.');
+         return openDashboard();
+       case 'setup':
+         if(c)throw Error('Published settings are locked.');
          return settings();
        case 'publish':{
          const f=query('form');if(!f.reportValidity())return;
+         if(c)throw Error('Published settings are locked.');
+         if(!confirm('Publish this event? Registration settings will be locked for this Event ID.'))return;
          const x=Object.fromEntries(new FormData(f));prepareSettings(x);
          for(const n of ['fee','max','minutes'])x[n]=Number(x[n]);
          for(const n of ['deadline','cashUntil'])x[n]=x[n]?Date.parse(x[n]):0;
-         await api('publish',{first:!c,config:{...x,...control.snapshot(),show:!!x.show,open:!!x.open,gate:c?.gate||false}});
+         await api('publish',{first:true,config:{...x,...control.snapshot(),show:!!x.show,open:!!x.open,gate:c?.gate||false}});
          try{sessionStorage.removeItem(posterKey)}catch{}
          return desk();
        }
@@ -384,7 +400,25 @@ function start(root,event,control){
      }
    });
  };
- if(control&&!demo)screen('<h1>Registration centre</h1><p>'+esc(event)+'</p>'+field('key','Private organiser key','','type="password" autocomplete="off"')+button('unlock','Load dashboard',true)+button('setup','First publication'));
+ function login(){
+   screen('<h1>Registration centre</h1><p>'+esc(event)+'</p><small>Unlock once for this Main Control session.</small>'+field('key','Private organiser key','','type="password" autocomplete="off"')+button('unlock','Continue',true));
+ }
+ async function openDashboard(){
+   try{await desk()}
+   catch(err){
+     if(err.message==='Event not published'&&!c){
+       screen('<h1>First publication</h1><p>'+esc(event)+'</p><small>Check the Event ID and organiser key before setup. Publishing locks these settings.</small>'+button('setup','Set up registration',true)+button('reenter','Re-enter key'));
+       return;
+     }
+     if(!query('[name=key]'))screen('<h1>Registration centre</h1>'+button('retryDesk','Retry dashboard',true)+button('reenter','Re-enter key'));
+     throw err;
+   }
+ }
+ if(control&&!demo){
+   key=control.readKey();
+   if(key){screen('<h1>Registration centre</h1><p>Loading registrations…</p>');run(openDashboard)}
+   else login();
+ }
  else run(home);
 }
 window.BSARARegistration=start;
