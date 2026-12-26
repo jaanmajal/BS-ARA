@@ -1645,27 +1645,16 @@ function markStageReadyAfterUnlock(stageName,detail){
 }
 async function ensureMarshalStageReservation(driverId,stageIndex){
  if(!marshalLinkMode)return {ok:true,reservation:null};
- if(!window.BSARA_MARSHAL_RESERVATIONS||!window.BSARA_OFFLINE_STORE)return {ok:false,error:'Offline reservation components are not loaded.'};
+ if(!window.BSARA_OFFLINE_STORE)return {ok:false,error:'Offline result storage is not available.'};
  const eventId=activeEventId(),authUid=String(auth?.currentUser?.uid||''),sessionId=String(marshalSessionId||'');
- if(!marshalSessionVerified||!authUid||!sessionId)return {ok:false,error:'Marshal identity has not been verified. Reconnect at base before reserving this SS.'};
- if(online&&connectedToServer&&navigator.onLine&&app){
-  try{
-   if(!await verifyMarshalSessionOnline())return {ok:false,error:'Marshal access is closed or cannot be verified.'};
-   const draw=drawOrderState(stageIndex);
-   if(!draw.exists||!draw.current||!draw.locked)return {ok:false,error:'A saved and locked driver order is required before reserving this SS.'};
-   const reservation=await window.BSARA_MARSHAL_RESERVATIONS.reserve({
-    db:app.database(),eventId,stageIndex,authUid,sessionId,
-    marshalName:String(marshalName||localStorage.getItem(marshalNameKey)||''),
-    driverIds:draw.order
-   });
-   return {ok:true,reservation};
-  }catch(e){return {ok:false,error:'Could not reserve this SS online: '+e.message};}
- }
+ if(!marshalSessionVerified||!authUid||!sessionId)return {ok:false,error:'Marshal identity has not been verified. Reconnect at base before continuing.'};
  try{
-  const reservation=await window.BSARA_MARSHAL_RESERVATIONS.getLocal(eventId,stageIndex,authUid,sessionId,String(driverId));
-  if(!reservation)return {ok:false,error:'No verified SS reservation is stored on this phone. Reconnect at base and reserve this SS before going offline.'};
-  return {ok:true,reservation};
- }catch(e){return {ok:false,error:'Local SS reservation could not be verified: '+e.message};}
+  const reservation=await window.BSARA_OFFLINE_STORE.getReservation(eventId,stageIndex);
+  if(reservation&&reservation.status==='active'&&reservation.authUid===authUid&&reservation.sessionId===sessionId&&reservation.drivers?.[String(driverId)]===true)
+   return {ok:true,reservation};
+ }catch(e){return {ok:false,error:'Could not read the saved SS reservation: '+e.message};}
+ if(online&&connectedToServer&&navigator.onLine&&app)return {ok:true,reservation:null};
+ return {ok:false,error:'No verified SS reservation is stored on this phone. Reconnect at base while online and start the assigned SS once to cache its driver roster.'};
 }
 async function acquireFirebaseStageLock(driverId,stageIndex){if(expiredMarshal()){checkExpiry();return false}if(!marshalLinkMode)return true;if(window.BS28_MARSHAL_READY&&bs28Plan()?.enabled&&bs28Plan().assignmentMode==='manual'&&!running&&!pendingRun){
  if(!await bs28ValidateStart(String(driverId),stageIndex))return false;
@@ -1723,48 +1712,31 @@ if(action==='check'){
 }
 return false}const confirmedLock=tx.snapshot.val();localStageLock={eventId,stage:stageName,driverId:String(driverId),runId:confirmedLock.runId,marshalSessionId,authUid,reservationId:confirmedLock.reservationId||null};try{const activeLock={driverId:String(driverId),stageKey:String(stageIndex),stageName,runId:confirmedLock.runId,marshalSessionId,authUid,stageReservationId:confirmedLock.reservationId||null,updatedAt:Date.now()};await marshalGateRef.child('activeLock').set(activeLock);const verifiedActive=(await marshalGateRef.child('activeLock').once('value')).val();if(!verifiedActive||verifiedActive.runId!==confirmedLock.runId||verifiedActive.driverId!==String(driverId)||verifiedActive.stageKey!==String(stageIndex))throw new Error('Firebase did not confirm the active marshal stage lock.');try{localStorage.setItem(stageLockLocalKey(eventId),JSON.stringify(localStageLock));if(confirmedLock.reservationId&&window.BSARA_OFFLINE_STORE)await window.BSARA_OFFLINE_STORE.saveReservation({...confirmedLock,drivers:confirmedLock.reservedDrivers})}catch(e){setMsg('Stage lock is active, but local reservation backup failed: '+e.message,true)}return true}catch(e){try{await ref.transaction(current=>current&&current.runId===confirmedLock.runId&&current.authUid===authUid?null:current,undefined,false)}catch(cleanupError){}localStageLock=null;try{localStorage.removeItem(stageLockLocalKey(eventId))}catch(cleanupError){}alert('Could not register the active marshal stage lock. Timer was not started: '+e.message);return false}}catch(e){alert('Could not acquire the Firebase stage lock. Timer was not started: '+e.message);return false}}
 async function acquireStageLock(driverId,stageIndex){
- // Keep the proven production lock path active until the matching Firebase Rules are reviewed and deployed.
  if(!marshalLinkMode||window.BSARA_MARSHAL_RESERVATIONS_ENABLED!==true)return acquireFirebaseStageLock(driverId,stageIndex);
  const gate=await ensureMarshalStageReservation(String(driverId),Number(stageIndex));
  if(!gate.ok){setMsg(gate.error,true);alert(gate.error);return false}
  const reservation=gate.reservation;
- if(!reservation||reservation.drivers?.[String(driverId)]!==true){alert('This driver is not included in the verified SS reservation.');return false}
- const eventId=activeEventId(),stageName='SS'+(Number(stageIndex)+1),authUid=String(auth?.currentUser?.uid||'');
+ if(reservation&&reservation.drivers?.[String(driverId)]!==true){alert('This driver is not included in the verified SS reservation.');return false}
  if(online&&connectedToServer&&navigator.onLine&&app){
   const ok=await acquireFirebaseStageLock(driverId,stageIndex);
   if(!ok)return false;
-  try{
-   const ref=app.database().ref('stageLocks/'+eventId+'/'+stageName);
-   const tx=await ref.transaction(current=>{
-    if(!current||current.runId!==localStageLock?.runId||current.authUid!==authUid||current.driverId!==String(driverId))return;
-    return {...current,reservationId:reservation.reservationId};
-   },undefined,false);
-   if(!tx.committed||tx.snapshot?.val()?.reservationId!==reservation.reservationId)throw new Error('Firebase did not bind the individual run lock to the SS reservation.');
+  if(reservation&&localStageLock){
    localStageLock={...localStageLock,reservationId:reservation.reservationId};
-   await marshalGateRef.child('activeLock').update({stageReservationId:reservation.reservationId});
-   const active=(await marshalGateRef.child('activeLock').once('value')).val();
-   if(active?.stageReservationId!==reservation.reservationId||active?.runId!==localStageLock.runId)throw new Error('Firebase did not verify the SS reservation on the active lock.');
-   localStorage.setItem(stageLockLocalKey(eventId),JSON.stringify(localStageLock));
-   return true;
-  }catch(e){
-   try{await releaseStageLockAfterConfirmedSave(driverId,stageIndex)}catch(_){}
-   setMsg('Could not bind this run to the reserved SS. Timer not started: '+e.message,true);
-   alert('SS reservation verification failed. Timer not started. '+e.message);
-   return false;
+   try{localStorage.setItem(stageLockLocalKey(activeEventId()),JSON.stringify(localStageLock))}catch(e){}
   }
+  return true;
  }
- if(marshalAccessRevoked||!marshalSessionVerified||!authUid){alert('Offline Marshal session is not verified. Reconnect at base before continuing.');return false}
+ if(marshalAccessRevoked||!marshalSessionVerified||!auth?.currentUser?.uid){alert('Offline Marshal session is not verified. Reconnect at base before continuing.');return false}
  if(result(String(driverId),Number(stageIndex))){alert('This driver already has a saved result for this SS.');return false}
  const existingLock=localStageLock;
- if(existingLock&&existingLock.eventId===eventId&&existingLock.stage===stageName&&existingLock.runId&&existingLock.driverId!==String(driverId)){
-  alert('Another run is still active on this phone. Finish and save it first.');return false;
- }
+ if(existingLock&&existingLock.eventId===activeEventId()&&existingLock.stage==='SS'+(Number(stageIndex)+1)&&existingLock.runId){alert('Another run is still active on this phone. Finish and save it first.');return false}
  const runId='offline-'+(crypto?.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10));
- localStageLock={eventId,stage:stageName,driverId:String(driverId),runId,marshalSessionId,authUid,reservationId:reservation.reservationId,offline:true};
- try{localStorage.setItem(stageLockLocalKey(eventId),JSON.stringify(localStageLock))}
- catch(e){localStageLock=null;alert('Could not persist the local SS reservation lock. Timer not started. '+e.message);return false}
+ localStageLock={eventId:activeEventId(),stage:'SS'+(Number(stageIndex)+1),driverId:String(driverId),runId,marshalSessionId,authUid:String(auth.currentUser.uid),reservationId:reservation.reservationId,offline:true};
+ try{localStorage.setItem(stageLockLocalKey(activeEventId()),JSON.stringify(localStageLock))}
+ catch(e){localStageLock=null;alert('Could not persist the local SS lock. Timer not started. '+e.message);return false}
  return true;
 }
+
 async function releaseStageLockAfterConfirmedSave(driverId,stageIndex){if(!marshalLinkMode||!app||!online||!connectedToServer)return false;const eventId=activeEventId(),stageName='SS'+(Number(stageIndex)+1),ref=app.database().ref('stageLocks/'+eventId+'/'+stageName);let owned=localStageLock;try{if(!owned||owned.eventId!==eventId||owned.stage!==stageName||owned.driverId!==String(driverId)){const local=JSON.parse(localStorage.getItem(stageLockLocalKey(eventId))||'null');if(local&&local.eventId===eventId&&local.stage===stageName&&local.driverId===String(driverId))owned=local}if(!owned||!owned.runId)return false;const tx=await ref.transaction(current=>{if(!current||current.status!=='running'||current.runId!==owned.runId||current.marshalSessionId!==owned.marshalSessionId||current.authUid!==String(auth?.currentUser?.uid||''))return;return null},undefined,false);if(!tx.committed)return false;try{if(marshalGateRef){const activeRef=marshalGateRef.child('activeLock');await activeRef.transaction(current=>current&&current.runId===owned.runId?null:current,undefined,false)}}catch(e){setMsg('Result is saved and the stage lock is released, but the session lock needs cleanup: '+e.message,true)}localStageLock=null;try{localStorage.removeItem(stageLockLocalKey(eventId))}catch(e){}setMsg('Firebase confirmed the result. '+stageName+' lock released for the next run.');return true}catch(e){setMsg('Result is saved, but stage-lock release needs organiser review: '+e.message,true);return false}}
 
 function queueEventId(item){return String(item?.eventId||localStorage.getItem('bs28-test-event-id')||window.RC_EVENT_ID||'bs28-test')}
