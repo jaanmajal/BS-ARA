@@ -1911,7 +1911,7 @@ async function flushOne(owner,bound){try{if(!await checkRaceRestartBeforeSync())
  if(latest.manualPair){
  throw Error('Reopen Main Control to submit the manual pair.');
  }
- const queuedMarshalPath=/^(results|penalties)\\/([^/]+)\\/(\\d+)$/.exec(String(item.path||''));
+ const queuedMarshalPath=/^(results|penalties)\/([^/]+)\/(\d+)$/.exec(String(item.path||''));
  if(marshalLinkMode&&queuedMarshalPath){
   if(!online||!connectedToServer||!navigator.onLine||!app)throw Error('Reconnect to Firebase before uploading this queued Marshal result.');
   const queuedDriverId=queuedMarshalPath[2],queuedStageIndex=Number(queuedMarshalPath[3]);
