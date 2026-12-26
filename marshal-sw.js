@@ -7,8 +7,11 @@ const CACHE_PREFIX='bsara-marshal-shell-';
 const CACHE_NAME=CACHE_PREFIX+'v1';
 const CORE_FILES=[
  './marshal.html',
+ './mobile/app.css',
+ './mobile/app.js',
  './mobile/marshal-premium.css',
  './mobile/marshal-offline-store.js',
+ './mobile/marshal-reservations.js',
  './mobile/marshal.webmanifest',
  './bs28-core.js',
  './bs28-scoring.js',
