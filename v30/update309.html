@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BS-ARA • Walk-in and no-show update</title>
+<style>body{background:#101318;color:white;font:16px/1.55 system-ui;margin:36px auto;padding:0 20px;max-width:610px}b{color:#ff9954}h1{line-height:1.12}button,textarea{display:block;box-sizing:border-box;border:0;border-radius:12px;width:100%;font:inherit;padding:14px}button{background:#ff883e;font-weight:800}textarea,code{font:14px/1.5 monospace;color:#def;background:#202830;overflow-wrap:anywhere}textarea{height:200px;font-size:16px}p[role]{color:#a5eac6}</style>
+<b>BS-ARA / ORGANISER SETUP</b><h1>Walk-ins &amp; no-shows</h1>
+<p>Use this patch once in the original registration script. If <code>walkStart</code> is already in Code.gs, skip this step.</p>
+<p>In <strong>route()</strong>, find this line</p><code>const live=r=&gt;!r.until||r.until&gt;now;</code>
+<p>Insert a blank line immediately below it. Paste the block there, before <code>const used=</code> or any earlier no-show code. Keep the existing lines.</p>
+<button id="copy">Copy both updates</button><p role="status" id="msg"></p>
+<textarea id="patch" readonly aria-label="Code to insert" spellcheck="false">  if(a==='desk' &amp;&amp; admin &amp;&amp; p.part==='list'){
+    const rows=list.filter(live).map(r=>({...own(r),receipt:r.receipt}));
+    return {c,rows,walkInEnabled:true,manualAtPublish:(c.manual||[]).length,noShows:s.noShows||[]};
+  }
+  if(['absentStart','absentCancel','absentFinish'].includes(a)){
+    check(admin,'Organiser only');
+    const d=list.find(x=>x.id===p.id);
+    check(d &amp;&amp; d.method==='Cash' &amp;&amp; !d.paid &amp;&amp; !d.arrived &amp;&amp;
+      d.num===p.num &amp;&amp; d.rev===p.rev,'Refresh and verify attendance and payment.');
+    if(a==='absentStart'){
+      check(d.status==='approved','Refresh dashboard');
+      d.status='removing';
+      d.removal=now;
+      return own(d);
+    }
+    check(d.status==='removing' &amp;&amp; p.removal===d.removal,'Refresh dashboard');
+    if(a==='absentCancel'){
+      d.status='approved';
+      delete d.removal;
+    }else{
+      s.noShows=s.noShows||[];
+      s.noShows.push({id:d.id,num:d.num,name:d.name,at:now});
+      s.entries=list.filter(x=>x.id!==d.id);
+    }
+    return true;
+  }
+  // On-site entries use the same serial, capacity and roster sync as online entries.
+  if(a==='walkStart'){
+    check(admin,'Organiser only');
+    const name=clean(p.name,80),phone=clean(p.phone,20),method=p.method;
+    check(/^\+?[\d -]+$/.test(phone)&amp;&amp;/^\d{8,15}$/.test(phone.replace(/\D/g,'')),'Check WhatsApp number');
+    check((c.pay==='Both'?['Cash','QR']:[c.pay]).includes(method),'Check the payment method');
+    check(p.present===true&amp;&amp;(method==='Free'||p.received===true),'Confirm attendance and payment');
+    check(Array.isArray(p.members)&amp;&amp;p.members.length===(c.size===1?0:c.size),'Complete the team');
+    const members=p.members.map(m=>clean(m,80));
+    const active=list.filter(live);
+    const same=d=>String(d.name||'').trim().toUpperCase()===name.toUpperCase();
+    check(!active.some(d=>same(d)&amp;&amp;String(d.phone||'').replace(/\D/g,'')===phone.replace(/\D/g,'')),'Entry already exists. Refresh before retrying.');
+    check(!(c.manual||[]).some(same),'Name already in the manual roster. Check Main Control.');
+    const count=active.length+Math.max((c.manual||[]).length,Number(p.manualCount)||0);
+    check(count&lt;1000&amp;&amp;(!c.max||count&lt;c.max),'All places are taken or held.');
+    const entry={id:'R'+(s.serial=(s.serial||0)+1),token:Utilities.getUuid(),name,phone,method,members,
+      walkIn:true,status:'walkSync',rev:1,until:0,version:s.version,started:now};
+    active.push(entry);
+    s.entries=active;
+    return own(entry);
+  }
+  if(a==='walkFinish'||a==='walkCancel'){
+    check(admin,'Organiser only');
+    const entry=list.find(x=>x.id===p.id);
+    check(entry&amp;&amp;entry.walkIn&amp;&amp;entry.status==='walkSync','Refresh dashboard before retrying.');
+    if(a==='walkCancel'){
+      s.entries=list.filter(x=>x.id!==entry.id);
+      return true;
+    }
+    check(typeof p.num==='string'&amp;&amp;/^\d+$/.test(p.num),'Check race number');
+    Object.assign(entry,{status:'approved',num:p.num,paid:entry.method!=='Free',arrived:entry.started});
+    return own(entry);
+  }
+</textarea>
+<p>Save, then choose Deploy → Manage deployments → Edit → New version → Deploy. Keep the existing web app URL.</p>
+<script>
+const box=document.querySelector('#patch'),msg=document.querySelector('#msg');
+document.querySelector('#copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(box.value);msg.textContent='Copied. Return to Code.gs and paste once.'}
+ catch{box.focus();box.select();box.setSelectionRange(0,box.value.length);msg.textContent='Code selected. Choose Copy from the text menu.'}
+};
+</script></html>
