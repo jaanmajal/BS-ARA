@@ -1897,8 +1897,38 @@ try{setMsg('Saving to Firebase and verifying...');const ref=dbRef.child(path);
  }
  await BS28_SYNC.write(ref,path,clone(value),sameValue);const verify=normalizeSyncPathValue(path,(await ref.once('value')).val());if(stableStringify(verify)!==stableStringify(value))throw new Error('Firebase verification did not match the saved value');removePendingIfMatches(path,value,eventId);setMsg('Firebase confirmed the write.');updateSyncHealth();await refreshFromServerIfSafe(eventId);return {online:true,queued:false,persisted:true}}
 catch(e){const stored=enqueue(path,value,eventId);setMsg(stored?'Local copy retained; upload is waiting: '+e.message:'CRITICAL: Firebase write failed and the queue could not be persisted. Export a JSON backup immediately. '+e.message,true);return {online:false,queued:stored,persisted:stored,error:e.message}}}
+async function flushOfflineFirstStartAudits(eventId){
+ if(!marshalLinkMode||!online||!connectedToServer||!navigator.onLine||!app||!window.BSARA_OFFLINE_STORE||!window.BS28_MARSHAL_READY)return;
+ const reservations=await window.BSARA_OFFLINE_STORE.listReservations(eventId);
+ for(const reservation of reservations){
+  const stageIndex=Number(reservation.stageIndex),stageName='SS'+(stageIndex+1),key='first-start:'+eventId+':'+stageIndex;
+  const audit=await window.BSARA_OFFLINE_STORE.getMeta(key);
+  if(!audit||audit.status!=='pending-review')continue;
+  const ref=app.database().ref('events/'+eventId+'/groupRotationV28');
+  const tx=await ref.transaction(old=>{
+   if(!old||!old.enabled||old.phase!=='RACING')return;
+   const group=old.groups?.[audit.groupId],draw=old.orders?.[audit.groupId]?.[stageName];
+   const order=Array.isArray(draw?.order)?draw.order.map(String):Object.values(draw?.order||{}).map(String);
+   if(!group||group.currentStage!==stageName||!bs28Core.memberIds(group.members).includes(String(audit.driverId))||!order.includes(String(audit.driverId)))return;
+   const existing=bs28ConfirmedFirstStarter(group,stageName);
+   if(existing)return;
+   const next=clone(old),target=next.groups[audit.groupId];
+   const recorded=bs28Core.recordFirstStart(target,stageName,String(audit.driverId),order,Number(audit.at)||Date.now(),'firstDriverHistory');
+   if(!recorded.ok||!recorded.recorded)return;
+   const revision=Number(old.revision);if(!Number.isSafeInteger(revision)||revision<0)return;
+   next.revision=revision+1;next.audit=next.audit||{};
+   next.audit['reconciled-offline-first-start-'+audit.groupId+'-'+stageName+'-'+audit.at]={action:'RECONCILE_OFFLINE_FIRST_START',groupId:audit.groupId,stage:stageName,driverId:String(audit.driverId),queuePosition:Number(audit.queuePosition)||null,at:Number(audit.at)||Date.now(),reconciledAt:Date.now(),marshalUid:String(audit.marshalUid||''),reservationId:String(audit.reservationId||'')};
+   return next;
+  },undefined,false);
+  const latest=(await ref.once('value')).val(),saved=latest?.groups?.[audit.groupId]?.firstStartByStage?.[stageName];
+  const savedId=typeof saved==='string'?saved:String(saved?.driverId||'');
+  if(savedId===String(audit.driverId)){await window.BSARA_OFFLINE_STORE.setMeta(key,{...audit,status:'reconciled',reconciledAt:Date.now()});}
+  else if(savedId){await window.BSARA_OFFLINE_STORE.setMeta(key,{...audit,status:'conflict',conflictWith:savedId,updatedAt:Date.now()});throw Error('Offline first-start conflict at '+stageName+': official record belongs to another driver. Results retained for organiser review.');}
+  else if(!tx.committed)throw Error('Could not reconcile offline first-start audit for '+stageName+'. Results remain queued.');
+ }
+}
 function flushPending(){const owner=activeEventId(),bound=dbRef;return serial(()=>sameEvent(owner,bound)?flushOne(owner,bound):undefined)}
-async function flushOne(owner,bound){try{if(!await checkRaceRestartBeforeSync())return}catch(e){setMsg('Sync paused: cannot verify race reset status. '+e.message,true);return}if(flushing||lateEntrySaving||!online||!connectedToServer||!navigator.onLine)return;if(marshalLinkMode){try{if(!await verifyMarshalSessionOnline())return}catch(e){setMsg('Marshal session could not be verified; queued results remain on this device: '+e.message,true);return}}const eventId=activeEventId();const batch=pending.filter(item=>queueEventId(item)===eventId&&(!marshalLinkMode||/^(results|penalties)\/[^/]+\/\d+$/.test(String(item.path||''))||String(item.path||'')==='dnfRosterCount')).map(item=>clone(item));if(!batch.length){updateSyncHealth();return}
+async function flushOne(owner,bound){try{if(!await checkRaceRestartBeforeSync())return}catch(e){setMsg('Sync paused: cannot verify race reset status. '+e.message,true);return}if(flushing||lateEntrySaving||!online||!connectedToServer||!navigator.onLine)return;if(marshalLinkMode){try{if(!await verifyMarshalSessionOnline())return}catch(e){setMsg('Marshal session could not be verified; queued results remain on this device: '+e.message,true);return}}const eventId=activeEventId();await flushOfflineFirstStartAudits(eventId);const batch=pending.filter(item=>queueEventId(item)===eventId&&(!marshalLinkMode||/^(results|penalties)\/[^/]+\/\d+$/.test(String(item.path||''))||String(item.path||'')==='dnfRosterCount')).map(item=>clone(item));if(!batch.length){updateSyncHealth();return}
  // Replay a queued penalty before the same finish, so a Marshal retains its stage lock.
  for(const result of [...batch]){
    if(result.manualPair||!result.path.startsWith('results/'))continue;
