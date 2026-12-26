@@ -262,8 +262,10 @@ function start(root,event,control){
  }
  async function desk(){
    ({c,rows}=await api('desk'));
+   const pendingCount=rows.filter(r=>r.status==='pending').length;
+   control?.reviewCount?.(pendingCount);
    const confirmed=rows.filter(r=>r.status==='approved');
-   screen('<h1>Registration centre</h1><p>'+esc(c.name)+'</p><div class="grid"><b>'+confirmed.length+' approved</b><b>'+rows.filter(r=>r.status==='pending').length+' pending</b><b>'+confirmed.filter(r=>r.arrived).length+' present</b><b>'+money(confirmed.filter(r=>r.paid).length*c.fee)+' received</b></div><small>Online applications only · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
+   screen('<h1>Registration centre</h1><p>'+esc(c.name)+'</p><div class="grid"><b>'+confirmed.length+' approved</b><b style="'+(pendingCount?'background:#a62332;color:white;padding:8px;border-radius:8px':'')+'">'+pendingCount+' pending review</b><b>'+confirmed.filter(r=>r.arrived).length+' present</b><b>'+money(confirmed.filter(r=>r.paid).length*c.fee)+' received</b></div><small>Online applications only · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
    button('desk','Refresh')+'<details><summary>Event settings & sharing</summary>'+button('settings','Update event and manual roster')+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
    (demo?'':button('share','Share registration')+button('check','Share check-in'))+'<div id="share"></div></details>'+
    rows.map(r=>'<section><small>'+esc(r.id)+' · '+status(r)+'</small><h2>'+esc(r.name||'Temporary hold')+'</h2>'+
