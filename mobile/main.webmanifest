@@ -1,0 +1,25 @@
+{
+  "id": "/BS-ARA/index.html",
+  "name": "BS-ARA Main",
+  "short_name": "ARA Main",
+  "description": "Event registration, race operations and results.",
+  "start_url": "../index.html",
+  "scope": "../index.html",
+  "display": "standalone",
+  "theme_color": "#0b111b",
+  "background_color": "#0b111b",
+  "icons": [
+    {
+      "src": "main192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "main512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ]
+}

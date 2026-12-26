@@ -1,0 +1,25 @@
+{
+  "id": "/BS-ARA/marshal.html",
+  "name": "BS-ARA Marshal",
+  "short_name": "ARA Marshal",
+  "description": "Stage timing and penalties for authorised marshals.",
+  "start_url": "../marshal.html",
+  "scope": "../marshal.html",
+  "display": "standalone",
+  "theme_color": "#0b111b",
+  "background_color": "#0b111b",
+  "icons": [
+    {
+      "src": "marshal192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "marshal512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ]
+}
