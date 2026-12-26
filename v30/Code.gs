@@ -1,0 +1,120 @@
+// BS-ARA. Deploy only in the organiser's private Apps Script project.
+function doPost(e){
+  const out=x=>ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);
+  const lock=LockService.getScriptLock();
+  try{
+    check(e.postData.length<4500000,'Upload too large');
+    const p=JSON.parse(e.postData.contents),props=PropertiesService.getScriptProperties();
+    check(typeof p.event==='string'&&/^[A-Za-z0-9-]{1,80}$/.test(p.event),'Invalid event');
+    const secret=props.getProperty('ADMIN_KEY'),admin=!!secret&&secret.length>=32&&p.key===secret;
+    check(lock.tryLock(12000),'Busy. Retry shortly.');
+    const key='event:'+p.event,id=props.getProperty(key);
+    check(id||admin&&p.action==='publish','Event not published');
+    const file=id&&DriveApp.getFileById(id);
+    const state=file?JSON.parse(file.getBlob().getDataAsString()):{entries:[]};
+    function folder(){
+      const root=DriveApp.getFolderById(props.getProperty('FOLDER_ID'));
+      check(root.getSharingAccess()===DriveApp.Access.PRIVATE,'Use a restricted folder');
+      const found=root.getFoldersByName(p.event);
+      return found.hasNext()?found.next():root.createFolder(p.event);
+    }
+    function upload(raw,name){
+      const m=/^data:(image\/png|image\/jpeg|application\/pdf);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
+      check(m,'Use JPG, PNG or PDF');
+      const bytes=Utilities.base64Decode(m[2]);
+      const sig={'image/png':[137,80,78,71,13,10,26,10],'image/jpeg':[255,216,255],'application/pdf':[37,80,68,70,45]};
+      check(bytes.length<=3145728&&sig[m[1]].every((n,i)=>(bytes[i]&255)===n),'Invalid receipt or over 3 MB');
+      return folder().createFile(Utilities.newBlob(bytes,m[1],name+'-'+Date.now()+'.'+m[1].split('/')[1])).getUrl();
+    }
+    const result=route(state,p,admin,Date.now(),upload);
+    if(!['view','desk','track'].includes(p.action)){
+      const json=JSON.stringify(state);
+      if(file) file.setContent(json);
+      else props.setProperty(key,folder().createFile('private.json',json,MimeType.PLAIN_TEXT).getId());
+    }
+    return out({result});
+  }catch(err){return out({error:err.userMessage||'Request failed. Check setup or retry.'})}
+  finally{if(lock.hasLock())lock.releaseLock()}
+}
+function check(ok,msg){if(!ok){const e=new Error(msg);e.userMessage=msg;throw e}}
+function route(s,p,admin,now,upload){
+  const a=p.action, list=s.entries;
+  let c=s.config;
+  const clean=(v,n)=>{check(typeof v==='string'&&v.trim()&&v.length<=n&&!/[<>]/.test(v),'Check names and length');return v.trim()};
+  if(a==='publish'){
+    check(admin,'Organiser key required');
+    const x=p.config;
+    check(!c||!p.first,'Already published. Load dashboard before editing.');
+    check(['Free','QR','Cash','Both'].includes(x.pay)&&Number.isInteger(x.size)&&x.size>=1&&x.size<=99&&Number.isInteger(x.max)&&x.max>=0&&x.minutes>=1&&x.minutes<=1440,'Check event settings');
+    check(x.pay==='Free'||Number.isFinite(x.fee)&&x.fee>0,'Enter a fee');
+    check(!['Both','QR'].includes(x.pay)||/^https:\/\//.test(x.qr),'Add a public payment QR image URL');
+    if(c&&list.filter(r=>!r.until||r.until>now).some(r=>!['held','expired'].includes(r.status)))check(['size','pay','fee'].every(k=>x[k]===c[k]),'Payment and format locked after submission');
+    s.version=(s.version||0)+1;s.config=x;return true;
+  }
+  check(c,'Event unavailable');
+  const own=r=>{const {token,receipt,...safe}=r;return {...safe,hasReceipt:!!receipt}};
+  const live=r=>!r.until||r.until>now;
+  const used=list.filter(live).length+(c.manual||[]).length;
+  const open=c.open&&(!c.deadline||now<c.deadline);
+  const approved=list.filter(r=>r.status==='approved');
+  if(a==='view')return {c:{...c,manual:[]},open,used,version:s.version,roster:c.show?[...(c.manual||[]),...approved.map(({name,num})=>({name,num}))]:[]};
+  if(a==='desk'){
+    check(admin,'Check organiser key');
+    return {c,rows:list.filter(live).map(r=>({...own(r),receipt:r.receipt}))};
+  }
+  s.entries=list.filter(live);
+  if(a==='toggle'){check(admin,'Organiser only');c[p.field==='gate'?'gate':'open']=!!p.value;return true}
+  if(a==='reserve'){
+    check(open&&p.version===s.version,'Reload event details');
+    check(used<1000,'Online entry limit reached');
+    check(!c.max||used<c.max,'All slots are taken or on hold');
+    check(typeof p.token==='string'&&/^[a-f0-9]{32}$/.test(p.token)&&!list.some(r=>r.token===p.token),'Invalid pass');
+    const r={id:'R'+(s.serial=(s.serial||0)+1),token:p.token,status:'held',until:now+c.minutes*60000,version:s.version};
+    s.entries.push(r);return own(r);
+  }
+  const r=s.entries.find(x=>x.id===p.id);
+  check(r&&(admin||r.token===p.token),'Pass missing or expired');
+  if(a==='track')return own(r);
+  if(a==='submit'){
+    check(open&&p.version===s.version&&['held','pending','revise'].includes(r.status),'Entry locked or registration closed');
+    check(p.accepted===true,'Accept event rules');
+    const name=clean(p.name,80),phone=clean(p.phone,20);
+    check(/^\+?[\d -]+$/.test(phone)&&/^\d{8,15}$/.test(phone.replace(/\D/g,'')),'Check WhatsApp number');
+    check(Array.isArray(p.members)&&p.members.length===(c.size===1?0:c.size),'Complete the team');
+    const members=p.members.map(v=>clean(v,80));
+    check((c.pay==='Both'?['Cash','QR']:[c.pay]).includes(p.method),'Payment unavailable');
+    let receipt='';
+    if(p.method==='QR'){
+      if(p.file){
+        // Bound anonymous storage per event even if the public link is forwarded.
+        check((s.files||0)<Math.min(500,Math.max(20,(c.max||125)*4)),'Upload quota reached. Contact organiser');
+        s.files=(s.files||0)+1;
+        check((r.uploads||0)<4,'Receipt limit reached. Contact organiser');r.uploads=(r.uploads||0)+1}
+      check(p.file||r.receipt&&r.status==='pending','Attach a receipt');
+      receipt=p.file?upload(p.file,r.id):r.receipt;
+    }
+    Object.assign(r,{name,phone,members,method:p.method,receipt,status:'pending',rev:(r.rev||0)+1,until:p.method==='Cash'?c.cashUntil||0:0});
+    check(live(r),'Cash deadline passed');return own(r);
+  }
+  if(a==='checkin'){
+    check(c.gate&&r.status==='approved','Check-in unavailable');
+    r.arrived=r.arrived||now;return own(r);
+  }
+  check(admin,'Organiser only');
+  if(a==='unlock'){
+    check(r.status==='syncing','Refresh dashboard');
+    r.status='pending';return true;
+  }
+  if(a==='paid'){check(r.status==='approved'&&r.method==='Cash','Invalid payment');r.paid=true;return true}
+  if(a==='revise'||a==='decline'||a==='lock'){
+    check(r.status==='pending'&&r.rev===p.rev,'Entry changed. Refresh and review again.');
+    if(a==='decline'){r.until=now;r.status='expired';return true}
+    if(a==='revise'){r.status='revise';r.until=now+c.minutes*60000;return true}
+    r.status='syncing';r.until=0;return own(r);
+  }
+  if(a==='finish'){
+    check(r.status==='syncing'&&/^\d+$/.test(p.num),'Refresh the dashboard');
+    Object.assign(r,{status:'approved',num:p.num,paid:r.method==='QR',until:0});return true;
+  }
+  check(false,'Unknown request');
+}

@@ -1,0 +1,33 @@
+body.racepage{margin:0;background:#0b0d10;color:#f6f6f4;color-scheme:dark}
+#race{font:16px/1.48 system-ui,sans-serif;max-width:540px;background:#181a1e;color:#f7f7f5;margin:auto;min-height:100vh;overflow-wrap:anywhere;color-scheme:dark;text-align:left}
+#race *{box-sizing:border-box}
+#race header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:#101114;border-bottom:1px solid #353537}
+#race header b{font:bold italic 25px Arial;letter-spacing:-1px}
+#race em,#race a{color:#ff893d}
+#race article{padding:20px}
+#race h1,#race h2{font:italic 1000 32px/1.04 system-ui;text-transform:uppercase;letter-spacing:-1.4px;margin:14px 0}
+#race h2{font-size:22px;letter-spacing:-.6px}
+#race .hero{display:block;width:100%;aspect-ratio:1.78;object-fit:cover}
+#race input,#race textarea,#race select,#race button,#race .btn{display:block;width:100%;margin:6px 0 14px;background:#24272d;color:white;border:1px solid #52555c;border-radius:9px;padding:13px;font:inherit;min-height:48px;text-transform:none}
+#race button,#race .btn{font-weight:760;text-align:center;text-decoration:none;cursor:pointer}
+#race .go{background:#ff711b;color:#160d05;border:none}
+#race .go:hover{background:#ff9856}
+#race button:disabled{opacity:.55;cursor:wait}
+#race label,#race small{display:block;color:#ccced1;font-size:14px}
+#race input[type=checkbox]{display:inline;width:20px;min-height:0;height:20px;vertical-align:middle;margin:7px 8px 7px 0;accent-color:#ff711b}
+#race .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#race .grid>*{min-width:0}
+#race details,#race section{border-top:1px solid #414248;padding:14px 0}
+#race summary{font-weight:bold;cursor:pointer}
+#race .flag{color:#67e295;font-size:14px;font-weight:800;text-transform:uppercase}
+#race .warn,#race [role=alert]{color:#ffb04f}
+#race [role=alert]:not(:empty){position:sticky;bottom:0;background:#362718;padding:12px}
+#race pre{white-space:pre-wrap;font:inherit}
+#race img.payment,#race canvas{display:block;width:min(100%,290px);margin:12px auto}
+#race .num{font:bold italic 70px Arial}
+#race progress{width:100%;accent-color:#ff711b}
+#race [hidden]{display:none}
+#race header button{width:auto;font-size:13px;margin:0;padding:8px;min-height:36px}
+#raceDialog{padding:0;border:0;max-height:92dvh;width:min(96vw,540px);border-radius:12px;background:#181a1e}
+#raceDialog::backdrop{background:#000b}
+@media print{#race button,#race header button,#race a{display:none}}
