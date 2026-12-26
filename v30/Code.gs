@@ -78,6 +78,46 @@ function route(s,p,admin,now,upload){
   check(c,'Event unavailable');
   const own=r=>{const {token,receipt,...safe}=r;return {...safe,hasReceipt:!!receipt}};
   const live=r=>!r.until||r.until>now;
+  // Registration settings v312. Called under the existing script lock.
+  if(a==='editSettings'||(a==='desk'&&p.part==='settings')){
+    check(admin,'Organiser only');
+    const active=list.filter(live),revision=s.settingsRevision||0;
+    const manual=(c.manual||[]).length;
+    const paymentLocked=active.some(r=>r.status!=='approved');
+    if(a==='desk')return {c,revision,used:active.length+manual,manual,paymentLocked};
+    check(p.revision===revision,'Settings changed. Reopen Edit settings.');
+    const x=p.changes,allowed=['max','minutes','deadline','venue','show','banner','qr','qrPhoto','instructions'];
+    check(x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length>0&&Object.keys(x).every(k=>allowed.includes(k)),'Invalid or locked setting');
+    check(Number.isInteger(p.manualCount)&&p.manualCount>=0,'Refresh the race list');
+    const count=active.length+Math.max(manual,p.manualCount);
+    if('max' in x){
+      check(Number.isInteger(x.max)&&x.max>=0&&x.max<=1000,'Capacity must be 0 to 1000');
+      check(!x.max||x.max>=count,'At least '+count+' places are already taken or held.');
+    }
+    if('minutes' in x)check(Number.isInteger(x.minutes)&&x.minutes>=1&&x.minutes<=1440,'Use 1 to 1440 minutes');
+    if('deadline' in x){
+      check(Number.isSafeInteger(x.deadline)&&x.deadline>=0&&x.deadline<8640000000000000,'Invalid deadline');
+      check(!x.deadline||x.deadline>now,'Choose a future time or pause registration instead.');
+      check(!x.deadline||!active.some(r=>['held','revise'].includes(r.status)&&r.until>x.deadline),'A reservation or correction runs past that deadline. Choose a later time.');
+    }
+    if('show' in x)check(typeof x.show==='boolean','Invalid visibility');
+    if('venue' in x)check(typeof x.venue==='string'&&x.venue.length<=300,'Venue too long');
+    const photo=v=>typeof v==='string'&&v.length<=280000&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(v);
+    const url=v=>typeof v==='string'&&v.length<=2048&&/^https:\/\/[^\s<>]+$/.test(v);
+    if('banner' in x)check(x.banner===''||photo(x.banner)||url(x.banner),'Check banner');
+    if('instructions' in x||'qr' in x||'qrPhoto' in x){
+      check(!paymentLocked,'Payment changes locked during reservations, review or sync.');
+      if('instructions' in x)check(typeof x.instructions==='string'&&x.instructions.length<=4000,'Instructions too long');
+      if('qr' in x||'qrPhoto' in x)check(['QR','Both'].includes(c.pay)&&url(x.qr)&&(x.qrPhoto===''||photo(x.qrPhoto)),'Check payment QR');
+    }
+    Object.assign(c,x);
+    if('instructions' in x)c.autoInstructions=false;
+    s.settingsRevision=revision+1;
+    if('banner' in x)c.posterRevision=s.settingsRevision;
+    return {saved:true,revision:s.settingsRevision};
+  }
+  if(a==='view'&&c.posterRevision&&p.posterRevision!==c.posterRevision)p.bannerVersion=null;
+  // End registration settings v312.
   if(a==='desk' && admin && p.part==='list'){
     const rows=list.filter(live).map(r=>({...own(r),receipt:r.receipt}));
     return {c,rows,walkInEnabled:true,manualAtPublish:(c.manual||[]).length,noShows:s.noShows||[]};

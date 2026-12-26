@@ -18,15 +18,15 @@ function start(root,event,control){
  }
  async function loadView(){
    const cache=cachedPoster();
-   const result=await api('view',cache?.version&&cache.ad?.banner?{bannerVersion:cache.version}:{});
+   const result=await api('view',cache?.version&&cache.ad?.banner?{bannerVersion:cache.version,posterRevision:cache.posterRevision}:{});
    if(result.reuseBanner&&cache)result.c.banner=cache.ad.banner;
    const {name,date,venue,banner}=result.c;
-   if(!demo)try{sessionStorage.setItem(posterKey,JSON.stringify({until:Date.now()+300000,version:result.version,ad:{name,date,venue,banner}}))}catch{}
+   if(!demo)try{sessionStorage.setItem(posterKey,JSON.stringify({until:Date.now()+300000,version:result.version,posterRevision:result.c.posterRevision,ad:{name,date,venue,banner}}))}catch{}
    viewTime=Date.now();
    return result;
  }
  const base=new URL('register.html',location.href);base.searchParams.set('event',event);
- const share=gate=>base.href+'&v=311'+(gate?'&checkin=1':'');
+ const share=gate=>base.href+'&v=312'+(gate?'&checkin=1':'');
  const query=q=>root.querySelector(q);
  const money=x=>'RM'+Number(x).toFixed(2);
  const fee=()=>c.pay==='Free'?'Free':money(c.fee)+' per '+(c.size>1?'team':'driver');
@@ -338,7 +338,7 @@ function start(root,event,control){
    field('deadline','Close registration (local time)',dt(x.deadline),'type="datetime-local"')+
    field('cashUntil','Unapproved cash expiry (optional)',dt(x.cashUntil),'type="datetime-local"')+
    box('open','Open registration',x.open??true)+box('show','Show confirmed entries',x.show??true)+
-   button('publish','Publish & lock registration settings',true)+button('desk','Refresh dashboard')+'</form>');
+   button('publish','Publish registration',true)+button('desk','Refresh dashboard')+'</form>');
    const getBanner=attachPhoto('banner',x.banner),getQR=attachPhoto('qr',x.qrPhoto||x.qr);
    const f=query('form'),pay=f.elements.pay,amount=f.elements.fee,note=f.elements.instructions;
    const hasQR=()=>['QR','Both'].includes(pay.value);
@@ -406,6 +406,70 @@ function start(root,event,control){
    catch(err){throw Error('Refresh the dashboard and retry walk-in sync if shown. Do not register or charge again.')}
    await desk('Checked in · #'+num+' · '+item.name);
  }
+ let saveSettings;
+ async function editSettings(){
+   control.snapshot();
+   const res=await api('desk',{part:'settings'});
+   if(!Number.isInteger(res.revision))throw Error('Registration service update required. No changes saved.');
+   const x=res.c,local=t=>t?new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,16):'';
+   const used=res.used+Math.max(0,control.snapshot().manual.length-res.manual);
+   const qr=['QR','Both'].includes(x.pay),canPay=!res.paymentLocked;
+   screen('<small class="eyebrow">'+esc(event)+'</small><h1>Edit settings</h1><form>'+
+     '<div class="cardBox"><div class="space"><h2>Capacity</h2><b>'+used+' taken or held</b></div>'+
+     field('max',x.size>1?'Maximum teams':'Maximum drivers',x.max,'type="number" min="0" max="1000" required inputmode="numeric"')+
+     '<small id="places" role="status"></small></div><div class="cardBox"><h2>Registration window</h2>'+
+     field('deadline','Close registration · device local time',local(x.deadline),'type="datetime-local"')+
+     field('minutes','Reservation minutes for new entries',x.minutes,'type="number" min="1" max="1440" required inputmode="numeric"')+
+     '<small>Existing reservations keep their original expiry.</small></div>'+
+     '<div class="cardBox"><h2>Event display</h2>'+field('venue','Venue & time',x.venue,'maxlength="300"')+box('show','Show confirmed entries',x.show)+
+     '<details><summary>Change event banner</summary>'+photoField('banner','Event banner')+'</details></div>'+
+     '<div class="cardBox"><h2>Payment</h2><small>'+esc(x.pay)+' · '+fee()+' · Locked</small>'+
+     (canPay?'<details><summary>Payment instructions'+(qr?' & QR':'')+'</summary><label>Instructions<textarea name="instructions" maxlength="4000" rows="6">'+esc(x.instructions)+'</textarea></label>'+(qr?photoField('qr','Payment QR'):'')+'</details>':'<small>QR and instructions are locked while entries are on hold, under review or syncing.</small>')+'</div>'+
+     '<small>Event ID, '+esc(title())+', fee, payment methods and rules stay unchanged.</small>'+
+     button('saveSettings','Save changes',true)+button('desk','Cancel')+'</form>');
+   const f=query('form'),el=f.elements;
+   f.onsubmit=e=>e.preventDefault();
+   const initial=new FormData(f);
+   const changedPhoto=(id,src)=>{
+     const get=attachPhoto(id,src);let dirty=false;
+     const group=query('#'+id+'Box');
+     group.addEventListener('input',()=>dirty=true);
+     group.addEventListener('change',()=>dirty=true);
+     group.querySelector('button').addEventListener('click',()=>dirty=true);
+     return ()=>dirty?get():src;
+   };
+   const banner=changedPhoto('banner',x.banner||'');
+   const initialQr=x.qrPhoto||x.qr||'';
+   const getQR=canPay&&qr?changedPhoto('qr',initialQr):null;
+   el.max.oninput=()=>{
+     const n=Number(el.max.value);
+     el.max.setCustomValidity(n&&n<used?'Minimum capacity is '+used+'.':'');
+     query('#places').textContent=!n?'0 removes the custom limit. System limit is 1,000.':n<used?'Minimum capacity is '+used+'.':(n-used)+' places available after saving.';
+   };el.max.oninput();
+   saveSettings=async()=>{
+     if(!f.reportValidity())return;
+     const patch={},names=[];
+     for(const [k,label] of Object.entries({max:'Capacity',minutes:'Reservation minutes',deadline:'Registration deadline',venue:'Venue & time',instructions:'Payment instructions'})){
+       if(!el[k]||initial.get(k)===el[k].value)continue;
+       patch[k]=k==='deadline'?(el[k].value?Date.parse(el[k].value):0):['max','minutes'].includes(k)?Number(el[k].value):el[k].value.trim();
+       names.push(label+(k==='max'?' · '+x.max+' → '+patch.max:''));
+     }
+     if(el.show.checked!==!!x.show){patch.show=el.show.checked;names.push('Confirmed entries visibility')}
+     const image=banner();
+     if(image!==(x.banner||'')){patch.banner=image;names.push('Event banner')}
+     if(getQR){
+       const code=getQR();
+       if(!code)throw Error('Choose a payment QR first.');
+       if(code!==initialQr){patch.qrPhoto=imageData(code);patch.qr=patch.qrPhoto?qrPage:code;names.push('Payment QR · verify the recipient before saving')}
+     }
+     if(!names.length)throw Error('No changes to save.');
+     if(!confirm('Save changes for '+event+'?\n\n'+names.join('\n')))return;
+     const result=await api('editSettings',{revision:res.revision,manualCount:control.snapshot().manual.length,changes:patch});
+     if(!result?.saved)throw Error('Refresh to verify the event settings.');
+     try{sessionStorage.removeItem(posterKey)}catch{}
+     return desk('Settings saved');
+   };
+ }
  async function desk(message=''){
    const indicator=query('[data-do="desk"]')||query('[data-do="unlock"]');
    const label=indicator?.textContent;
@@ -439,7 +503,8 @@ function start(root,event,control){
    const entries=rows.filter(r=>r.status!=='held').sort((a,b)=>Number(b.status==='pending')-Number(a.status==='pending'));
    screen('<small class="eyebrow">'+esc(c.name)+'</small><h1>Registration centre</h1>'+(message?'<p role="status" class="flag">'+esc(message)+'</p>':'')+
    '<div class="stats">'+metric('Pending review',pendingCount)+metric('Approved',confirmed.length)+metric('Checked in',confirmed.filter(r=>r.arrived).length)+metric('Received',money(confirmed.filter(r=>r.paid).length*c.fee))+'</div><small>Online + walk-ins · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
-   '<div class="'+(walk?'grid':'')+'">'+walk+button('desk','Refresh')+'</div><details><summary>Registration controls & sharing</summary><small>Published settings locked · '+esc(title())+' · '+fee()+'</small>'+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
+   (demo?'':'<div class="cardBox"><div class="space"><b>Capacity</b><span>'+esc(c.max||'No custom limit')+' '+(c.size>1?'teams':'drivers')+'</span></div>'+button('editSettings','Edit settings')+'</div>')+
+   '<div class="'+(walk?'grid':'')+'">'+walk+button('desk','Refresh')+'</div><details><summary>Registration controls & sharing</summary><small>Format & fee locked · '+esc(title())+' · '+fee()+'</small>'+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
    (demo?'':button('share','Share registration')+button('check','Share check-in'))+'<div id="share"></div></details>'+
    noShowInfo+holdList+'<h2>Entries</h2><input id="entrySearch" type="search" aria-label="Search entries" placeholder="Name, race number or phone">'+
    '<div class="filters">'+[['all','All'],['pending','Review'],['approved','Approved'],['due','Cash due']].map(([id,label])=>'<button type="button" data-filter="'+id+'">'+label+'</button>').join('')+'</div>'+
@@ -503,7 +568,7 @@ function start(root,event,control){
        case 'publish':{
          const f=query('form');if(!f.reportValidity())return;
          if(c)throw Error('Published settings are locked.');
-         if(!confirm('Publish this event? Registration settings will be locked for this Event ID.'))return;
+         if(!confirm('Publish this event? Format, fee and payment methods will be locked.'))return;
          const x=Object.fromEntries(new FormData(f));prepareSettings(x);
          for(const n of ['fee','max','minutes'])x[n]=Number(x[n]);
          for(const n of ['deadline','cashUntil'])x[n]=x[n]?Date.parse(x[n]):0;
@@ -511,6 +576,8 @@ function start(root,event,control){
          try{sessionStorage.removeItem(posterKey)}catch{}
          return desk();
        }
+       case 'editSettings':return editSettings();
+       case 'saveSettings':return saveSettings();
        case 'desk':return desk();
        case 'gate':case 'open':await api('toggle',{field:action,value:!c[action]});return desk();
        case 'share':case 'check':{
@@ -577,7 +644,7 @@ function start(root,event,control){
    try{await desk()}
    catch(err){
      if(err.message==='Event not published'&&!c){
-       screen('<h1>First publication</h1><p>'+esc(event)+'</p><small>Check the Event ID and organiser key before setup. Publishing locks these settings.</small>'+button('setup','Set up registration',true)+button('reenter','Re-enter key'));
+       screen('<h1>First publication</h1><p>'+esc(event)+'</p><small>Check the Event ID and organiser key before setup. Publishing locks the format, fee and payment methods.</small>'+button('setup','Set up registration',true)+button('reenter','Re-enter key'));
        return;
      }
      if(!query('[name=key]'))screen('<h1>Registration centre</h1>'+button('retryDesk','Retry dashboard',true)+button('reenter','Re-enter key'));
