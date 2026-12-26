@@ -1383,7 +1383,7 @@ body.marshal-view #marshalConnectionFields #publicResultsLink {display:none!impo
   if(syncMsg)host.appendChild(syncMsg);
 })();
 </script>
-<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=3"></script><script src="mobile/marshal-reservations.js?v=4"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=3"></script><script src="mobile/marshal-reservations.js?v=4"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=new URLSearchParams(location.search).get('event')==='PLANB-TEST';</script><script>
 (()=>{'use strict';
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
 function hideConnectionToast(){if(connectionToastTimer){clearTimeout(connectionToastTimer);connectionToastTimer=null}if(connectionToastNode){connectionToastNode.classList.remove('visible');const old=connectionToastNode;setTimeout(()=>old.remove(),220);connectionToastNode=null}}
@@ -1670,7 +1670,7 @@ async function ensureMarshalStageReservation(driverId,stageIndex){
  if(online&&connectedToServer&&navigator.onLine&&app)return {ok:true,reservation:null};
  return {ok:false,error:'No verified SS reservation is stored on this phone. Reconnect at base while online and start the assigned SS once to cache its driver roster.'};
 }
-async function acquireFirebaseStageLock(driverId,stageIndex,replayId="",reservationId=""){const background=!!reservationId;if(expiredMarshal()){checkExpiry();return false}if(!marshalLinkMode)return true;if(!background&&window.BS28_MARSHAL_READY&&bs28Plan()?.enabled&&bs28Plan().assignmentMode==='manual'&&!running&&!pendingRun){
+async function acquireFirebaseStageLock(driverId,stageIndex,replayId="",reservationId=""){const background=!!replayId;if(expiredMarshal()){checkExpiry();return false}if(!marshalLinkMode)return true;if(!background&&window.BS28_MARSHAL_READY&&bs28Plan()?.enabled&&bs28Plan().assignmentMode==='manual'&&!running&&!pendingRun){
  if(!await bs28ValidateStart(String(driverId),stageIndex))return false;
  try{if((await dbRef.child('results/'+driverId+'/'+stageIndex).get()).exists()){alert('This driver already has a result for this stage. Choose a pending group member.');return false}}
  catch(err){alert('Could not verify the driver result: '+err.message);return false}
@@ -2698,7 +2698,7 @@ const bs28Esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 // committed by an authorised marshal with Firebase online (Main may be closed).
 function bs28GroupCanRotate(plan,groupId,event){
  const g=plan?.groups?.[groupId];if(!g||g.type==='CATCHUP'||g.status==='FINISHED')return false;
- if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&g.currentStage)return false;
+
  const remaining=bs28Core.includedStages(plan).some(s=>!g.completedStages?.[s]&&s!==g.currentStage);
  if(!remaining)return false;
  return (g.status==='CHOOSING'&&!g.currentStage)||
@@ -2718,7 +2718,6 @@ function bs28GroupDestinations(plan,groupId,event){
 // The entire plan is transacted, so two Marshals cannot both release it.
 let bs28ReconcileBusy=false,bs28LastReconcileAt=0;
 async function bs28ReconcileCompletedStages(){
- if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED)return;
  if(bs28ReconcileBusy||bs28Submitting||bs28RefreshBusy||!bs28IsFirebaseLive()||savingResult)return;
  const eid=activeEventId(),now=Date.now();
  if(now-bs28LastReconcileAt<4000)return;
@@ -2739,7 +2738,14 @@ async function bs28ReconcileCompletedStages(){
   const official=eventSnap.val(),liveLocks=lockSnap.val()||{};
   const p=official?.groupRotationV28;
   if(!p?.enabled)return;
-  const candidate=Object.entries(p.groups||{}).find(([gid,g])=>
+  const held=new Set();
+  if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED){
+   await Promise.all(eligible.map(async ([,g])=>{
+    if((await app.database().ref('marshalStageReservations/'+eid+'/'+g.currentStage).get()).exists())held.add(g.currentStage);
+   }));
+   if(activeEventId()!==eid||!connectedToServer)return;
+  }
+  const candidate=Object.entries(p.groups||{}).find(([gid,g])=>!held.has(g.currentStage)&&
     g?.currentStage&&p.stageOwners?.[g.currentStage]===gid&&
     !liveLocks[g.currentStage]&&bs28Core.allResultsConfirmed(g,official,g.currentStage));
   if(!candidate)return;
@@ -3038,7 +3044,7 @@ function bs28RenderMarshal(){
   $('bs28MarshalInfo').textContent=ready?
    `CURRENT: ${bs28GroupName(stageGroupId)} · ${current} · ${bs28Core.memberIds(stageGroup.members).filter(id=>bs28Core.statusFor(data.results?.[id]?.[bs28Core.stageIndex(current)])).length}/${bs28Core.memberIds(stageGroup.members).length} saved · ${stageGroup.status}`:
    stageGroup.status==='FINISHED'?'This group has completed all required stages.':
-   stageChoosing&&window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'Choose an available SS. Main Control must confirm the draw.':
+   stageChoosing&&window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'Choose a free SS online. Only active Plan B reservations need admin release.':
    stageChoosing?'Stage '+(last||'previous')+' complete. Select a new OPEN/AVAILABLE stage below. Main Control can be closed.':
    'Select the SS assigned to this group in Race Control.';
   if(stageChoosing&&!running&&!pendingRun)$('runInfo').textContent=bs28GroupName(stageGroupId)+' · COMPLETED · SELECT NEXT SS';
@@ -3200,7 +3206,9 @@ function bs28RenderMarshal(){
  // resolved, recover the last accepted request from this marshal's own UID.
  const remoteRequest=ownReq&&bs28Requests[ownReq.groupId];
  let confirmed=ownReq?.requestId?ownReq:null;
- if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&confirmed&&
+ const receipt=plan.processedRequests?.[confirmed?.requestId];
+ const direct=confirmed?.direct===true&&receipt?.status==='accepted'&&receipt.groupId===confirmed.groupId&&receipt.stage===confirmed.destination&&confirmed.sessionId===marshalSessionId&&confirmed.epoch===String(data.raceResetId||'');
+ if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&confirmed&&!direct&&
     (remoteRequest?.status!=='accepted'||remoteRequest.requestId!==confirmed.requestId||remoteRequest.authUid!==auth?.currentUser?.uid||remoteRequest.sessionId!==marshalSessionId||remoteRequest.epoch!==String(data.raceResetId||'')))confirmed=null;
  const applied=localStorage.getItem(bs28AppliedRequestKey())||'';
  if(!confirmed&&auth?.currentUser?.uid){
@@ -3258,10 +3266,10 @@ function bs28RenderMarshal(){
   if(remoteRequest?.requestId===ownReq.requestId&&remoteRequest.status==='accepted'){
    status.textContent='FIREBASE ACCEPTED · Waiting for the saved draw to load. START remains locked.';
   }else if(remoteRequest?.requestId===ownReq.requestId&&remoteRequest.status==='pending'){
-   status.textContent=(window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'REQUEST SENT · Waiting for Main Control. ':'DRAW VERIFICATION IN PROGRESS · Main Control not required. ')+
+   status.textContent=(window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'Verifying Firebase draw. ':'DRAW VERIFICATION IN PROGRESS · Main Control not required. ')+
      (Date.now()-Number(ownReq.savedAt||0)>12000?'Tap REFRESH SS to verify official Firebase state before resubmitting.':'The stopwatch remains stopped.');
   }else{
-   status.textContent=window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'Checking assignment with Main Control.':'DRAW IN PROGRESS · The marshal publishes subsequent official draws directly to Firebase.';
+   status.textContent=window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'Checking assignment with Firebase.':'DRAW IN PROGRESS · The marshal publishes subsequent official draws directly to Firebase.';
   }
  }
  // v28.7.11: Recompute readiness from the official assigned SS on EVERY
@@ -3484,23 +3492,6 @@ async function bs28SelectSS(){
  const displayMode=bs28Plan()?.startOrderMode==='performance'?
    'BEST PREVIOUS SS RANK FIRST':
    'FAIR RANDOM DRAW';
- if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED){
-  const eid=activeEventId(),g=bs28Plan().groups[groupId],uid=auth.currentUser.uid;
-  if(!g||g.currentStage||g.status!=='CHOOSING'||bs28Submitting)return;
-  if(!confirm('Request '+dest+' for '+bs28GroupName(groupId)+'? Wait for Main to confirm the draw.'))return;
-  const ref=app.database().ref('rotationRequests/'+eid+'/'+groupId);
-  const request={authUid:uid,sessionId:marshalSessionId,epoch:String(data.raceResetId||''),requestId:crypto.randomUUID(),groupId,destination:dest,visitIndex:Number(g.visitIndex||0),status:'pending',savedAt:Date.now()};
-  bs28Submitting=true;
-  try{
-   if(!sameEvent(eid,dbRef)||!connectedToServer||running||pendingRun)throw Error('Event or connection changed.');
-   const tx=await BSARA_MARSHAL_RESERVATIONS.transact(ref,x=>x?.status==='pending'?undefined:request);
-   if(!tx.committed)throw Error('A previous request is still being reviewed.');
-   localStorage.setItem(bs28RequestKey(),JSON.stringify(request));
-   bs28NextSSChoice='';
-  }catch(e){alert('Check Main before retrying the stage request. '+e.message)}
-  finally{bs28Submitting=false;bs28RenderMarshal()}
-  return;
- }
  if(!confirm('MOVE '+bs28GroupName(groupId)+' to '+dest+'?\n\nOFFICIAL ORDER: '+displayMode+'\nFirst SS is always Fair Random. Firebase saves the official order; Main Control can be OFFLINE. START remains manual.'))return;
  const eid=activeEventId(),root=app.database().ref('events/'+eid),planRef=root.child('groupRotationV28'),now=Date.now();
  const requestId='marshal'+now.toString(36)+Math.random().toString(36).slice(2,9);
@@ -3515,6 +3506,12 @@ async function bs28SelectSS(){
   const [eventSnap,locksSnap]=await Promise.all([root.once('value'),app.database().ref('stageLocks/'+eid).once('value')]);
   const event=eventSnap.val(),plan=event?.groupRotationV28,group=plan?.groups?.[groupId];
   const liveLocks=locksSnap.val()||{};
+  if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED){
+   for(const name of [group?.currentStage,dest].filter(Boolean)){
+    if((await app.database().ref('marshalStageReservations/'+eid+'/'+name).get()).exists())throw Error(name+' still has a Plan B reservation. Wait for admin release.');
+   }
+   if(activeEventId()!==eid||!connectedToServer||!bs28IsFirebaseLive())throw Error('Reconnect to Firebase before drawing.');
+  }
   if(liveLocks[dest])throw Error(dest+' has a live stage lock. Wait for the timer/result to be saved and lock released.');
   if(group?.currentStage&&liveLocks[group.currentStage])throw Error(group.currentStage+' still has a stage lock. Save the last result and release the lock before drawing the next SS.');
   if(!bs28GroupDestinations(plan,groupId,event).includes(dest))throw Error('The selected group is no longer ready, or '+dest+' is no longer available.');
@@ -3605,7 +3602,7 @@ async function bs28SelectSS(){
   bs28LivePlan=tx.snapshot.val();bs28LivePlanEvent=eid;bs28LivePlanReady=true;
   // The transaction is the official assignment. No organiser coordinator,
   // group-selection lock, stage lock or admin PIN is needed for this step.
-  localStorage.setItem(bs28RequestKey(),JSON.stringify({requestId,groupId,destination:dest,savedAt:now}));
+  localStorage.setItem(bs28RequestKey(),JSON.stringify({requestId,groupId,destination:dest,savedAt:now,direct:true,sessionId:marshalSessionId,epoch:String(event.raceResetId||'')}));
   bs28NextGroupChoice='';bs28NextSSChoice='';bs28GroupUserChosen=false;
   $('bs28SwitchStatus').textContent=bs28GroupName(groupId)+' → '+dest+' · DRAW SAVED';
   const savedSnap=await root.once('value');

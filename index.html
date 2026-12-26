@@ -970,10 +970,10 @@ async function flushOne(owner,bound){try{if(!await checkRaceRestartBeforeSync())
 // Firebase organiser authentication, active-run guards and separate destructive
 // reset/prepare passwords remain unchanged.
 function isUnlocked(){return true}
-const planBPilot=false;
-// No pilot writes in production. Integration tests use isolated emulator hosts only.
+const isPlanBTest=id=>id==='PLANB-TEST';
+// Limit the phone trial to the event covered by the matching rules.
 (function(){
- const pilot=planBPilot;
+
  const panel=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('div');
  title.textContent='Smart Sync · Plan A / B';panel.append(title,body);
  document.querySelector('#marshalStageManagement details').append(panel);
@@ -993,7 +993,8 @@ const planBPilot=false;
    const id=activeEventId(),db=app.database(),read=async path=>(await db.ref(path+'/'+id).get()).val()||{};
    const locks=await read('stageLocks');
    if(id!==activeEventId())return;
-   line('Connected · '+(pilot?'Pilot':'Plan A • Plan B disabled pending validation'));
+   const pilot=isPlanBTest(id);
+   line('Connected · '+(pilot?'Plan B • phone test':'Plan A'));
    for(const [stage,l] of Object.entries(locks))line(stage+' • '+l.marshalName+' • '+l.driverName+' • '+l.status);
    if(!pilot)return;
    const [v,sessions,registry,summaries,audits]=await Promise.all(['events','marshalSessions','marshalStageReservations','marshalSyncStatus','marshalFirstStarts'].map(read));
@@ -3691,6 +3692,7 @@ async function bs28Pulse(){
   if(session.runActive){bs28CoordinatorWarning='Main Control has an unfinished run; finish and SAVE it first';bs28RenderMain();return}
   bs28CoordinatorWarning='';
   const db=app.database(),registry=db.ref('marshalStageReservations/'+eid);
+  const planBPilot=isPlanBTest(eid);
   const blocked=async ss=>planBPilot&&(await registry.child(ss).get()).exists();
   const valid=()=>activeEventId()===eid&&controlSessionOwner&&connectedToServer&&online;
   const change=(ref,update)=>planBPilot?BSARA_MARSHAL_RESERVATIONS.transact(ref,x=>valid()?update(x):undefined):ref.transaction(update,undefined,false);

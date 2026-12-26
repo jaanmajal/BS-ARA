@@ -1,6 +1,6 @@
 # Marshal offline checkpoint · 27 Dec 2026
 
-Development only. Both pilot switches remain false. The live rules, template firebase_rules_v28.json and production services are unchanged. Plan C is distributed separately. Main Control reads existing stage locks on opening the Smart Sync panel. Pilot writes and offline reservations remain disabled.
+The phone pilot is scoped to PLANB-TEST. Keep the live rules and site paired. This branch contains a candidate, not evidence of publication. Plan C remains separate. Ordinary events keep their current rotation flow.
 
 ## Reproduce locally
 
@@ -9,17 +9,19 @@ Use a fresh, disposable Realtime Database emulator with no real events. The test
 - Node 24, firebase 11.10.0, @firebase/rules-unit-testing 4.0.1 in an isolated test environment. Set NODE_PATH to that environment's node_modules.
 - Start the official Firebase Realtime Database emulator v4.11.2 on 127.0.0.1 port 9902 with Java 21.
 - Run node tests/reservation-emulator.cjs from the repository root. Expected permission_denied messages come from negative assertions. All five PASS lines and exit code zero are required.
-- Run node tests/marshal-replay.cjs and CHROME=/path/to/chromium python tests/phone-session.py with Playwright installed. The browser test uses a synthetic in-page session and the production switches remain off.
+- Run node tests/marshal-replay.cjs and CHROME=/path/to/chromium python tests/phone-session.py with Playwright installed. The browser test uses a synthetic in-page session.
 
-- With a new empty emulator for each invocation, run CHROME=/path/to/chromium python tests/rotation-browser.py and then CONTEST=1 CHROME=/path/to/chromium python tests/rotation-browser.py. Use the same NODE_PATH and disable proxies for localhost. The script installs the test rules and seeds demo-bsara. Never point it at a shared database.
+- With a new empty emulator for each invocation, run CHROME=/path/to/chromium python tests/rotation-browser.py then repeat with ONLINE_ONLY=1 and then ONLINE_ONLY=1 CONTEST=1 CHROME=/path/to/chromium python tests/rotation-browser.py. Use the same NODE_PATH and disable proxies for localhost. The script installs the test rules and seeds demo-bsara. Never point it at a shared database.
 
 ## Main and Marshal rotation integration
 
-The test loads Main and two separate Marshal Chromium contexts, using real page handlers, IndexedDB and Firebase Database SDK connections to the emulator. It injects synthetic login, session, event listeners and pilot switches only in memory. Service workers and external assets are blocked. Disconnections use the SDK goOffline and goOnline methods. Controls are triggered via DOM clicks. This does not exercise physical taps, real authentication or router loss.
+The test loads Main and two separate Marshal Chromium contexts, using real page handlers, IndexedDB and Firebase Database SDK connections to the emulator. It injects synthetic login, session, event listeners only in memory. Service workers and external assets are blocked. Disconnections use the SDK goOffline and goOnline methods. Controls are triggered via DOM clicks. This does not exercise physical taps, real authentication or router loss.
 
-Two groups start with manual orders. One phone disconnects during timing and the other before START. Both continue to driver two. After reconnect the automatic retry runs without a manual sync. Main checks a penalty, reviews first starters and releases each group separately. While Main is disconnected both groups request new stages. One phone disconnects before confirmation. The normal run swaps SS1 and SS2, reserves the new assignments, reconnects during timing, retries uploads and compares eight unique local payloads against official records. It checks completed visits, first-start counts and empty lock and reservation paths. The contest variant requests SS3 twice and checks the unsuccessful group can choose an alternative.
+Two groups start with manual orders. In the online trial Main disconnects before START. The phones wait for confirmation of each previous driver, swap SS1 and SS2 through Firebase directly, then check the official order. The test reconnects Main to verify the draw and disconnects it for the second round. The contest variant selects SS3 on both phones. One can claim it. The other waits for release of its previous stage and selects an alternative. Main stays offline during that choice.
 
-Pilot rotation now waits for organiser release. Marshal requests an assignment through the existing inbox. Main validates the session, event generation, availability and visit before committing the draw. The legacy direct-draw flow is retained outside the pilot.
+In the reserved trial one phone disconnects during timing and the other before START. Both continue to the next driver without synchronisation. After automatic retry Main reviews first starters and releases each reserved SS separately. Main disconnects for the draw, then returns to approve the next reservations. Phones reconnect during the next driver. Both full runs compare eight unique local results with official records and check penalties, visits, first starts and locks.
+
+Only reserved visits need organiser release. The pilot limits new permissions to one event and retains direct authorised online draws. The emulator fixture approximates the existing project policy using synthetic identities. It is not a production rules file.
 
 ## Evidence
 
