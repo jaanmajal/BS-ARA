@@ -53,24 +53,16 @@ h2{font-size:14px;font-weight:950;letter-spacing:.07em;text-transform:uppercase;
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
 const requested=params.get('event');
+const eventQuery=new URLSearchParams(location.search);
+if(eventQuery.has('event')&&(eventQuery.getAll('event').length!==1||!/^[a-zA-Z0-9-]{1,80}$/.test(eventQuery.get('event')))){
+ document.body.textContent='Invalid Event ID. Ask the organiser for the correct link.';return;
+}
 const eventId=requested&&/^[a-zA-Z0-9-]{1,80}$/.test(requested)?requested:(window.RC_EVENT_ID||'bs28-test');
 $('eventIdLabel').textContent='EVENT ID · '+eventId;
-const backToMarshal=params.get('from')==='marshal';
-if(backToMarshal){
- const backUrl=new URL('marshal.html',location.href);
- backUrl.searchParams.set('event',eventId);
- if(params.get('marshal')==='1'){
-  backUrl.searchParams.set('marshal','1');
-  const token=params.get('token');if(token)backUrl.searchParams.set('token',token);
- }
- $('backResults').href=backUrl.href;
- $('backResults').textContent='BACK TO MARSHAL';
-}else{
- const backUrl=new URL('results.html',location.href);
- backUrl.searchParams.set('event',eventId);
- $('backResults').href=backUrl.href;
- $('backResults').textContent='BACK TO RESULTS';
-}
+if(params.has('token')||params.has('marshal'))history.replaceState(null,'',location.pathname+'?event='+encodeURIComponent(eventId));
+const backUrl=new URL('results.html',location.href);
+backUrl.searchParams.set('event',eventId);
+$('backResults').href=backUrl.href;
 const FORMATS={
  classic_bs:{name:'Classic BS',description:'Highest total points wins. Penalty values below are deducted from stage points.',scoring:['FINISH: position points minus the recorded penalty deductions. The stage score cannot be lower than 21 points.','DNF: fixed at 20 points.','DNS: 0 points.','Overall ranking: highest total points wins. Ties are decided by more FINISH results, then lower total raw time, then lower race number.'],special:['Jump Gate is recorded as DNF.','Penalty values are shared across all Special Stages.']},
  modified_bs:{name:'Modified BS',description:'Highest total points wins, with a DNF score calculated from the registered driver count.',scoring:['FINISH: position points minus penalty deductions, with a minimum of one point above the calculated DNF base.','DNF: calculated from the registered driver count.','DNS: 0 points.','Overall ranking: highest total points wins. Ties are decided by more FINISH results, then lower total raw time, then lower race number.'],special:['Jump Gate is recorded as DNF.','Penalty values are shared across all Special Stages.']},

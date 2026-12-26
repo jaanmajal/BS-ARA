@@ -449,6 +449,10 @@ body:not(.results-hidden) #resultsVisibilityNotice{display:none}
 const $=id=>document.getElementById(id);
 const config=window.RC_FIREBASE_CONFIG||{};
 const requestedEvent=new URLSearchParams(window.location.search).get('event');
+const eventQuery=new URLSearchParams(location.search);
+if(eventQuery.has('event')&&(eventQuery.getAll('event').length!==1||!/^[a-zA-Z0-9-]{1,80}$/.test(eventQuery.get('event')))){
+ document.body.textContent='Invalid Event ID. Ask the organiser for the correct link.';return;
+}
 const eventId=requestedEvent&&/^[a-zA-Z0-9-]{1,80}$/.test(requestedEvent)?requestedEvent:(window.RC_EVENT_ID||'bs28-test');
 const eventRulesLink=$('eventRulesLink');if(eventRulesLink){const rulesUrl=new URL('rules.html',window.location.href);rulesUrl.searchParams.set('event',eventId);rulesUrl.searchParams.set('from','results');eventRulesLink.href=rulesUrl.href}
 const defaultCutoffs=[600000,720000,900000,600000];

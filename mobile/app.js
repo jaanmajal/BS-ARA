@@ -65,7 +65,7 @@ if(!marshal){
  phone.addEventListener('change',()=>{if(phone.matches)go(active)});
  show('Home');
 }else{
- const panel=$('marshalConnectionPanel');
+ const panel=$('marshalConnectionPanel');if(!panel)return;
  const current=params.get('event');
  const join=add('div','araJoin','<form><small>MARSHAL ACCESS</small><h2>'+(current?'Switch event':'Join your event')+'</h2><label for="araLink">Paste the full Marshal link from Main Control</label><input id="araLink" type="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste Marshal link here" required><button type="submit">Open event →</button><p role="alert"></p></form>');
  join.style.cssText='margin:12px 0;padding:14px;text-align:left';
@@ -76,13 +76,70 @@ if(!marshal){
  if(/; wv\)/.test(navigator.userAgent)&&current){
    join.innerHTML='<small>SWITCH EVENT</small><p>In the Android APK, use Android Back → Event menu, then paste your new Marshal link.</p>';
  }
+ // Only offer links previously verified on this device. Firebase checks the token again on entry.
+ const prefix='bs28-test-marshal-session-verified:';
+ async function savedEvents(){
+   const form=join.querySelector('form');if(!form)return;
+   join.querySelector('.savedEvents')?.remove();
+   const list=add('div','','<h2>Saved events</h2>');
+   list.className='savedEvents';
+   const saved=[];
+   try{
+     for(const key of Object.keys(localStorage)){
+       if(!key.startsWith(prefix))continue;
+       const id=key.slice(prefix.length);
+       if(!/^[a-zA-Z0-9-]{1,80}$/.test(id)||id===current)continue;
+       try{const v=JSON.parse(localStorage.getItem(key));if(v?.token)saved.push({id,...v})}catch{}
+     }
+   }catch{}
+   if(!saved.length)return;
+   form.before(list);
+   let instance;
+   try{instance=firebase.app('bs28-test-marshal-auth')}catch{}
+   let ready=Promise.resolve(false);
+   if(instance&&navigator.onLine){
+     const auth=instance.auth();
+     ready=auth.currentUser?Promise.resolve(true):params.has('choose')?
+       auth.signInAnonymously().then(()=>true,()=>false):ready;
+   }
+   for(const {id,token} of saved.sort((a,b)=>b.verifiedAt-a.verifiedAt)){
+     const button=document.createElement('button');
+     button.type='button';button.style.overflowWrap='anywhere';
+     button.textContent='Rejoin · '+id;list.append(button);
+     button.onclick=()=>{
+       const url=new URL(location.pathname,location.origin);
+       url.search=new URLSearchParams({event:id,marshal:'1',token});
+       $('araLink').value=url.href;
+       form.requestSubmit();
+       $('araLink').value='';
+     };
+     ready.then(async ok=>{
+       if(!ok)return;
+       const db=instance.database();
+       const [access,finish,offset]=await Promise.all(['marshalAccessControl/'+id+'/enabled','events/'+id+'/marshalFinishedAt','.info/serverTimeOffset'].map(path=>db.ref(path).once('value')));
+       const end=Number(finish.val()),expired=end>0&&Date.now()+Number(offset.val()||0)>=end+86400000;
+       button.disabled=expired||access.val()!==true;
+       button.textContent=(expired?'Expired':button.disabled?'Closed':'Join')+' · '+id;
+       if(button.disabled)button.style.cssText+=';background:#374155;color:white';
+     }).catch(()=>{});
+   }
+   const line=document.createElement('hr');line.style.margin='20px 0';list.append(line);
+ }
+ savedEvents();
+ if(params.has('choose')&&launcher){
+   const dialog=document.createElement('dialog');
+   dialog.style.cssText='background:#101827;border:0;border-radius:18px;padding:6px;width:min(460px,92vw);max-height:88dvh;overflow:auto';
+   body.append(dialog);dialog.append(join);
+   dialog.oncancel=e=>e.preventDefault();
+   if(dialog.showModal)dialog.showModal();else dialog.open=true;
+ }
  function closed(){
    const overlay=$('marshalAccessBlocked');
    if(!overlay)return;
    const box=overlay.querySelector('.marshal-closed-modal');
    if(box){box.style.maxHeight='90dvh';box.style.overflowY='auto';box.querySelector('.race-modal-actions').after(join)}
  }
- window.addEventListener('ara-access-closed',closed);
+ window.addEventListener('ara-access-closed',()=>{closed();savedEvents()});
  if($('marshalAccessBlocked'))closed();
  join.onsubmit=e=>{
    e.preventDefault();
@@ -91,6 +148,7 @@ if(!marshal){
      const url=new URL($('araLink').value.trim());
      const q=url.searchParams;
      if(url.origin!==location.origin||url.pathname!==location.pathname||url.username||url.password||q.get('marshal')!=='1'||!q.get('token')||!/^[a-zA-Z0-9-]{1,80}$/.test(q.get('event')||''))throw Error();
+     if(['event','token','marshal'].some(k=>q.getAll(k).length!==1))throw Error();
      const dest=new URL(location.pathname,location.origin);
      for(const key of ['event','marshal','token'])dest.searchParams.set(key,q.get(key));
      if(window.araSwitchBlocked?.()!==false){
@@ -117,7 +175,7 @@ if(!marshal){
    select(tab);
  };
  go=tab=>{
-   if(tab==='Event'){areas.Event.open=true;if(!join.isConnected||!join.closest('#marshalAccessBlocked'))mount();}
+   if(tab==='Event'){areas.Event.open=true;savedEvents();if(!join.isConnected||!join.closest('#marshalAccessBlocked'))mount();}
    if(tab==='Groups')$('bs28RotationDetails').open=true;
    const el=areas[tab];
    window.scrollTo({top:scrollY+el.getBoundingClientRect().top-(tab==='Timer'?10:65),behavior:'instant'});
