@@ -11,6 +11,16 @@ Use a fresh, disposable Realtime Database emulator with no real events. The test
 - Run node tests/reservation-emulator.cjs from the repository root. Expected permission_denied messages come from negative assertions. All five PASS lines and exit code zero are required.
 - Run node tests/marshal-replay.cjs and CHROME=/path/to/chromium python tests/phone-session.py with Playwright installed. The browser test uses a synthetic in-page session and the production switches remain off.
 
+- With a new empty emulator for each invocation, run CHROME=/path/to/chromium python tests/rotation-browser.py and then CONTEST=1 CHROME=/path/to/chromium python tests/rotation-browser.py. Use the same NODE_PATH and disable proxies for localhost. The script installs the test rules and seeds demo-bsara. Never point it at a shared database.
+
+## Main and Marshal rotation integration
+
+The test loads Main and two separate Marshal Chromium contexts, using real page handlers, IndexedDB and Firebase Database SDK connections to the emulator. It injects synthetic login, session, event listeners and pilot switches only in memory. Service workers and external assets are blocked. Disconnections use the SDK goOffline and goOnline methods. Controls are triggered via DOM clicks. This does not exercise physical taps, real authentication or router loss.
+
+Two groups start with manual orders. One phone disconnects during timing and the other before START. Both continue to driver two. After reconnect the automatic retry runs without a manual sync. Main checks a penalty, reviews first starters and releases each group separately. While Main is disconnected both groups request new stages. One phone disconnects before confirmation. The normal run swaps SS1 and SS2, reserves the new assignments, reconnects during timing, retries uploads and compares eight unique local payloads against official records. It checks completed visits, first-start counts and empty lock and reservation paths. The contest variant requests SS3 twice and checks the unsuccessful group can choose an alternative.
+
+Pilot rotation now waits for organiser release. Marshal requests an assignment through the existing inbox. Main validates the session, event generation, availability and visit before committing the draw. The legacy direct-draw flow is retained outside the pilot.
+
 ## Evidence
 
 The emulator accepted the combined rules fixture. Two clients racing for one SS or one shared driver produced a single successful reservation. The event transaction keeps the SS, driver and user indexes together. Tests rejected wrong marshal, stage, run, session, non-roster driver, stale event, cross-user summary, unauthorised release and direct marshal change to group history.
@@ -23,4 +33,4 @@ Chromium simulation covered manual order, three local finish/DNF/DNS saves, wron
 
 ## Remaining gates
 
-These are module and emulator tests, not full Main-to-phone UI tests. Validate the deployed project's rules structure against the fixture in isolation. Exercise real sign-in, revocation, catch-up, movement during retries, repeated visits, race reset during an in-flight update, concurrent admin changes, and recovery from a lost phone. Admin release checks results and locks before a separate registry transaction. Do not assume those reads are atomic with the release. The emulator model trusts the organiser and has not been approved for production. Test actual Android/iPhone reboot, PWA installation, real network transitions, full Plan A regression, and rollback with archived pending records. Preserve original browser storage and export conflicts before switching builds. No deployment or merge without approval.
+Validate the deployed project's rules structure against the fixture in isolation. Exercise real sign-in, revocation, catch-up, movement during retries, repeated visits, race reset during an in-flight update, concurrent admin changes, and recovery from a lost phone. Admin release checks results and locks before a separate registry transaction. Do not assume those reads are atomic with the release. The emulator model trusts the organiser and has not been approved for production. Test actual Android/iPhone reboot, PWA installation, real network transitions, full Plan A regression, and rollback with archived pending records. Preserve original browser storage and export conflicts before switching builds. No deployment or merge without approval.

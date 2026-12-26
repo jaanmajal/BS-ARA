@@ -970,9 +970,10 @@ async function flushOne(owner,bound){try{if(!await checkRaceRestartBeforeSync())
 // Firebase organiser authentication, active-run guards and separate destructive
 // reset/prepare passwords remain unchanged.
 function isUnlocked(){return true}
+const planBPilot=false;
 // No pilot writes in production. Integration tests use isolated emulator hosts only.
 (function(){
- const pilot=false;
+ const pilot=planBPilot;
  const panel=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('div');
  title.textContent='Smart Sync · Plan A / B';panel.append(title,body);
  document.querySelector('#marshalStageManagement details').append(panel);
@@ -1039,6 +1040,7 @@ function isUnlocked(){return true}
      await all.get();
      const tx=await R.transact(all,x=>onlineNow()&&id===activeEventId()?R.release(x,row):undefined);
      if(!tx.committed)throw Error('Reservation changed. Refresh before releasing.');
+     bs28Schedule();
     });
    }
   }catch(e){line(e.message)}finally{busy=false}
@@ -3688,12 +3690,17 @@ async function bs28Pulse(){
   if(!session||session.activeSessionId!==controlSessionId){bs28CoordinatorWarning='this page does not own the organiser session';bs28RenderMain();return}
   if(session.runActive){bs28CoordinatorWarning='Main Control has an unfinished run; finish and SAVE it first';bs28RenderMain();return}
   bs28CoordinatorWarning='';
+  const db=app.database(),registry=db.ref('marshalStageReservations/'+eid);
+  const blocked=async ss=>planBPilot&&(await registry.child(ss).get()).exists();
+  const valid=()=>activeEventId()===eid&&controlSessionOwner&&connectedToServer&&online;
+  const change=(ref,update)=>planBPilot?BSARA_MARSHAL_RESERVATIONS.transact(ref,x=>valid()?update(x):undefined):ref.transaction(update,undefined,false);
   const event=(await dbRef.once('value')).val();if(!event?.groupRotationV28?.enabled)return;
   const locks=(await app.database().ref('stageLocks/'+eid).once('value')).val()||{};
   const inbox=(await app.database().ref('marshalRecoveryInbox/'+eid).once('value')).val()||{};
   const pendingTickets=Object.values(inbox).flatMap(x=>Object.values(x||{})).filter(x=>x?.status==='pending');
   for(const [groupId,group] of Object.entries(event.groupRotationV28.groups||{})){
     const ss=group.currentStage;if(!ss||!bs28Core.allResultsConfirmed(group,event,ss))continue;
+    if(!valid()||await blocked(ss))continue;
     if(pendingTickets.some(t=>Number(t.stageIndex)===bs28Core.stageIndex(ss)&&bs28Core.memberIds(group.members).includes(t.driverId)))continue;
     // If the last marshal saved a result but its run lock was not removed,
     // verify the exact saved run and release that lock before finalizing SS.
@@ -3702,21 +3709,26 @@ async function bs28Pulse(){
      if(!cleared)continue; // Live/unknown run: NEVER advance this group.
      delete locks[ss];
     }
-    await bs28EventRef().transaction(p=>{
+    if(planBPilot){
+      const fresh=(await dbRef.get()).val(),latest=fresh?.groupRotationV28?.groups?.[groupId];
+      if(!latest||latest.currentStage!==ss||!bs28Core.allResultsConfirmed(latest,fresh,ss)||await blocked(ss))continue;
+    }
+    await change(bs28EventRef(),p=>{
+      if(planBPilot&&(p?.orders?.[groupId]?.[ss]?.drawId!==event.groupRotationV28.orders?.[groupId]?.[ss]?.drawId||Number(p?.groups?.[groupId]?.visitIndex||0)!==Number(group.visitIndex||0)))return;
       if(!p?.enabled||p.groups?.[groupId]?.currentStage!==ss||p.stageOwners?.[ss]!==groupId)return;
       const v=JSON.parse(JSON.stringify(p)),g=v.groups[groupId];g.currentStage=null;g.lastStage=ss;g.completedStages=g.completedStages||{};g.completedStages[ss]=true;g.visitIndex=(g.visitIndex||0)+1;delete v.stageOwners[ss];
       if(g.type==='CATCHUP'){g.status='FINISHED';const who=bs28Core.memberIds(g.members)[0];if(v.lateCatchup?.[who]?.[ss])v.lateCatchup[who][ss].status='DONE'}
       else{const required=bs28Core.includedStages(v),missing=required.some(st=>!g.completedStages[st]),due=Object.values(v.lateCatchup||{}).some(byStage=>Object.entries(byStage).some(([st,t])=>t.groupId===groupId&&t.status!=='DONE'&&required.includes(st)));g.status=missing||due?'CHOOSING':'FINISHED';}
       for(const [gid,b] of bs28BaseGroups(v)){if(!b.currentStage&&b.status==='CHOOSING'&&bs28Core.includedStages(v).every(st=>b.completedStages?.[st])&&!Object.values(v.lateCatchup||{}).some(by=>Object.entries(by).some(([st,t])=>t.groupId===gid&&t.status!=='DONE'&&bs28Core.includedStages(v).includes(st))))b.status='FINISHED'}
       v.revision=(v.revision||0)+1;v.audit=v.audit||{};v.audit['complete-'+groupId+'-'+ss]={action:'COMPLETE_SS',groupId,stage:ss,at:Date.now()};return v;
-    },undefined,false);
+    });
   }
   const reqRef=app.database().ref('rotationRequests/'+eid),requests=(await reqRef.once('value')).val()||{};
   for(const [groupId,req] of Object.entries(requests)){
     if(req?.status!=='pending'||!req?.requestId)continue;
     const snapshot=(await dbRef.once('value')).val(),p=snapshot?.groupRotationV28,g=p?.groups?.[groupId];
     if(p?.processedRequests?.[req.requestId]?.status==='accepted'){
-      await reqRef.child(groupId).transaction(old=>old?.requestId===req.requestId&&old.status==='pending'?{...old,status:'accepted',reason:'',decidedAt:Date.now()}:undefined,undefined,false);
+      await change(reqRef.child(groupId),old=>old?.requestId===req.requestId&&old.status==='pending'?{...old,status:'accepted',reason:'',decidedAt:Date.now()}:undefined);
       continue;
     }
     let reason='',destination=req.destination;
@@ -3731,17 +3743,24 @@ async function bs28Pulse(){
     // These checks must execute AFTER a valid marshal session, rather
     // than being attached as else-if branches to a failed access check.
     if(!reason&&(!g||g.status!=='CHOOSING'||g.currentStage||Number(g.visitIndex)!==Number(req.visitIndex)))reason='Group not yet released by Main Control';
-    if(!reason&&!bs28Core.canChoose(p,groupId,destination,{}))reason='SS closed, occupied or already completed';
+    const liveLocks=planBPilot?(await db.ref('stageLocks/'+eid).get()).val()||{}:{};
+    if(!reason&&planBPilot){
+      const current=(await db.ref('marshalSessions/'+eid+'/'+req.authUid).get()).val();
+      if(!req.sessionId||current?.marshalSessionId!==req.sessionId||String(snapshot.raceResetId||'')!==req.epoch)reason='Session or event changed';
+      else if(await blocked(destination)||(await registry.child('_users/'+req.authUid).get()).exists())reason='Reservation still active';
+    }
+    if(!reason&&!bs28Core.canChoose(p,groupId,destination,liveLocks))reason='SS closed, occupied or already completed';
     if(!reason&&!bs28Core.memberIds(g.members).length)reason='No drivers in group';
-    if(reason){await reqRef.child(groupId).transaction(old=>old?.requestId===req.requestId&&old.status==='pending'?{...old,status:'rejected',reason,decidedAt:Date.now()}:undefined,undefined,false);continue}
+    if(reason){await change(reqRef.child(groupId),old=>old?.requestId===req.requestId&&old.status==='pending'?{...old,status:'rejected',reason,decidedAt:Date.now()}:undefined);continue}
     // A different marshal may replace this selection while we are checking
     // availability. Do not commit an already superseded request.
     const freshReq=(await reqRef.child(groupId).once('value')).val();
     if(!freshReq||freshReq.requestId!==req.requestId||freshReq.status!=='pending')continue;
     const draw=bs28Core.nextStartingOrder(p,groupId,snapshot,BS28_SCORING),now=Date.now();
-    const tx=await bs28EventRef().transaction(old=>{
+    const tx=await change(bs28EventRef(),old=>{
+      if(!old)return;
       if(bs28OrderMode(old)!==bs28OrderMode(p))return;
-      const saved=bs28Core.reserveForRequest(old,{requestId:req.requestId,groupId,destination,visitIndex:req.visitIndex},draw.order,{},now);
+      const saved=bs28Core.reserveForRequest(old,{requestId:req.requestId,groupId,destination,visitIndex:req.visitIndex},draw.order,liveLocks,now);
       if(!saved)return;
       const row=saved.orders?.[groupId]?.[destination];
       if(row){row.drawMethod=draw.drawMethod;row.queueFirstDriverId=draw.firstDriverId;
@@ -3749,8 +3768,8 @@ async function bs28Pulse(){
        if(draw.fairnessCountsAtDraw)row.fairnessCountsAtDraw=draw.fairnessCountsAtDraw;
        if(draw.sourceStage){row.sourceStage=draw.sourceStage;row.sourceMetric=draw.sourceMetric;}}
       return saved;
-    },undefined,false);
-    const result=tx.committed?'accepted':'rejected';await reqRef.child(groupId).transaction(old=>old?.requestId===req.requestId&&old.status==='pending'?{...old,status:result,reason:result==='accepted'?'':'Stage was claimed or group changed',decidedAt:Date.now()}:undefined,undefined,false);
+    });
+    const result=tx.committed?'accepted':'rejected';await change(reqRef.child(groupId),old=>old?.requestId===req.requestId&&old.status==='pending'?{...old,status:result,reason:result==='accepted'?'':'Stage was claimed or group changed',decidedAt:Date.now()}:undefined);
   }
  }finally{bs28PulseBusy=false}
 }

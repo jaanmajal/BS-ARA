@@ -2698,6 +2698,7 @@ const bs28Esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 // committed by an authorised marshal with Firebase online (Main may be closed).
 function bs28GroupCanRotate(plan,groupId,event){
  const g=plan?.groups?.[groupId];if(!g||g.type==='CATCHUP'||g.status==='FINISHED')return false;
+ if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&g.currentStage)return false;
  const remaining=bs28Core.includedStages(plan).some(s=>!g.completedStages?.[s]&&s!==g.currentStage);
  if(!remaining)return false;
  return (g.status==='CHOOSING'&&!g.currentStage)||
@@ -2717,6 +2718,7 @@ function bs28GroupDestinations(plan,groupId,event){
 // The entire plan is transacted, so two Marshals cannot both release it.
 let bs28ReconcileBusy=false,bs28LastReconcileAt=0;
 async function bs28ReconcileCompletedStages(){
+ if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED)return;
  if(bs28ReconcileBusy||bs28Submitting||bs28RefreshBusy||!bs28IsFirebaseLive()||savingResult)return;
  const eid=activeEventId(),now=Date.now();
  if(now-bs28LastReconcileAt<4000)return;
@@ -3036,6 +3038,7 @@ function bs28RenderMarshal(){
   $('bs28MarshalInfo').textContent=ready?
    `CURRENT: ${bs28GroupName(stageGroupId)} · ${current} · ${bs28Core.memberIds(stageGroup.members).filter(id=>bs28Core.statusFor(data.results?.[id]?.[bs28Core.stageIndex(current)])).length}/${bs28Core.memberIds(stageGroup.members).length} saved · ${stageGroup.status}`:
    stageGroup.status==='FINISHED'?'This group has completed all required stages.':
+   stageChoosing&&window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'Choose an available SS. Main Control must confirm the draw.':
    stageChoosing?'Stage '+(last||'previous')+' complete. Select a new OPEN/AVAILABLE stage below. Main Control can be closed.':
    'Select the SS assigned to this group in Race Control.';
   if(stageChoosing&&!running&&!pendingRun)$('runInfo').textContent=bs28GroupName(stageGroupId)+' · COMPLETED · SELECT NEXT SS';
@@ -3176,7 +3179,7 @@ function bs28RenderMarshal(){
  // on every authorized marshal phone. Only an unfinished LOCAL run or
  // in-progress submit prevents this device from submitting a new choice.
  groupPicker.disabled=!!(!readyGroups.length||running||pendingRun||savingResult||bs28Submitting||bs28Switching);
- $('bs28SwitchButton').disabled=!!(!movable||!bs28NextSSChoice||!accessOK||busy||bs28Submitting||bs28Switching);
+ $('bs28SwitchButton').disabled=!!((window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&pendingRequest)||!movable||!bs28NextSSChoice||!accessOK||busy||bs28Submitting||bs28Switching);
  const status=$('bs28SwitchStatus');
  if(!accessOK)status.textContent=online&&connectedToServer?'VERIFYING LIVE FIREBASE STAGES':'FIREBASE OFFLINE · NO DRAW';
  else if(busy)status.textContent='FINISH CURRENT RUN FIRST';
@@ -3197,10 +3200,13 @@ function bs28RenderMarshal(){
  // resolved, recover the last accepted request from this marshal's own UID.
  const remoteRequest=ownReq&&bs28Requests[ownReq.groupId];
  let confirmed=ownReq?.requestId?ownReq:null;
+ if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&confirmed&&
+    (remoteRequest?.status!=='accepted'||remoteRequest.requestId!==confirmed.requestId||remoteRequest.authUid!==auth?.currentUser?.uid||remoteRequest.sessionId!==marshalSessionId||remoteRequest.epoch!==String(data.raceResetId||'')))confirmed=null;
  const applied=localStorage.getItem(bs28AppliedRequestKey())||'';
  if(!confirmed&&auth?.currentUser?.uid){
   const recent=Object.entries(bs28Requests).filter(([gid,req])=>
     req?.status==='accepted'&&req?.authUid===auth.currentUser.uid&&
+    (!window.BSARA_MARSHAL_RESERVATIONS_ENABLED||(req.sessionId===marshalSessionId&&req.epoch===String(data.raceResetId||'')))&&
     req.requestId!==applied&&Date.now()-Number(req.decidedAt||0)<120000&&
     plan.groups?.[gid]?.currentStage===req.destination&&
     plan.orders?.[gid]?.[req.destination]?.order?.length
@@ -3252,10 +3258,10 @@ function bs28RenderMarshal(){
   if(remoteRequest?.requestId===ownReq.requestId&&remoteRequest.status==='accepted'){
    status.textContent='FIREBASE ACCEPTED · Waiting for the saved draw to load. START remains locked.';
   }else if(remoteRequest?.requestId===ownReq.requestId&&remoteRequest.status==='pending'){
-   status.textContent='DRAW VERIFICATION IN PROGRESS · Main Control not required. '+
+   status.textContent=(window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'REQUEST SENT · Waiting for Main Control. ':'DRAW VERIFICATION IN PROGRESS · Main Control not required. ')+
      (Date.now()-Number(ownReq.savedAt||0)>12000?'Tap REFRESH SS to verify official Firebase state before resubmitting.':'The stopwatch remains stopped.');
   }else{
-   status.textContent='DRAW IN PROGRESS · The marshal publishes subsequent official draws directly to Firebase.';
+   status.textContent=window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'Checking assignment with Main Control.':'DRAW IN PROGRESS · The marshal publishes subsequent official draws directly to Firebase.';
   }
  }
  // v28.7.11: Recompute readiness from the official assigned SS on EVERY
@@ -3478,6 +3484,23 @@ async function bs28SelectSS(){
  const displayMode=bs28Plan()?.startOrderMode==='performance'?
    'BEST PREVIOUS SS RANK FIRST':
    'FAIR RANDOM DRAW';
+ if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED){
+  const eid=activeEventId(),g=bs28Plan().groups[groupId],uid=auth.currentUser.uid;
+  if(!g||g.currentStage||g.status!=='CHOOSING'||bs28Submitting)return;
+  if(!confirm('Request '+dest+' for '+bs28GroupName(groupId)+'? Wait for Main to confirm the draw.'))return;
+  const ref=app.database().ref('rotationRequests/'+eid+'/'+groupId);
+  const request={authUid:uid,sessionId:marshalSessionId,epoch:String(data.raceResetId||''),requestId:crypto.randomUUID(),groupId,destination:dest,visitIndex:Number(g.visitIndex||0),status:'pending',savedAt:Date.now()};
+  bs28Submitting=true;
+  try{
+   if(!sameEvent(eid,dbRef)||!connectedToServer||running||pendingRun)throw Error('Event or connection changed.');
+   const tx=await BSARA_MARSHAL_RESERVATIONS.transact(ref,x=>x?.status==='pending'?undefined:request);
+   if(!tx.committed)throw Error('A previous request is still being reviewed.');
+   localStorage.setItem(bs28RequestKey(),JSON.stringify(request));
+   bs28NextSSChoice='';
+  }catch(e){alert('Check Main before retrying the stage request. '+e.message)}
+  finally{bs28Submitting=false;bs28RenderMarshal()}
+  return;
+ }
  if(!confirm('MOVE '+bs28GroupName(groupId)+' to '+dest+'?\n\nOFFICIAL ORDER: '+displayMode+'\nFirst SS is always Fair Random. Firebase saves the official order; Main Control can be OFFLINE. START remains manual.'))return;
  const eid=activeEventId(),root=app.database().ref('events/'+eid),planRef=root.child('groupRotationV28'),now=Date.now();
  const requestId='marshal'+now.toString(36)+Math.random().toString(36).slice(2,9);
