@@ -1383,7 +1383,7 @@ body.marshal-view #marshalConnectionFields #publicResultsLink {display:none!impo
   if(syncMsg)host.appendChild(syncMsg);
 })();
 </script>
-<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-offline-store.js?v=1"></script><script>
 (()=>{'use strict';
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
 function hideConnectionToast(){if(connectionToastTimer){clearTimeout(connectionToastTimer);connectionToastTimer=null}if(connectionToastNode){connectionToastNode.classList.remove('visible');const old=connectionToastNode;setTimeout(()=>old.remove(),220);connectionToastNode=null}}
@@ -3483,4 +3483,13 @@ bs28RenderMarshal();
   style.textContent='input[type="text"],input[type="search"],textarea{ text-transform:uppercase; } input#eventId,input#manualTime,input#editTime,input#apiKey,input#authDomain,input#databaseURL,input#projectId{ text-transform:none; }';
   document.head.appendChild(style);
 })();
-</script></body></html>
+</script><script>
+/* Register the versioned Marshal shell cache only on supported secure origins. */
+(()=>{if(!('serviceWorker' in navigator))return;
+ const secure=location.protocol==='https:'||location.hostname==='localhost';
+ if(!secure)return;
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./marshal-sw.js',{scope:'./'})
+  .catch(error=>console.warn('Marshal offline shell registration failed:',error)));
+})();
+</script>
+</body></html>
