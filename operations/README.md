@@ -1,5 +1,7 @@
 # BS-ARA per-event controls
 
+The public build keeps the existing PLANB-TEST trial while the service is unavailable. It shows Plan A and the setup requirement on other events. Only set window.BSARA_OPERATIONS_READY to true in both clients after deploying and checking the matching trusted backend and rules. The browser integration test sets this flag in memory. On phones the same panel appears in Home and Race → Marshals.
+
 Development candidate. Keep the online site, database rules and trusted function paired. Plan C uses its own local server and remains separate.
 
 ## Race desk

@@ -3,6 +3,8 @@ window.installRaceOps=host=>{
 'use strict';
 const $=id=>document.getElementById(id),clone=structuredClone,phone=host.phone,store=window.BSARA_OFFLINE_STORE;
 const cache=id=>'bsara-mode:'+id;
+const ready=()=>window.BSARA_OPERATIONS_READY===true;
+const pilot=()=>!ready()&&host.activeEventId()==='PLANB-TEST';
 let event='',sub,watch,state={mode:'A',version:0},loaded=false;
 const el=(tag,text,parent)=>{const n=document.createElement(tag);n.textContent=text;parent?.append(n);return n};
 const panel=el('section','');panel.id='raceOperations';panel.className='card';
@@ -36,8 +38,21 @@ async function request(action,body={}){
   return out;
  }finally{clearTimeout(timer)}
 }
-const modeB=()=>event===host.activeEventId()&&state.mode==='B';
+const modeB=()=>ready()&&event===host.activeEventId()&&state.mode==='B';
 function paint(){
+ if($('pilotControls'))$('pilotControls').hidden=!pilot();
+ if($('pilotVerify'))$('pilotVerify').hidden=!pilot();
+ if(!ready()){
+  panel.hidden=phone;
+  title.textContent=pilot()?'PLAN B  /  PHONE TRIAL':'PLAN A  /  ONLINE';
+  msg.textContent=event+' · '+(host.connectedToServer?'Connected':'Offline');
+  info.textContent=pilot()?'Use Smart Sync below Marshal Management to approve each phone.':'Plan B and Emergency Marshal Recovery need Firebase setup. Plan A remains available.';
+  for(const b of controls.querySelectorAll('button')){
+   b.disabled=!pilot()||b.dataset.mode!=='B';
+   b.setAttribute('aria-pressed',String(b.dataset.mode===(pilot()?'B':'A')));
+  }
+  return;
+ }
  title.textContent=modeB()?'PLAN B  /  SMART SYNC':'PLAN A  /  ONLINE';
  msg.textContent=event+' · '+(loaded&&host.connectedToServer?'Connected':'Offline / unverified');
  for(const b of controls.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));
@@ -50,7 +65,7 @@ function observe(){
   event=id;watch=null;loaded=false;details.replaceChildren();info.textContent='';
   state=JSON.parse(localStorage.getItem(cache(id))||'null')||{mode:'A',version:0};
  }
- if(host.app&&host.online&&host.auth?.currentUser&&host.dbRef?.key===id&&!watch){
+ if(ready()&&host.app&&host.online&&host.auth?.currentUser&&host.dbRef?.key===id&&!watch){
   watch=host.app.database().ref('raceModes/'+id);
   sub=watch.on('value',s=>{
    if(id!==host.activeEventId())return;
@@ -218,9 +233,9 @@ function manual(card,v,check){
   info.textContent=res.verified?'Recorded and verified':res.conflict;await inspect();
  });
 }
-window.RaceOps={modeB,reconcileClosed,send,rotate,backup,observe,downloadVisit,request};
+window.RaceOps={pilot,ready,modeB,reconcileClosed,send,rotate,backup,observe,downloadVisit,request};
 if(phone){
- Object.defineProperty(window,'BSARA_MARSHAL_RESERVATIONS_ENABLED',{get:modeB,configurable:true});
+ Object.defineProperty(window,'BSARA_MARSHAL_RESERVATIONS_ENABLED',{get:()=>pilot()||modeB(),configurable:true});
  button(controls,'Verify SS before leaving base',downloadVisit);
  button(panel,'Export emergency backup',backup);
  if(navigator.getBattery)navigator.getBattery().then(b=>{
@@ -230,6 +245,13 @@ if(phone){
 }else{
  for(const mode of ['A','B']){
   button(controls,mode==='A'?'Plan A · Online':'Plan B · Smart Sync',async()=>{
+   if(pilot()&&mode==='B'){
+    const pilotPanel=$('pilotControls');
+    document.querySelector('[data-tab="Race"]')?.click();
+    document.querySelector('[data-panel="marshalStageManagement"]')?.click();
+    pilotPanel.parentElement.open=true;pilotPanel.open=true;
+    pilotPanel.scrollIntoView({block:'start'});return;
+   }
    if(!loaded||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave||host.hasPendingForEvent(event)||host.flushing)throw Error('Finish all timers, saves and sync first.');
    if(state.mode===mode||!confirm('Switch '+event+' to Plan '+mode+' for all marshals?'))return;
    state=(await request('mode',{mode})).state;paint();await inspect();
@@ -248,7 +270,13 @@ window.addEventListener('load',()=>{
  }
  else {
   const small=matchMedia('(max-width:800px), (max-width:960px) and (pointer:coarse) and (max-height:540px)');
-  const place=()=>small.matches&&$('araHome')?$('araHome').prepend(panel):$('mainScoringFormatBanner').before(panel);
+  const place=()=>{
+   const marshal=$('marshalStageManagement');
+   if(small.matches&&marshal&&!marshal.classList.contains('araAway')&&document.body.dataset.araTab==='Race')marshal.prepend(panel);
+   else if(small.matches&&$('araHome'))$('araHome').prepend(panel);
+   else $('mainScoringFormatBanner').before(panel);
+  };
+  if($('marshalStageManagement'))new MutationObserver(place).observe($('marshalStageManagement'),{attributes:true,attributeFilter:['class']});
   place();small.addEventListener('change',place);
  }
  observe();setInterval(observe,1000);

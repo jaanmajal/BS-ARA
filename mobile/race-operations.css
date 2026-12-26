@@ -10,3 +10,4 @@
 #raceOperations p:nth-of-type(2){color:#ffd078}
 #raceOperations p:empty{display:none}
 #raceOperations pre{white-space:pre-wrap;font-size:13px}
+#raceOperations button:disabled{opacity:.62;cursor:not-allowed}#marshalStageManagement #raceOperations{margin-top:0}

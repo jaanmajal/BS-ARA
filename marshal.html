@@ -1655,8 +1655,21 @@ async function localVisit(s,d){
  if(audit?.status==='conflict')throw Error('First starter requires review.');
  return visit;
 }
-async function ensureMarshalStageReservation(){
- return {ok:false,error:'Plan B • verify the assigned SS at base before START.'};
+async function ensureMarshalStageReservation(driverId,stageIndex){
+ if(window.RaceOps?.modeB())return {ok:false,error:'Plan B • verify the assigned SS at base before START.'};
+ if(!marshalLinkMode)return {ok:true,reservation:null};
+ if(!window.BSARA_OFFLINE_STORE)return {ok:false,error:'Offline result storage is not available.'};
+ const eventId=activeEventId(),authUid=String(auth?.currentUser?.uid||''),sessionId=String(marshalSessionId||'');
+ if(!marshalSessionVerified||!authUid||!sessionId)return {ok:false,error:'Marshal identity has not been verified. Reconnect at base before continuing.'};
+ try{
+  const args={db:app?.database(),eventId,stageIndex,authUid,sessionId,driverId};
+  const reservation=online&&connectedToServer&&navigator.onLine?await BSARA_MARSHAL_RESERVATIONS.refresh(args):await BSARA_OFFLINE_STORE.getReservation(eventId,stageIndex);
+  if(reservation&&!BSARA_MARSHAL_RESERVATIONS.valid(reservation,eventId,stageIndex,authUid,sessionId,driverId,{...data,groupRotationV28:bs28Plan()}))throw Error('Assignment changed');
+  if(reservation&&reservation.status==='active'&&reservation.authUid===authUid&&reservation.sessionId===sessionId&&reservation.drivers?.[String(driverId)]===true)
+   return {ok:true,reservation};
+ }catch(e){return {ok:false,error:'Could not read the saved SS reservation: '+e.message};}
+ if(online&&connectedToServer&&navigator.onLine&&app)return {ok:true,reservation:null};
+ return {ok:false,error:'No verified SS reservation is stored on this phone. Reconnect at base while online and start the assigned SS once to cache its driver roster.'};
 }
 async function acquireFirebaseStageLock(driverId,stageIndex,replayId="",reservationId=""){const background=window.BSARA_MARSHAL_RESERVATIONS_ENABLED?!!replayId:!!reservationId;if(expiredMarshal()){checkExpiry();return false}if(!marshalLinkMode)return true;if(!background&&window.BS28_MARSHAL_READY&&bs28Plan()?.enabled&&bs28Plan().assignmentMode==='manual'&&!running&&!pendingRun){
  if(!await bs28ValidateStart(String(driverId),stageIndex))return false;
@@ -1891,6 +1904,29 @@ try{setMsg('Saving to Firebase and verifying...');const ref=dbRef.child(path);
  }
  await BS28_SYNC.write(ref,path,clone(value),sameValue);const verify=normalizeSyncPathValue(path,(await ref.once('value')).val());if(stableStringify(verify)!==stableStringify(value))throw new Error('Firebase verification did not match the saved value');removePendingIfMatches(path,value,eventId);setMsg('Firebase confirmed the write.');updateSyncHealth();await refreshFromServerIfSafe(eventId);return {online:true,queued:false,persisted:true}}
 catch(e){const stored=enqueue(path,value,eventId);setMsg(stored?'Local copy retained; upload is waiting: '+e.message:'CRITICAL: Firebase write failed and the queue could not be persisted. Export a JSON backup immediately. '+e.message,true);return {online:false,queued:stored,persisted:stored,error:e.message}}}
+async function flushOfflineFirstStartAudits(eventId){
+ if(!marshalLinkMode||!online||!connectedToServer||!navigator.onLine||!app||!window.BSARA_OFFLINE_STORE||!window.BS28_MARSHAL_READY)return;
+ const reservations=await window.BSARA_OFFLINE_STORE.listReservations(eventId);
+ for(const reservation of reservations){
+  const stageIndex=Number(reservation.stageIndex),stageName='SS'+(stageIndex+1),key='first-start:'+eventId+':'+stageName+':'+reservation.reservationId;
+  const audit=await window.BSARA_OFFLINE_STORE.getMeta(key);
+  if(audit?.status==='conflict')throw Error('First starter conflict');
+  if(!audit||audit.status!=='pending-review')continue;
+  const live=(await app.database().ref('marshalStageReservations/'+eventId+'/'+stageName).get()).val();
+  if(!live||live.status!=='active'||live.reservationId!==audit.reservationId||live.authUid!==auth.currentUser.uid||live.sessionId!==marshalSessionId||!live.drivers?.[audit.driverId]||!BSARA_REPLAY.sameVisit({...reservation,driverId:audit.driverId},(await dbRef.get()).val()))throw Error('Assignment changed. Review first starter.');
+  const ref=app.database().ref('marshalFirstStarts/'+eventId+'/'+reservation.reservationId);
+  const payload={driverId:audit.driverId,groupId:audit.groupId,stage:stageName,queuePosition:audit.queuePosition,at:audit.at,marshalUid:audit.marshalUid,reservationId:reservation.reservationId};
+  if(!(await ref.get()).exists()){
+   try{await ref.set(payload)}catch(e){if(!(await ref.get()).exists())throw e}
+  }
+  const saved=(await ref.get()).val();
+  if(!sameValue(saved,payload)){
+   await BSARA_OFFLINE_STORE.setMeta(key,{...audit,status:'conflict',updatedAt:Date.now()});
+   throw Error('First starter differs. Review with Main before proceeding.');
+  }
+  await BSARA_OFFLINE_STORE.setMeta(key,{...audit,status:'submitted',updatedAt:Date.now()});
+ }
+}
 let replaying='',retryWanted=true;
 function queueDurable(id,s,r){
  const path='results/'+id+'/'+s;
@@ -1904,7 +1940,7 @@ async function outboxStatus(){
  if(eid!==activeEventId()||si!==Number(stage))return;
  const shown=rows.filter(x=>x.stageIndex===si&&(v?x.reservationId===v.reservationId:x.epoch===String(data.raceResetId||'')));
  if($('verifyVisit'))$('verifyVisit').hidden=!window.RaceOps?.modeB()||!!v||!!running||!!pendingRun;
- BSARA_FLOW.render($('araStatus'),{plan:window.RaceOps?.modeB()?'B':'A',stage:si,group:v?.groupId||bs28Plan()?.stageOwners?.['SS'+(si+1)]||'',online:!!(navigator.onLine&&online&&connectedToServer&&marshalSessionVerified&&!marshalAccessRevoked),current:running||pendingRun,reserved:!!v,roster:v?Object.keys(v.drivers):pendingStageDriverIds(si),flight:shown.find(x=>x.id===replaying)?.runId,rows:shown.map(x=>({...x,verified:!!x.receipt?.verified}))});
+ BSARA_FLOW.render($('araStatus'),{plan:window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'B':'A',stage:si,group:v?.groupId||bs28Plan()?.stageOwners?.['SS'+(si+1)]||'',online:!!(navigator.onLine&&online&&connectedToServer&&marshalSessionVerified&&!marshalAccessRevoked),current:running||pendingRun,reserved:!!v,roster:v?Object.keys(v.drivers):pendingStageDriverIds(si),flight:shown.find(x=>x.id===replaying)?.runId,rows:shown.map(x=>({...x,verified:!!x.receipt?.verified}))});
  if(eid!==activeEventId())return;
  let bar=$('durableStatus');
  if(!bar){
@@ -1936,7 +1972,7 @@ async function reconcileRuns(owner,bound){
   replaying=r.id;
   try{
    await outboxStatus();
-   if(r.reservationId){await RaceOps.send(r);continue}
+   if(r.reservationId&&!window.RaceOps?.pilot()){await RaceOps.send(r);continue}
    await BSARA_REPLAY.replay(r,{event:owner,uid:auth?.currentUser?.uid,session:marshalSessionId,ready,
     read:async()=>(await bound.get()).val(),equal:sameValue,normalize:normalizePenaltyList,
     claim:async row=>{
@@ -1969,8 +2005,36 @@ async function reconcileRuns(owner,bound){
   }finally{replaying=''}
  }
  await outboxStatus();
+ if(window.RaceOps?.pilot()&&ready()){
+  const all=await BSARA_OFFLINE_STORE.listAll(owner),uid=auth.currentUser.uid;
+  const active=(await BSARA_OFFLINE_STORE.listReservations(owner)).filter(x=>x.authUid===uid&&x.sessionId===marshalSessionId);
+  for(const v of active){
+   const current=(await app.database().ref(BSARA_MARSHAL_RESERVATIONS.pathFor(owner,v.stageIndex)).get()).val();
+   if(current?.reservationId!==v.reservationId){await BSARA_OFFLINE_STORE.clearReservation(owner,v.stageIndex,v.reservationId);continue}
+   const own=all.filter(x=>x.reservationId===v.reservationId),problems=own.filter(x=>x.status==='conflict');
+   await app.database().ref('marshalSyncStatus/'+owner+'/'+uid).set({at:Date.now(),sessionId:marshalSessionId,reservationId:v.reservationId,pending:own.filter(x=>x.status==='pending').length,conflicts:problems.length,review:problems.map(x=>x.driverId+' '+x.conflictReason),proofs:Object.fromEntries(own.filter(x=>x.status==='synced'&&x.receipt?.verified).map(x=>[x.driverId,BSARA_MARSHAL_RESERVATIONS.proof(x.result,x.penalties)])),runs:Object.fromEntries(own.filter(x=>x.status==='synced').map(x=>[x.driverId,x.runId]))});
+  }
+ }
 }
 window.addEventListener('load',()=>{if(!marshalLinkMode)return;
+ if(marshalRequestedEvent==='PLANB-TEST'){
+
+  const b=document.createElement('button');b.textContent='Plan B • verify SS before leaving base';
+  b.id='pilotVerify';$('retrySync').after(b);
+  b.onclick=async()=>{
+   try{
+    if(running||pendingRun||savingResult||!connectedToServer||!await verifyMarshalSessionOnline())throw Error('Connect at base before verifying.');
+    const si=Number(stage),id=String(selected()),eid=activeEventId();
+    const previous=await BSARA_OFFLINE_STORE.listReservations(eid);
+    if(previous.some(x=>x.stageIndex!==si))throw Error('Verify release of the previous SS before downloading a new assignment.');
+    const gate=await ensureMarshalStageReservation(id,si);
+    if(!gate.ok||!gate.reservation||activeEventId()!==eid||Number(stage)!==si)throw Error(gate.error||'Select an approved driver and SS.');
+    if(bs28IsActive())data.groupRotationV28=clone(bs28Plan());
+    persist();
+    setMsg('SS'+(si+1)+' approved • '+Object.keys(gate.reservation.drivers).length+' drivers • '+gate.reservation.reservationId);
+   }catch(e){setMsg(e.message,true)}
+  };
+ }
  outboxStatus().catch(e=>setMsg(e.message,true));
  let last='';
  setInterval(()=>{const signature=[activeEventId(),stage,connectedToServer,navigator.onLine,marshalSessionVerified,!!running,!!pendingRun,flushing].join('|');if(last!==signature){last=signature;outboxStatus().catch(console.warn)}},800);
@@ -1978,7 +2042,7 @@ window.addEventListener('load',()=>{if(!marshalLinkMode)return;
 });
 function flushPending(){const owner=activeEventId(),bound=dbRef;return serial(()=>sameEvent(owner,bound)?flushOne(owner,bound):undefined)}
 async function flushOne(owner,bound){if(marshalLinkMode&&(running||pendingRun||savingResult||bs28Starting))return;try{if(!await checkRaceRestartBeforeSync())return}catch(e){setMsg('Sync paused: cannot verify race reset status. '+e.message,true);return}if(flushing||lateEntrySaving||!online||!connectedToServer||!navigator.onLine)return;if(marshalLinkMode){try{if(!await verifyMarshalSessionOnline())return}catch(e){setMsg('Marshal session could not be verified; queued results remain on this device: '+e.message,true);return}}const eventId=activeEventId();if(marshalLinkMode){flushing=true;try{
-
+ if(window.RaceOps?.pilot())await flushOfflineFirstStartAudits(eventId);
  await reconcileRuns(owner,bound);
  }finally{flushing=false}}
  const batch=pending.filter(item=>queueEventId(item)===eventId&&(!marshalLinkMode||item.path==='dnfRosterCount')).map(item=>clone(item));if(!batch.length){updateSyncHealth();return}
@@ -2680,7 +2744,14 @@ async function bs28ReconcileCompletedStages(){
   const official=eventSnap.val(),liveLocks=lockSnap.val()||{};
   const p=official?.groupRotationV28;
   if(!p?.enabled)return;
-  const candidate=Object.entries(p.groups||{}).find(([gid,g])=>
+  const held=new Set();
+  if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED){
+   await Promise.all(eligible.map(async ([,g])=>{
+    if((await app.database().ref('marshalStageReservations/'+eid+'/'+g.currentStage).get()).exists())held.add(g.currentStage);
+   }));
+   if(activeEventId()!==eid||!connectedToServer)return;
+  }
+  const candidate=Object.entries(p.groups||{}).find(([gid,g])=>!held.has(g.currentStage)&&
     g?.currentStage&&p.stageOwners?.[g.currentStage]===gid&&
     !liveLocks[g.currentStage]&&bs28Core.allResultsConfirmed(g,official,g.currentStage));
   if(!candidate)return;
@@ -3409,7 +3480,16 @@ async function bs28ValidateStart(id,si){
 }
 async function bs28SelectSS(){
  if(!bs28IsActive())return;
- if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED){
+ if(window.RaceOps?.pilot()){
+  if(!connectedToServer||!navigator.onLine)return alert('Return to base for approval.');
+  const eid=activeEventId(),open=await BSARA_OFFLINE_STORE.listReservations(eid);
+  for(const row of open){
+   const ref=app.database().ref(BSARA_MARSHAL_RESERVATIONS.pathFor(eid,row.stageIndex));
+   if((await ref.get()).val()?.reservationId===row.reservationId)return alert('Reserved SS still requires Main verification and release.');
+   await BSARA_OFFLINE_STORE.clearReservation(eid,row.stageIndex,row.reservationId);
+  }
+  if((await BSARA_OFFLINE_STORE.listAll(eid)).some(r=>r.status!=='synced'))return alert('Sync or review outstanding runs before changing SS.');
+ }else if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED){
   if(!connectedToServer||!navigator.onLine)return alert('Reconnect to Firebase to choose the next SS.');
   const eid=activeEventId();
   try{await RaceOps.reconcileClosed(eid)}catch(e){return alert(e.message)}
@@ -3441,6 +3521,12 @@ async function bs28SelectSS(){
   // Group Rotation plan. The existing stage lock is checked only on START.
   const [eventSnap,locksSnap]=await Promise.all([root.once('value'),app.database().ref('stageLocks/'+eid).once('value')]);
   const event=eventSnap.val(),plan=event?.groupRotationV28,group=plan?.groups?.[groupId];
+  if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED){
+   for(const name of [group?.currentStage,dest].filter(Boolean)){
+    if((await app.database().ref('marshalStageReservations/'+eid+'/'+name).get()).exists())throw Error(name+' still has a Plan B reservation. Wait for admin release.');
+   }
+   if(activeEventId()!==eid||!connectedToServer||!bs28IsFirebaseLive())throw Error('Reconnect to Firebase before drawing.');
+  }
   const liveLocks=locksSnap.val()||{};
   if(liveLocks[dest])throw Error(dest+' has a live stage lock. Wait for the timer/result to be saved and lock released.');
   if(group?.currentStage&&liveLocks[group.currentStage])throw Error(group.currentStage+' still has a stage lock. Save the last result and release the lock before drawing the next SS.');

@@ -970,7 +970,84 @@ async function flushOne(owner,bound){try{if(!await checkRaceRestartBeforeSync())
 // Firebase organiser authentication, active-run guards and separate destructive
 // reset/prepare passwords remain unchanged.
 function isUnlocked(){return true}
-// Smart Sync is mounted on Home. The server holds all Plan B reservations.
+const isPlanBTest=id=>id==='PLANB-TEST'&&!window.RaceOps?.ready();
+// Limit the phone trial to the event covered by the matching rules.
+(function(){
+
+ const panel=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('div');
+ panel.id='pilotControls';panel.hidden=true;title.textContent='Smart Sync · Plan B phone trial';panel.append(title,body);
+ document.querySelector('#marshalStageManagement details').append(panel);
+ const onlineNow=()=>online&&connectedToServer&&navigator.onLine&&controlSessionOwner;
+ function line(text){const p=document.createElement('p');p.textContent=text;body.append(p)}
+ function button(label,f){
+  const b=document.createElement('button');b.textContent=label;b.type='button';body.append(b);
+  b.onclick=async()=>{b.disabled=true;try{if(!onlineNow())throw Error('Connect Main Control first.');await f();await refresh()}catch(e){line(e.message)}finally{b.disabled=false}};
+ }
+ let busy=false;
+ async function refresh(){
+  if(!panel.open||busy)return;
+  busy=true;
+  try{
+   body.replaceChildren();
+   if(!onlineNow()){line('Offline · no verified connection. Keep all phone backups.');return}
+   const id=activeEventId(),db=app.database(),read=async path=>(await db.ref(path+'/'+id).get()).val()||{};
+   const locks=await read('stageLocks');
+   if(id!==activeEventId())return;
+   const pilot=isPlanBTest(id);
+   line('Connected · '+(pilot?'Plan B • phone test':'Plan A'));
+   for(const [stage,l] of Object.entries(locks))line(stage+' • '+l.marshalName+' • '+l.driverName+' • '+l.status);
+   if(!pilot)return;
+   const [v,sessions,registry,summaries,audits]=await Promise.all(['events','marshalSessions','marshalStageReservations','marshalSyncStatus','marshalFirstStarts'].map(read));
+   if(id!==activeEventId())return;
+   const visits=Object.fromEntries(Object.entries(registry).filter(([k])=>/^SS[0-9]+$/.test(k)));
+   const R=BSARA_MARSHAL_RESERVATIONS,all=db.ref('marshalStageReservations/'+id);
+   function confirmHere(msg){if(!onlineNow()||id!==activeEventId()||!confirm(msg))throw Error('No change')}
+   for(const [uid,m] of Object.entries(sessions)){
+    if(!m.enabled||!m.marshalSessionId)continue;
+    const z=summaries[uid];
+    line(m.marshalName+' • '+(z?z.pending+' pending / '+z.conflicts+' conflicts • last report '+new Date(z.at).toLocaleTimeString():'No phone report'));
+    if(z?.review)line('Review on phone • '+Object.values(z.review).join(', '));
+    button('Approve Plan B for '+m.marshalName,async()=>{
+     const s=Number(prompt('Assigned SS number'))-1,stage='SS'+(s+1);
+     if(!Number.isInteger(s)||s<0||s>=v.cutoffs.length||locks[stage]||visits[stage])throw Error('SS unavailable');
+     const a=BSARA_REPLAY.assignment(v,s),p=v.groupRotationV28;
+     if(p?.enabled?(!a.groupId||p.groups?.[a.groupId]?.currentStage!==stage||!p.stages?.[stage]?.open||p.stages[stage].cancelled||p.phase!=='RACING'):!v.drawLocks?.[s])throw Error('Confirm a current draw first.');
+     const ids=a.order.filter(d=>v.drivers[d]&&!v.results?.[d]?.[s]);
+     if(!ids.length||Object.values(visits).some(x=>x.authUid===uid||ids.some(d=>x.drivers[d])))throw Error('Empty or overlapping roster');
+     confirmHere('Reserve '+stage+' for '+m.marshalName+' • '+ids.map(d=>v.drivers[d].name).join(', ')+'?');
+     const visit={...a,status:'active',eventId:id,stageIndex:s,drivers:Object.fromEntries(ids.map(d=>[d,true])),authUid:uid,sessionId:m.marshalSessionId,reservationId:crypto.randomUUID()};
+     const latest=await read('events'),who=(await read('marshalSessions'))[uid];
+     if(!onlineNow()||activeEventId()!==id||!who?.enabled||who.marshalSessionId!==m.marshalSessionId||
+       ids.some(d=>!latest.drivers?.[d]||latest.results?.[d]?.[s]||!BSARA_REPLAY.sameVisit({...visit,driverId:d},latest)))throw Error('Event changed. Refresh the roster.');
+     const tx=await R.transact(all,x=>onlineNow()&&id===activeEventId()?R.book(x,visit):undefined);
+     if(!tx.committed)throw Error('Reservation not granted.');
+    });
+   }
+   for(const [stage,row] of Object.entries(visits)){
+    const s=row.stageIndex;
+    line(stage+' • '+(row.groupId||'Manual')+' • '+Object.keys(row.drivers).filter(d=>v.results?.[d]?.[s]).length+'/'+Object.keys(row.drivers).length+' received');
+    const audit=audits[row.reservationId],first=R.firstState(v,row,audit);
+    if(first!=='verified')line('First starter • '+first);
+    if(first==='review'&&v.results?.[audit.driverId]?.[s])button('Review first starter • '+stage+' • '+v.drivers[audit.driverId].name,async()=>{
+     confirmHere('Record '+v.drivers[audit.driverId].name+' as first starter for '+stage+'?');
+     if((await read('marshalStageReservations'))[stage]?.reservationId!==row.reservationId)throw Error('Reservation changed.');
+     const tx=await R.transact(db.ref('events/'+id),x=>x&&onlineNow()&&activeEventId()===id?R.approveFirst(x,row,audit):undefined);
+     if(!tx.committed)throw Error('Review changed first starter in Main.');
+    });
+    if(first==='verified'&&!locks[stage]&&R.complete(v,row,summaries[row.authUid]))button('Verify and release '+stage,async()=>{
+     confirmHere('Approve progression after review?');
+     const live=await read('events'),latest=await read('marshalSyncStatus');
+     if(R.firstState(live,row,(await read('marshalFirstStarts'))[row.reservationId])!=='verified'||!R.complete(live,row,latest[row.authUid])||(await read('stageLocks'))[stage]||id!==activeEventId())throw Error('Stage changed');
+     await all.get();
+     const tx=await R.transact(all,x=>onlineNow()&&id===activeEventId()?R.release(x,row):undefined);
+     if(!tx.committed)throw Error('Reservation changed. Refresh before releasing.');
+     bs28Schedule();
+    });
+   }
+  }catch(e){line(e.message)}finally{busy=false}
+ }
+ panel.ontoggle=refresh;setInterval(refresh,15000);
+})();
 function refreshAdmin(){
  const correct=$('correct');if(correct)correct.disabled=!!pendingRun;
  for(const id of ['addStage','removeStage','saveStageSetupAll']){const el=$(id);if(!el)continue;if(id==='removeStage'&&el.dataset.bs28Guard==='1')el.disabled=el.disabled||!!running||!!pendingRun;else el.disabled=!!running||!!pendingRun}
@@ -3615,16 +3692,18 @@ async function bs28Pulse(){
   if(!session||session.activeSessionId!==controlSessionId){bs28CoordinatorWarning='this page does not own the organiser session';bs28RenderMain();return}
   if(session.runActive){bs28CoordinatorWarning='Main Control has an unfinished run; finish and SAVE it first';bs28RenderMain();return}
   bs28CoordinatorWarning='';
-  const db=app.database();
-  const valid=()=>!window.RaceOps?.modeB()&&activeEventId()===eid&&controlSessionOwner&&connectedToServer&&online;
-  const change=(ref,update)=>ref.transaction(x=>valid()?update(x):undefined,undefined,false);
+  const db=app.database(),registry=db.ref('marshalStageReservations/'+eid);
+  const planBPilot=isPlanBTest(eid);
+  const blocked=async ss=>planBPilot&&(await registry.child(ss).get()).exists();
+  const valid=()=>activeEventId()===eid&&controlSessionOwner&&connectedToServer&&online;
+  const change=(ref,update)=>planBPilot?BSARA_MARSHAL_RESERVATIONS.transact(ref,x=>valid()?update(x):undefined):ref.transaction(update,undefined,false);
   const event=(await dbRef.once('value')).val();if(!event?.groupRotationV28?.enabled)return;
   const locks=(await app.database().ref('stageLocks/'+eid).once('value')).val()||{};
   const inbox=(await app.database().ref('marshalRecoveryInbox/'+eid).once('value')).val()||{};
   const pendingTickets=Object.values(inbox).flatMap(x=>Object.values(x||{})).filter(x=>x?.status==='pending');
   for(const [groupId,group] of Object.entries(event.groupRotationV28.groups||{})){
     const ss=group.currentStage;if(!ss||!bs28Core.allResultsConfirmed(group,event,ss))continue;
-    if(!valid())continue;
+    if(!valid()||await blocked(ss))continue;
     if(pendingTickets.some(t=>Number(t.stageIndex)===bs28Core.stageIndex(ss)&&bs28Core.memberIds(group.members).includes(t.driverId)))continue;
     // If the last marshal saved a result but its run lock was not removed,
     // verify the exact saved run and release that lock before finalizing SS.
@@ -3633,8 +3712,12 @@ async function bs28Pulse(){
      if(!cleared)continue; // Live/unknown run: NEVER advance this group.
      delete locks[ss];
     }
+    if(planBPilot){
+      const fresh=(await dbRef.get()).val(),latest=fresh?.groupRotationV28?.groups?.[groupId];
+      if(!latest||latest.currentStage!==ss||!bs28Core.allResultsConfirmed(latest,fresh,ss)||await blocked(ss))continue;
+    }
     await change(bs28EventRef(),p=>{
-      if((p?.orders?.[groupId]?.[ss]?.drawId!==event.groupRotationV28.orders?.[groupId]?.[ss]?.drawId||Number(p?.groups?.[groupId]?.visitIndex||0)!==Number(group.visitIndex||0)))return;
+      if(planBPilot&&(p?.orders?.[groupId]?.[ss]?.drawId!==event.groupRotationV28.orders?.[groupId]?.[ss]?.drawId||Number(p?.groups?.[groupId]?.visitIndex||0)!==Number(group.visitIndex||0)))return;
       if(!p?.enabled||p.groups?.[groupId]?.currentStage!==ss||p.stageOwners?.[ss]!==groupId)return;
       const v=JSON.parse(JSON.stringify(p)),g=v.groups[groupId];g.currentStage=null;g.lastStage=ss;g.completedStages=g.completedStages||{};g.completedStages[ss]=true;g.visitIndex=(g.visitIndex||0)+1;delete v.stageOwners[ss];
       if(g.type==='CATCHUP'){g.status='FINISHED';const who=bs28Core.memberIds(g.members)[0];if(v.lateCatchup?.[who]?.[ss])v.lateCatchup[who][ss].status='DONE'}
@@ -3663,7 +3746,12 @@ async function bs28Pulse(){
     // These checks must execute AFTER a valid marshal session, rather
     // than being attached as else-if branches to a failed access check.
     if(!reason&&(!g||g.status!=='CHOOSING'||g.currentStage||Number(g.visitIndex)!==Number(req.visitIndex)))reason='Group not yet released by Main Control';
-    const liveLocks=(await db.ref('stageLocks/'+eid).get()).val()||{};
+    const liveLocks=planBPilot?(await db.ref('stageLocks/'+eid).get()).val()||{}:{};
+    if(!reason&&planBPilot){
+      const current=(await db.ref('marshalSessions/'+eid+'/'+req.authUid).get()).val();
+      if(!req.sessionId||current?.marshalSessionId!==req.sessionId||String(snapshot.raceResetId||'')!==req.epoch)reason='Session or event changed';
+      else if(await blocked(destination)||(await registry.child('_users/'+req.authUid).get()).exists())reason='Reservation still active';
+    }
     if(!reason&&!bs28Core.canChoose(p,groupId,destination,liveLocks))reason='SS closed, occupied or already completed';
     if(!reason&&!bs28Core.memberIds(g.members).length)reason='No drivers in group';
     if(reason){await change(reqRef.child(groupId),old=>old?.requestId===req.requestId&&old.status==='pending'?{...old,status:'rejected',reason,decidedAt:Date.now()}:undefined);continue}

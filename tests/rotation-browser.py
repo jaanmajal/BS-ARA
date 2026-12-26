@@ -69,7 +69,7 @@ def tab(uid,i):
   else:d.accept()
  t.on('dialog',dialog)
  file='index.html' if i<0 else 'marshal.html'
- html=Path(file).read_text()
+ html=Path(file).read_text().replace('<script src="mobile/race-operations.js">','<script>window.BSARA_OPERATIONS_READY=true</script><script src="mobile/race-operations.js">')
  mark='async function bs28Pulse()' if i<0 else 'async function bs28SelectSS()'
  html=html.replace(mark,(main if i<0 else phone)+';\n'+mark)
  def route(r):
@@ -134,6 +134,9 @@ with sync_playwright() as w:
   m.set_viewport_size(dict(width=390,height=840))
   m.wait_for_selector('#araHome [data-mode="B"]')
   assert m.eval_on_selector('#raceOperations','e=>e.getBoundingClientRect().right<=innerWidth')
+  m.click('[data-tab="Race"]')
+  m.click('[data-panel="marshalStageManagement"]')
+  m.wait_for_selector('#marshalStageManagement [data-mode="B"]')
   m.set_viewport_size(dict(width=1300,height=850))
   m.wait_for_selector('body > #raceOperations')
   press(m,'[data-mode="B"]')
