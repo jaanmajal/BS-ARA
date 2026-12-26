@@ -40,29 +40,48 @@ if(!marshal){
  new MutationObserver(update).observe(source,{attributes:true,attributeFilter:['data-race-title','data-race-date','data-race-drivers','data-race-stages','data-race-unit']});update();
  const heading=add('div','araHeading','');
  $('manualInputPanel').before(heading);
+ const labels={bs28Panel:'Groups',manualInputPanel:'Manual entry',marshalStageManagement:'Marshals',penaltyPanel:'Penalties',stageGateSetup:'Stages',mainLeaderboardPanel:'Standings',eventRecoveryPanel:'Corrections',a4Reports:'Reports',eventSettingsPanel:'Connection',eventUtilitiesPanel:'Utilities',luckyDrawPanel:'Lucky draw',eventQuickLinks:'Share links',orderCard:'Draw order'};
+ for(const summary of document.querySelectorAll('details[data-main-section]>summary')){
+   const node=summary.firstChild;
+   const prefix=node?.textContent.match(/^\d+\.\s+/)?.[0];
+   if(prefix&&node.nodeType===3){
+     node.deleteData(0,prefix.length);
+     const number=document.createElement('span');number.className='araNumber';number.textContent=prefix;summary.prepend(number);
+   }
+ }
+ const choices=add('nav','araTools','');
+ choices.setAttribute('aria-label','Section tools');
+ heading.after(choices);
  let active='Home';
- const show=tab=>{
+ const last={};
+ const show=(tab,target)=>{
+   const ids=panels[tab];
+   const id=target||last[tab]||ids[0];
+   if(id)last[tab]=id;
    active=tab;body.dataset.araTab=tab;select(tab);
    heading.textContent=({Drivers:'Driver registration',Race:'Race control',Results:'Results & reports',More:'Event tools'})[tab]||'';
-   for(const [k,ids] of Object.entries(panels))for(const id of ids)$(id)?.classList.toggle('araAway',k!==tab);
- };
- go=(tab,target)=>{
-   show(tab);
-   const id=target||({Drivers:'mainDriverRegistration',Results:'mainLeaderboardPanel',Race:'bs28Panel'})[tab];
-   if(id){
-     const link=$('mainSectionShortcuts').querySelector('a[href="#'+id+'"]');
-     if(link)link.click();
-     else $(id)?.scrollIntoView();
+   for(const key of Object.values(panels).flat())$(key)?.classList.toggle('araAway',key!==id);
+   choices.replaceChildren();
+   if(ids.length>1)for(const key of ids){
+     const btn=add('button','',labels[key]);
+     btn.type='button';btn.dataset.panel=key;
+     btn.setAttribute('aria-controls',key);
+     btn.setAttribute('aria-pressed',String(key===id));
+     choices.append(btn);
    }
-   requestAnimationFrame(()=>{if(!target||target===panels[tab][0])top()});
+   const detail=$(id)?.querySelector('details[data-main-section]');
+   if(phone.matches&&detail){for(const other of document.querySelectorAll('details[data-main-section][open]'))if(other!==detail)other.open=false;detail.open=true}
  };
+ go=(tab,target)=>{show(tab,target);top()};
+ choices.onclick=e=>{const key=e.target.closest('[data-panel]')?.dataset.panel;if(key)go(active,key)};
  dash.onclick=e=>{const btn=e.target.closest('[data-go]');if(btn)go(btn.dataset.go,btn.dataset.target)};
  document.addEventListener('toggle',e=>{
    if(!phone.matches||!e.target.matches?.('details[data-main-section][open]'))return;
-   const tab=Object.keys(panels).find(k=>panels[k].includes(e.target.parentElement.id));
-   if(tab&&tab!==active)show(tab);
+   const id=e.target.parentElement.id,tab=Object.keys(panels).find(k=>panels[k].includes(id));
+   if(tab&&(tab!==active||last[tab]!==id))show(tab,id);
  },true);
  phone.addEventListener('change',()=>{if(phone.matches)go(active)});
+ window.addEventListener('pageshow',e=>{if(e.persisted&&phone.matches)show(active)});
  show('Home');
 }else{
  const panel=$('marshalConnectionPanel');if(!panel)return;
@@ -158,31 +177,34 @@ if(!marshal){
      location.replace(dest.href);
    }catch{error.textContent='Use the full Marshal link copied by the organiser for this event.'}
  };
- const areas={Timer:$('stageSelect').closest('.timer-selectors'),Penalties:$('penaltyCounters').parentElement,Groups:$('bs28MarshalPanel'),Event:$('marshalConnectionPanel')};
- const groupButton=nav.querySelector('[data-tab="Groups"]');
- const available=()=>{groupButton.disabled=getComputedStyle(areas.Groups).display==='none'};
- new MutationObserver(available).observe(areas.Groups,{attributes:true});available();
- const mini=add('div','araMini','<span>STAGE TIMER</span><strong></strong><button type="button">Back to timer ↑</button>');
- body.append(mini);
- const time=$('clock'),copy=()=>{if(mini.classList.contains('visible'))mini.querySelector('strong').textContent=time.textContent};
- new MutationObserver(copy).observe(time,{childList:true,subtree:true,characterData:true});
- const sync=()=>{
-   if(!phone.matches)return;
-   const past=time.getBoundingClientRect().bottom<0;
-   mini.classList.toggle('visible',past);copy();
-   let tab='Timer';
-   for(const [name,el] of Object.entries(areas))if(el.offsetHeight&&el.getBoundingClientRect().top<Math.max(90,innerHeight*.37))tab=name;
-   select(tab);
- };
+ const mini=add('div','araMini','<span>Stage timer</span><strong></strong><button type="button">Timer ↑</button>');
+ $('syncHealth').after(mini);
+ const clock=$('clock');
+ const copy=()=>{if(phone.matches&&body.dataset.araTab!=='Timer')mini.querySelector('strong').textContent=clock.textContent};
+ new MutationObserver(copy).observe(clock,{childList:true,subtree:true,characterData:true});
+ let active=launcher?'Event':'Timer';
  go=tab=>{
-   if(tab==='Event'){areas.Event.open=true;savedEvents();if(!join.isConnected||!join.closest('#marshalAccessBlocked'))mount();}
+   active=tab;body.dataset.araTab=tab;select(tab);
+   if(tab==='Event'&&phone.matches){
+     panel.open=true;
+     if(!params.has('choose')&&(!join.isConnected||!join.closest('#marshalAccessBlocked')))mount();
+     savedEvents();
+   }
    if(tab==='Groups')$('bs28RotationDetails').open=true;
-   const el=areas[tab];
-   window.scrollTo({top:scrollY+el.getBoundingClientRect().top-(tab==='Timer'?10:65),behavior:'instant'});
-   select(tab);
+   copy();top();
  };
- mini.querySelector('button').onclick=()=>go('Timer');
- window.addEventListener('scroll',sync,{passive:true});window.addEventListener('resize',sync);sync();
+ window.addEventListener('ara-show-timer',()=>{if(phone.matches)go('Timer')});
+ mini.querySelector('button').onclick=()=>{
+   go('Timer');
+   if($('stop').getBoundingClientRect().bottom>innerHeight-nav.offsetHeight)
+     clock.scrollIntoView({block:'center',behavior:'instant'});
+ };
+ phone.addEventListener('change',()=>{
+   if(phone.matches)go(active);
+   else if(launcher&&!join.closest('dialog,#marshalAccessBlocked'))$('marshalScoringFormatBanner').before(join);
+ });
+ if(phone.matches)go(active);
+
 }
 nav.onclick=e=>{const b=e.target.closest('button[data-tab]');if(b)go(b.dataset.tab)};
 body.append(nav);body.classList.add('araMobile');

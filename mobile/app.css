@@ -1,3 +1,4 @@
+#araTools{display:none}
 #araHome,#araDock,#araHeading,#araMini{display:none}
 #araJoin{padding:20px;border:1px solid #665231;background:#211f1d;border-radius:16px;margin-bottom:12px;color:#fff}
 #araJoin small{color:#ffca5a;font-weight:900;letter-spacing:.15em}
@@ -67,5 +68,48 @@ body.araMobile.marshal-view #clock{color:#ffcf69;font-variant-numeric:tabular-nu
 .araMobile #marshalIdentityEditor input{font-size:16px!important}
 .araMobile :is(input,button,select,textarea){scroll-margin-block:70px 100px}
 .araMobile:has(input:focus,textarea:focus,dialog[open]) #araDock,.araMobile:has(dialog[open]) #araMini{display:none}
+body.araMobile > :is(section.card,nav.card)#eventQuickLinks.araAway,
+body.araMobile > section.card.araAway,
+body.araMobile.marshal-view:not([data-ara-tab=Event]) > :is(#marshalConnectionPanel,#marshalPublicResultsPanel,#marshalDeadline),
+body.araMobile.marshal-view:not([data-ara-tab=Groups]) > #bs28MarshalPanel,
+body.araMobile.marshal-view:is([data-ara-tab=Event],[data-ara-tab=Groups]) > #raceControlPanel,
+body.araMobile.marshal-view[data-ara-tab=Timer] #raceControlPanel > .penalty-quick-wrap,
+body.araMobile.marshal-view[data-ara-tab=Penalties] #raceControlPanel > :not(.penalty-quick-wrap),
+body.araMobile:not([data-ara-tab=Home]) > footer,
+body.araMobile:not([data-ara-tab=Home]) > #mainScoringFormatBanner,
+body.araMobile.marshal-view:not([data-ara-tab=Timer]) > #marshalScoringFormatBanner{display:none!important}
+body.araMobile.marshal-view:not([data-ara-tab=Timer]) #araMini{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:#111d2e;padding:9px 12px;gap:6px;border:1px solid #334259;border-radius:13px;margin:10px 0 14px;z-index:50}
+body.araMobile #araMini button{min-height:40px;margin:0;color:var(--accent);border-radius:10px}
+body.araMobile #araMini strong{line-height:1.1;font-size:clamp(18px,6vw,24px)}
+body.araMobile.marshal-view[data-ara-tab=Penalties] #raceControlPanel .penalty-quick-wrap{margin:0!important;border:0!important;padding:0!important}
+body.araMobile.marshal-view #marshalConnectionPanel{margin-top:10px}
+body.araMobile.marshal-view #araJoin:not(dialog *){margin:10px!important}
+body.araMobile.marshal-view #marshalConnectionFields{min-width:0}
+body.araMobile.marshal-view #marshalPublicResultsPanel{margin-top:12px}
+body.araMobile.marshal-view #marshalConnectionPanel #araJoin input{width:100%;min-width:0}
+body.araMobile.marshal-view #marshalConnectionPanel #araJoin h2{font-size:20px}
+body.araMobile #araTools:not(:empty){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 14px}
+#araTools button{padding:8px 2px;font:650 clamp(12px,3.4vw,14px)/1.2 system-ui;text-transform:none;letter-spacing:0;background:#151f30;color:#c9d5e6;min-height:44px;min-width:0;border:1px solid #344258;border-radius:11px;margin:0;box-shadow:none}
+#araTools button[aria-pressed=true]{color:#ffae89;background:#392822;border-color:#cc704c}
+body.araMobile #araHeading{margin:14px 0 12px}
+body.araMobile #mainDriverRegistration>.row,body.araMobile #mainDriverRegistration .row:has(#name){grid-template-columns:minmax(0,1fr)}
+body.araMobile #mainDriverRegistration .scroll table{min-width:100%;font-size:13px}
+body.araMobile #mainDriverRegistration .scroll :is(th,td){padding:8px 4px;overflow-wrap:anywhere}
+body.araMobile #mainDriverRegistration .scroll button{margin:2px;padding:8px;font-size:13px}
+body.araMobile section.card>details[data-main-section]>summary{font-size:14px!important;line-height:1.4}
+body.araMobile #araDock button[aria-current=page]{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+body.araMobile #araDock{box-shadow:0 -6px 22px #03091144}
+body.araMobile #syncHealth{margin:2px 0 10px!important;overflow-wrap:anywhere}
+body.araMobile .araSetup .flex{justify-content:flex-end}
+body.araMobile #araHome .araHero{margin-top:8px}
+body.araMobile .araNumber{display:none}
+body.araMobile #araTools:has(>button:nth-child(5)){grid-template-columns:repeat(6,minmax(0,1fr))}
+#araTools:has(>button:nth-child(5)) button{grid-column:span 2}
+#araTools:has(>button:nth-child(5)) button:nth-child(n+4){grid-column:span 3}
+body.araMobile.marshal-view #raceControlPanel .marshal-manual-row{max-width:100%}
+body.araMobile.marshal-view #raceControlPanel .penalty-counter-card{min-width:0}
+body.araMobile #araMini span{text-transform:uppercase}
+body.araMobile #araMini button{min-width:72px}
+@media(max-height:540px){body.araMobile #araDock button{min-height:42px;flex-direction:row;gap:6px}body.araMobile #araMini{position:static!important}}
 }
 @media print{#araJoin,#araMini,#araDock,#araHeading,#araHome{display:none!important}}
