@@ -1,8 +1,9 @@
 'use strict';
 const CACHE_PREFIX='bsara-marshal-shell-';
-const CACHE_NAME=CACHE_PREFIX+'v3';
+const CACHE_NAME=CACHE_PREFIX+'v4';
 const CORE_FILES=[
  './marshal.html',
+ './mobile/marshal-flow.js',
  './mobile/app.css',
  './mobile/app.js',
  './mobile/marshal-premium.css',
