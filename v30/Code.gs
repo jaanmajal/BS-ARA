@@ -78,6 +78,32 @@ function route(s,p,admin,now,upload){
   check(c,'Event unavailable');
   const own=r=>{const {token,receipt,...safe}=r;return {...safe,hasReceipt:!!receipt}};
   const live=r=>!r.until||r.until>now;
+  if(a==='desk' && admin && p.part==='list'){
+    const rows=list.filter(live).map(r=>({...own(r),receipt:r.receipt}));
+    return {c,rows,noShows:s.noShows||[]};
+  }
+  if(['absentStart','absentCancel','absentFinish'].includes(a)){
+    check(admin,'Organiser only');
+    const d=list.find(x=>x.id===p.id);
+    check(d && d.method==='Cash' && !d.paid && !d.arrived &&
+      d.num===p.num && d.rev===p.rev,'Refresh and verify attendance and payment.');
+    if(a==='absentStart'){
+      check(d.status==='approved','Refresh dashboard');
+      d.status='removing';
+      d.removal=now;
+      return own(d);
+    }
+    check(d.status==='removing' && p.removal===d.removal,'Refresh dashboard');
+    if(a==='absentCancel'){
+      d.status='approved';
+      delete d.removal;
+    }else{
+      s.noShows=s.noShows||[];
+      s.noShows.push({id:d.id,num:d.num,name:d.name,at:now});
+      s.entries=list.filter(x=>x.id!==d.id);
+    }
+    return true;
+  }
   const used=list.filter(live).length+(c.manual||[]).length;
   const open=c.open&&(!c.deadline||now<c.deadline);
   const approved=list.filter(r=>r.status==='approved');
