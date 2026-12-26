@@ -3257,6 +3257,19 @@ async function bs28ReleaseUnstartedStageLock(id,si){
 
 async function bs28ValidateStart(id,si){
  if(!bs28IsActive())return true;
+ if(marshalLinkMode&&(!online||!connectedToServer||navigator.onLine===false)){
+  try{
+   const eid=activeEventId(),st=bs28Core.ss(si),plan=bs28Plan(),groupId=plan?.stageOwners?.[st],group=plan?.groups?.[groupId],draw=plan?.orders?.[groupId]?.[st],order=Array.isArray(draw?.order)?draw.order.map(String):Object.values(draw?.order||{}).map(String);
+   const reservation=await window.BSARA_OFFLINE_STORE.getReservation(eid,si);
+   if(marshalAccessRevoked||!marshalSessionVerified||!auth?.currentUser?.uid||!reservation||reservation.authUid!==String(auth.currentUser.uid)||reservation.sessionId!==String(marshalSessionId)||reservation.drivers?.[String(id)]!==true)throw Error('No matching pre-authorised SS reservation is stored on this phone.');
+   if(!plan?.enabled||plan.phase!=='RACING'||!plan.stages?.[st]?.included||!plan.stages[st].open||plan.stages[st].cancelled||!group||group.currentStage!==st||!['READY','RACING'].includes(group.status)||!bs28Core.memberIds(group.members).includes(String(id))||!order.includes(String(id)))throw Error('The cached Group Rotation assignment does not authorise this driver for '+st+'.');
+   if(result(String(id),Number(si)))throw Error('This driver already has a local result for '+st+'.');
+   const activeCatchup=plan.groups?.['C'+id];
+   if(group.type!=='CATCHUP'&&activeCatchup?.type==='CATCHUP'&&activeCatchup.currentStage&&activeCatchup.currentStage!==st)throw Error('Driver must finish catch-up at '+activeCatchup.currentStage+' first.');
+   if(group.type==='CATCHUP'&&(plan.lateCatchup?.[id]?.[st]?.status!=='IN_PROGRESS'||plan.groups?.[group.baseGroupId]?.currentStage===st))throw Error('Invalid catch-up assignment.');
+   return true;
+  }catch(e){alert('Offline Group Rotation check failed: '+e.message+'. No timer started.');return false}
+ }
  if(!marshalLinkMode||marshalAccessRevoked||!online||!connectedToServer||!app||!auth?.currentUser||navigator.onLine===false){alert(directProblem()||'Check the Marshal connection before starting.');return false}
  try{
   const eid=activeEventId(),snap=await app.database().ref('events/'+eid+'/groupRotationV28').once('value'),p=snap.val(),st=bs28Core.ss(si),groupId=p?.stageOwners?.[st],g=p?.groups?.[groupId];
