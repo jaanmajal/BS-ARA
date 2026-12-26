@@ -1672,10 +1672,11 @@ async function acquireFirebaseStageLock(driverId,stageIndex){if(expiredMarshal()
  try{if((await dbRef.child('results/'+driverId+'/'+stageIndex).get()).exists()){alert('This driver already has a result for this stage. Choose a pending group member.');return false}}
  catch(err){alert('Could not verify the driver result: '+err.message);return false}
 }if(!online||!connectedToServer||!app||!navigator.onLine){alert('Cannot claim a new stage while Firebase is offline. An already-locked run can continue locally and queue its result.');return false}if(!marshalSessionVerified||!marshalGateRef){if(!await verifyMarshalSessionOnline()){alert('Marshal access could not be verified. Ask the organiser to reopen the event link.');return false}}const eventId=activeEventId(),stageName='SS'+(Number(stageIndex)+1),runId='run-'+Date.now()+'-'+Math.random().toString(36).slice(2,10),ref=app.database().ref('stageLocks/'+eventId+'/'+stageName),savedName=String(marshalName||localStorage.getItem(marshalNameKey)||'').trim(),authUid=String(auth?.currentUser?.uid||'');if(!savedName){alert('Enter your marshal name before starting the timer or recording penalties.');return false}if(!authUid){alert('Anonymous marshal session is not ready. Reopen the marshal link.');return false}const draw=drawOrderState(stageIndex);
-if(!draw.exists||!draw.current||!draw.locked||!Array.isArray(draw.order)||!draw.order.includes(String(driverId))){
- alert('A saved, locked SS driver order is required before starting. No timer started.');return false;
+const hasLockedRoster=!!(draw.exists&&draw.current&&draw.locked&&Array.isArray(draw.order)&&draw.order.includes(String(driverId)));
+if(draw.exists&&!hasLockedRoster){
+ alert('The saved SS driver order is incomplete or this driver is not in the order. No timer started.');return false;
 }
-const reservedDrivers=Object.fromEntries(draw.order.map(id=>[String(id),true]));
+const reservedDrivers=hasLockedRoster?Object.fromEntries(draw.order.map(id=>[String(id),true])):null;
 const localReservation=await window.BSARA_OFFLINE_STORE?.getReservation(eventId,stageIndex).catch(()=>null);
 const reservationId=localReservation?.reservationId||'ssr-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
 try{const tx=await ref.transaction(current=>{
