@@ -3,7 +3,7 @@ window.installRaceOps=host=>{
 'use strict';
 const $=id=>document.getElementById(id),clone=structuredClone,phone=host.phone,store=window.BSARA_OFFLINE_STORE;
 const cache=id=>'bsara-mode:'+id;
-const ready=()=>window.BSARA_OPERATIONS_READY===true;
+const ready=()=>window.BSARA_OPERATIONS_READY===true||!!(event&&localStorage.getItem('spark-ready:'+event)==='1');
 const pilot=()=>!ready()&&host.activeEventId()==='PLANB-TEST';
 let event='',sub,watch,state={mode:'A',version:0},loaded=false;
 const el=(tag,text,parent)=>{const n=document.createElement(tag);n.textContent=text;parent?.append(n);return n};
@@ -24,19 +24,11 @@ function button(parent,label,fn){
 async function request(action,body={}){
  const id=host.activeEventId(),user=host.auth?.currentUser;
  if(!host.online||!navigator.onLine||!host.connectedToServer||!user||host.dbRef?.key!==id||(!phone&&!host.controlSessionOwner))throw Error('Connect the correct event first.');
- const token=await user.getIdToken();
- if(id!==host.activeEventId()||host.auth.currentUser!==user)throw Error('Session changed');
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),18000);
- try{
-  const response=await fetch('https://asia-southeast1-'+host.app.options.projectId+'.cloudfunctions.net/raceOperations',{
-   method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},signal:ctrl.signal,
-   body:JSON.stringify({...body,action,event:id,session:phone?host.marshalSessionId:host.controlSessionId,version:state.version})
-  });
-  const out=await response.json();
-  if(!response.ok||out.error)throw Error(out.error||'Check access and retry');
-  if(host.activeEventId()!==id||user!==host.auth.currentUser)throw Error('Refresh the original session');
-  return out;
- }finally{clearTimeout(timer)}
+ const valid=()=>host.connectedToServer&&host.activeEventId()===id&&host.auth?.currentUser===user&&host.dbRef?.key===id;
+ const out=await BSARA_SPARK(host.app.database(),{uid:user.uid,anonymous:user.isAnonymous,admin:!phone&&!user.isAnonymous},
+  {...body,action,event:id,session:phone?host.marshalSessionId:host.controlSessionId,version:state.version},valid);
+ if(!valid())throw Error('Session changed. Refresh and verify the assignment.');
+ return out;
 }
 const modeB=()=>ready()&&event===host.activeEventId()&&state.mode==='B';
 function paint(){
@@ -65,13 +57,17 @@ function observe(){
   event=id;watch=null;loaded=false;details.replaceChildren();info.textContent='';
   state=JSON.parse(localStorage.getItem(cache(id))||'null')||{mode:'A',version:0};
  }
- if(ready()&&host.app&&host.online&&host.auth?.currentUser&&host.dbRef?.key===id&&!watch){
+ if(host.app&&host.online&&host.auth?.currentUser&&host.dbRef?.key===id&&!watch){
   watch=host.app.database().ref('raceModes/'+id);
   sub=watch.on('value',s=>{
    if(id!==host.activeEventId())return;
+   localStorage.setItem('spark-ready:'+id,'1');
+   if(!loaded)info.textContent='';
+   panel.hidden=false;
+   for(const b of controls.querySelectorAll('button'))b.disabled=false;
    state=s.val()||{mode:'A',version:0};loaded=true;localStorage.setItem(cache(id),JSON.stringify(state));paint();
    if(phone)host.outboxStatus().catch(console.warn);
-  },()=>{watch=null;loaded=false;info.textContent='Cannot verify mode. Check access.'});
+  },()=>{loaded=false;info.textContent='Cannot verify mode. Check access.'});
  }
  paint();
 }

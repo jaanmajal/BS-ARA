@@ -1383,7 +1383,7 @@ body.marshal-view #marshalConnectionFields #publicResultsLink {display:none!impo
   if(syncMsg)host.appendChild(syncMsg);
 })();
 </script>
-<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=3"></script><script src="mobile/marshal-reservations.js?v=4"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
+<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=spark1"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=3"></script><script src="mobile/marshal-reservations.js?v=4"></script><script src="mobile/spark-engine.js"></script><script src="mobile/spark-db.js"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
 (()=>{'use strict';
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
 function hideConnectionToast(){if(connectionToastTimer){clearTimeout(connectionToastTimer);connectionToastTimer=null}if(connectionToastNode){connectionToastNode.classList.remove('visible');const old=connectionToastNode;setTimeout(()=>old.remove(),220);connectionToastNode=null}}
@@ -2680,7 +2680,7 @@ function bs28RenderLiveStageBoard(plan,selectedGroupId,availableSS){
  const group=plan?.groups?.[selectedGroupId];
  const stageTitle=$('bs28StageBoardTitle');
  if(stageTitle)stageTitle.textContent=selectedGroupId?'SELECT SS FOR '+bs28GroupName(selectedGroupId):'STAGE (SS) AVAILABILITY';
- host.innerHTML=list.length?list.map(ss=>{
+ const cards=list.length?list.map(ss=>{
   // FINISH means THIS selected group has completed that stage, not that
   // the stage is globally closed for other groups.
   const finished=!!(group&&(group.completedStages?.[ss]===true||
@@ -2690,6 +2690,17 @@ function bs28RenderLiveStageBoard(plan,selectedGroupId,availableSS){
   const chosen=choose&&bs28NextSSChoice===ss;
   return `<button type="button" class="bs28-live-stage ${x.className}${chosen?' is-selected':''}" ${choose?`data-bs28-pick-stage="${bs28Esc(ss)}"`:''} ${choose?'':'disabled'} aria-pressed="${chosen?'true':'false'}"><strong>${bs28Esc(ss)}</strong><span class="bs28-live-status">${bs28Esc(x.label)}${choose?' · TAP TO SELECT':''}</span></button>`;
  }).join(''):'<p class="muted">No stage data available yet.</p>';
+ // A concurrent assignment on another SS must not detach a pressed button.
+ if(host._cards!==cards){
+  const view=document.createElement('template');view.innerHTML=cards;
+  const children=Array.from(view.content.children);
+  if(children.length!==host.children.length)host.replaceChildren(...children);
+  else children.forEach((child,i)=>{
+   const prev=host.children[i];
+   if(!prev.isEqualNode(child))prev.replaceWith(child);
+  });
+  host._cards=cards;
+ }
  hint.textContent=!connected?'This is a cached view only. Connect this Marshal to Firebase to see and draw live stages.':
    !onlineState?'Stage verification is in progress. Wait for Firebase confirmation; do not draw from cached data.':
    selectedGroupId?`For ${bs28GroupName(selectedGroupId)}, tap an OPEN/AVAILABLE SS. FINISH marks stages this group has completed and cannot be selected. Main Control may be offline.`:
@@ -3024,7 +3035,7 @@ function bs28RenderMarshal(){
  if(orderLabel){const ranking=plan?.startOrderMode==='performance';
   orderLabel.textContent='NEXT SS ORDER: '+(ranking?'BEST PREVIOUS SS RANK FIRST':'RANDOM DRAW (FAIR RANDOM)')+(plan?.assignmentMode==='manual'?' / FIRST SS: MANUAL GROUP ORDER':' / FIRST SS: RANDOM');
  }
- bs28RenderLiveStageBoard(plan,'',[]);
+ if(!plan?.enabled)bs28RenderLiveStageBoard(plan,'',[]);
  bs28RenderCatchupAssignments();
  bs28CheckSavedLocalLock();
  bs28StartListeners();

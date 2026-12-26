@@ -743,16 +743,25 @@ async function loadEventAd(force=false){
 }
 // Give timing and the initial leaderboard priority on a cold load.
 setTimeout(()=>loadEventAd(),0);
+let signature=null,frame=0,listening=false;
 function receiveEvent(snap){
  const value=snap.val();
  eventSetup={eventName:value?.eventName,eventDate:value?.eventDate};
- renderEventHeader();
  data=normalizeData(value);lastDataAt=snap.exists()?new Date():null;
  if(snap.exists())$('message').classList.add('hidden');
  else showMessage('No event data for '+eventId+'.');
- render();setConnection(connected?'online':'offline',connected?'Live event updates enabled':'Waiting to reconnect');
+ const key=JSON.stringify([eventSetup,data,!!lastDataAt]);
+ if(key!==signature){
+  signature=key;
+  cancelAnimationFrame(frame);
+  const paint=()=>{renderEventHeader();render()};
+  if(data.publicResultsEnabled===false||!lastDataAt)paint();
+  else frame=requestAnimationFrame(paint);
+ }
+ setConnection(connected?'online':'offline',connected?'Live event updates enabled':'Waiting to reconnect');
 }
 function readError(error){
+ signature=null;cancelAnimationFrame(frame);
  data=normalizeData({publicResultsEnabled:false});lastDataAt=null;render();
  setConnection('error','Event data unavailable');showMessage(error.message);
 }
@@ -763,8 +772,31 @@ $('refresh').addEventListener('click',async()=>{
 });
 window.addEventListener('online',()=>setConnection(connected?'online':'connecting',connected?'Firebase connected':'Network restored; checking Firebase…'));window.addEventListener('offline',()=>setConnection('offline','Device network is offline'));
 if(!config.apiKey||!config.authDomain||!config.databaseURL||!config.projectId){setConnection('error','Firebase config missing');showMessage('Firebase configuration is incomplete: add your exact Realtime Database URL to firebase-config.js in the RC CRAWLER GitHub repository, then refresh this page.');$('board').innerHTML='<tr><td class="empty" colspan="8">Cannot load results until Firebase is configured.</td></tr>';renderSummary()}else{try{app=firebase.initializeApp(config,'bs28-test-public-results-'+Math.random().toString(36).slice(2,8));dbRef=app.database().ref('events/'+eventId);connectionRef=app.database().ref('.info/connected');
- connectionRef.on('value',snap=>{connected=snap.val()===true;setConnection(connected?'online':'offline',connected?'Firebase connected':'Waiting to reconnect')});
- dbRef.on('value',receiveEvent,readError);
+ // Only suspend this page's named Firebase app. Never touch Main or Marshal.
+ const connection=snap=>{
+  connected=snap.val()===true;
+  setConnection(connected?'online':'offline',connected?'Firebase connected':'Waiting to reconnect');
+ };
+ function resume(){
+  if(listening||document.hidden)return;
+  listening=true;signature=null;
+  app.database().goOnline();
+  connectionRef.on('value',connection);
+  dbRef.on('value',receiveEvent,readError);
+ }
+ function pause(){
+  if(!listening)return;
+  listening=false;connected=false;
+  dbRef.off('value',receiveEvent);
+  connectionRef.off('value',connection);
+  app.database().goOffline();
+  cancelAnimationFrame(frame);
+  setConnection('offline','Updates paused');
+ }
+ document.addEventListener('visibilitychange',()=>document.hidden?pause():resume());
+ window.addEventListener('pagehide',pause);
+ window.addEventListener('pageshow',resume);
+ resume();
 }catch(e){setConnection('error','Firebase initialization failed');showMessage(e.message)}}
 })();
 </script>
