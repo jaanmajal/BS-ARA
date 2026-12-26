@@ -1670,7 +1670,7 @@ async function ensureMarshalStageReservation(driverId,stageIndex){
  if(online&&connectedToServer&&navigator.onLine&&app)return {ok:true,reservation:null};
  return {ok:false,error:'No verified SS reservation is stored on this phone. Reconnect at base while online and start the assigned SS once to cache its driver roster.'};
 }
-async function acquireFirebaseStageLock(driverId,stageIndex,replayId="",reservationId=""){const background=!!replayId;if(expiredMarshal()){checkExpiry();return false}if(!marshalLinkMode)return true;if(!background&&window.BS28_MARSHAL_READY&&bs28Plan()?.enabled&&bs28Plan().assignmentMode==='manual'&&!running&&!pendingRun){
+async function acquireFirebaseStageLock(driverId,stageIndex,replayId="",reservationId=""){const background=window.BSARA_MARSHAL_RESERVATIONS_ENABLED?!!replayId:!!reservationId;if(expiredMarshal()){checkExpiry();return false}if(!marshalLinkMode)return true;if(!background&&window.BS28_MARSHAL_READY&&bs28Plan()?.enabled&&bs28Plan().assignmentMode==='manual'&&!running&&!pendingRun){
  if(!await bs28ValidateStart(String(driverId),stageIndex))return false;
  try{if((await dbRef.child('results/'+driverId+'/'+stageIndex).get()).exists()){alert('This driver already has a result for this stage. Choose a pending group member.');return false}}
  catch(err){alert('Could not verify the driver result: '+err.message);return false}
@@ -3602,7 +3602,7 @@ async function bs28SelectSS(){
   bs28LivePlan=tx.snapshot.val();bs28LivePlanEvent=eid;bs28LivePlanReady=true;
   // The transaction is the official assignment. No organiser coordinator,
   // group-selection lock, stage lock or admin PIN is needed for this step.
-  localStorage.setItem(bs28RequestKey(),JSON.stringify({requestId,groupId,destination:dest,savedAt:now,direct:true,sessionId:marshalSessionId,epoch:String(event.raceResetId||'')}));
+  localStorage.setItem(bs28RequestKey(),JSON.stringify({requestId,groupId,destination:dest,savedAt:now,...(window.BSARA_MARSHAL_RESERVATIONS_ENABLED?{direct:true,sessionId:marshalSessionId,epoch:String(event.raceResetId||'')}:{})}));
   bs28NextGroupChoice='';bs28NextSSChoice='';bs28GroupUserChosen=false;
   $('bs28SwitchStatus').textContent=bs28GroupName(groupId)+' → '+dest+' · DRAW SAVED';
   const savedSnap=await root.once('value');
