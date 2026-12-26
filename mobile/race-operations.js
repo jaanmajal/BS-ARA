@@ -267,11 +267,13 @@ if(phone){
 window.addEventListener('load',()=>{
  if(phone){
   $('retrySync').before(panel);
-  const verify=button($('araStatus').parentNode,'Plan B · Verify SS before leaving base',async()=>{
-   try{await downloadVisit()}catch(e){alert(e.message);return}
-   alert(info.textContent);
+  const verify=button(null,'Verify SS',()=>host.verifySelectedVisit());
+  verify.id='verifyVisit';verify.hidden=true;$('visitState').after(verify);
+  $('stageSelect').addEventListener('change',()=>{
+   if(modeB()&&loaded&&host.connectedToServer&&navigator.onLine&&host.selected()&&!host.running&&!host.pendingRun&&
+      confirm('Reserve SS'+(Number(host.stage)+1)+' for this phone and save the driver order for offline timing?'))host.verifySelectedVisit();
   });
-  verify.id='verifyVisit';verify.hidden=true;$('araStatus').after(verify);
+
  }
  else {
   const small=matchMedia('(max-width:800px), (max-width:960px) and (pointer:coarse) and (max-height:540px)');

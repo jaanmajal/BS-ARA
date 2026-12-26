@@ -1237,11 +1237,36 @@ body.marshal-view #marshalConnectionFields #publicResultsLink {display:none!impo
 .race-modal-time-value,.race-modal-total-value {font-variant-numeric:tabular-nums}
 @media(max-width:420px){.race-modal-totals{grid-template-columns:1fr 1.5fr}.race-modal-total-value{font-size:18px}}
 </style><link rel="stylesheet" href="mobile/app.css?v=4"><script defer src="mobile/app.js?v=4"></script>  <link rel="stylesheet" href="mobile/marshal-premium.css?v=1">
-</head><body class="marshal-view">
+<style>
+body.marshal-view #raceControlPanel .timer-selectors{grid-template-columns:minmax(0,1fr)!important}
+body.marshal-view #raceControlPanel .driver-only{margin:0!important}
+body.marshal-view #raceControlPanel .driver-only>div{padding:0;border:0}
+#visitState{padding:8px 10px;text-align:center;color:#ffcf78;background:#302818;font-size:13px;font-weight:750;border-radius:9px}
+#visitState[data-ok=true]{background:#0d3027;color:#91f3cb}
+#verifyVisit{width:100%;margin-top:6px;background:#2456ce;color:white;font-weight:800;min-height:46px}
+#verifyVisit[hidden],#visitState[hidden]{display:none!important}
+@media(max-width:800px),(max-width:960px) and (pointer:coarse) and (max-height:540px){
+ body.araMobile.marshal-view[data-ara-tab=Timer]{display:flex;flex-direction:column}
+ body.araMobile.marshal-view[data-ara-tab=Timer] #raceControlPanel{order:-1;margin-top:0!important;min-width:0}
+ body.araMobile.marshal-view[data-ara-tab=Timer] header{position:static!important}
+}
+</style></head><body class="marshal-view">
 <header><div class="brand"><img src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER" class="brand-logo"><div><h1>RC CRAWLER</h1><small>MARSHAL RACE CONTROL · POINT &amp; TIME ATTACK SYSTEM · TEC-ARTS CRAWLER</small></div></div><span class="pill" id="status">Local mode</span></header>
 <div id="marshalScoringFormatBanner" class="sync-health" role="status" style="margin:8px 0 12px">FORMAT: NOT SELECTED</div>
 <div id="syncHealth" class="sync-health offline" role="status" aria-live="polite">OFFLINE</div>
 <section class="card firebase-offline" id="raceControlPanel">
+<div class="row timer-selectors driver-only"><div><label for="driver">DRIVER</label><select id="driver"></select></div></div>
+
+<div class="marshal-clock-stage"><div class="marshal-clock-caption">RACE TIME · HH:MM:SS</div><div class="clock" id="clock">00:00:00</div></div>
+<div id="visitState" role="status" hidden></div>
+<div class="row buttons marshal-primary-controls"><button class="start" id="start">▶ START</button><button class="stop" id="stop" disabled>■ STOP</button></div>
+<div class="row marshal-outcome-controls"><button class="warn" id="dnf" disabled title="DNF">DNF</button><button class="dns-tab" id="markDns" type="button" title="DNS">DNS</button></div>
+<div class="row resume-row hidden" id="resumeRow"><button class="resume-run" id="resumeRun" type="button">↩ RESUME RUN</button></div>
+<div class="row confirm-stop-row hidden" id="confirmStopRow"><button class="confirm-stop" id="confirmStop" type="button">✓ CONFIRM FINISH TIME</button></div>
+<div class="row fault-restart-row hidden" id="faultRestartRow"><button class="fault-restart-button" id="faultRestartButton" type="button">↻ RETRY SAME RUN (60s)</button><span class="fault-restart-note" id="faultRestartNote">Available for 60 seconds after an accidental early STOP.</span></div>
+<div id="dnfProgressPanel" class="dnf-progress hidden"><strong>DNF RESULT DETAILS</strong><span class="pill" id="dnfProgressTotal">Total gates: 10</span><div class="row" id="dnfGateInputRow"><div><label for="dnfGatesCleared">Gates cleared</label><input id="dnfGatesCleared" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="Gates cleared"></div></div><div id="dnfProgressInfo" class="dnf-progress-info" aria-live="polite">Enter the number of gates cleared before saving DNF.</div></div>
+<div class="row buttons"><button class="primary save-result" id="saveResult" disabled>SAVE RESULT</button><span id="pendingStatus" class="muted">After STOP, check the finish time and penalties with the driver. Confirm the finish time, then select SAVE RESULT.</span></div>
+<div class="row timer-selectors ss-only"><div class="ss-field"><label for="stageSelect">SS</label><select id="stageSelect"></select></div></div>
 <div class="marshal-identity" id="marshalIdentityPanel">
   <div class="marshal-identity-head">
     <div class="marshal-identity-icon"><span aria-hidden="true">♙</span></div>
@@ -1261,17 +1286,12 @@ body.marshal-view #marshalConnectionFields #publicResultsLink {display:none!impo
 </div>
 <div class="marshal-control-head"><h2>MARSHAL RACE CONTROL</h2><span class="pill connection-indicator offline" id="connectionIndicator" role="status" title="Not connected to Firebase. Results may remain only on this device.">OFFLINE</span></div>
 
-<div id="araStatus"></div><div class="row timer-selectors"><div><label for="stageSelect">SS</label><select id="stageSelect"></select></div><div><label for="driver">DRIVER</label><select id="driver"></select></div></div>
-
-<div style="padding:8px 0"><div role="status" id="directStatus" style="font-size:14px;margin-bottom:6px"></div><button id="directRetry" type="button" style="width:100%;min-height:44px">Reconnect Marshal</button></div>
+<div id="araStatus"></div><div style="padding:8px 0"><div role="status" id="directStatus" style="font-size:14px;margin-bottom:6px"></div><button id="directRetry" type="button" style="width:100%;min-height:44px">Reconnect Marshal</button></div>
 <div id="runInfo" class="muted">Ready</div>
 <div id="bs28CatchupAssignments" class="bs28-catchup-banner" style="display:none" role="status" aria-live="polite"></div>
 <div id="bs28AssignmentNotice" role="status" aria-live="polite" style="display:none;padding:10px 12px;margin:9px 0;border:1px solid #3cbb83;border-radius:10px;background:#113426;color:#d1ffe5;font-weight:700"></div>
 <div id="bs28DrawPendingNotice" role="status" aria-live="polite" style="display:none;padding:10px 12px;margin:9px 0;border:1px solid #d49b3c;border-radius:10px;background:#332710;color:#ffe1a6;font-weight:750"></div>
 <div id="nextDriverReady" class="next-driver-ready hidden" role="status" aria-live="polite" aria-atomic="true"><span class="next-driver-icon" aria-hidden="true">📣</span><div class="next-driver-text"><span class="next-driver-kicker">NEXT DRIVER</span><strong id="nextDriverReadyName">—</strong><small id="nextDriverReadyMeta">Suggested next driver in the saved SS order</small></div></div>
-<div class="marshal-clock-stage"><div class="marshal-clock-caption">RACE TIME · HH:MM:SS</div><div class="clock" id="clock">00:00:00</div></div>
-<div class="row buttons marshal-primary-controls"><button class="start" id="start">▶ START</button><button class="stop" id="stop" disabled>■ STOP</button></div>
-<div class="row marshal-outcome-controls"><button class="warn" id="dnf" disabled title="DNF">DNF</button><button class="dns-tab" id="markDns" type="button" title="DNS">DNS</button></div>
 <div class="marshal-manual-row">
   <div class="marshal-alarm-control"><button id="enableAlarm" class="alarm-icon alarm-enabled" title="Alarm" aria-label="Alarm" aria-pressed="true">🔊</button><span id="alarmStatus" class="muted alarm-on">ALARM TEST</span></div>
   <div class="marshal-manual-time"><label for="manualTime">Manual time (HH:MM:SS)</label><input id="manualTime" type="text" placeholder="HH:MM:SS" inputmode="numeric" aria-describedby="manualTimeHelp" autocomplete="off" enterkeyhint="done"><small id="manualTimeHelp">Type 011500 for 01:15:00 (1 hour 15 minutes).</small></div>
@@ -1279,11 +1299,6 @@ body.marshal-view #marshalConnectionFields #publicResultsLink {display:none!impo
 </div>
 <div id="manualStatusMessage" class="muted" aria-live="polite"></div>
 <div id="wakeState" class="wake-state">Screen wake lock activates during timing where supported.</div>
-<div class="row resume-row hidden" id="resumeRow"><button class="resume-run" id="resumeRun" type="button">↩ RESUME RUN</button></div>
-<div class="row confirm-stop-row hidden" id="confirmStopRow"><button class="confirm-stop" id="confirmStop" type="button">✓ CONFIRM FINISH TIME</button></div>
-<div class="row fault-restart-row hidden" id="faultRestartRow"><button class="fault-restart-button" id="faultRestartButton" type="button">↻ RETRY SAME RUN (60s)</button><span class="fault-restart-note" id="faultRestartNote">Available for 60 seconds after an accidental early STOP.</span></div>
-<div id="dnfProgressPanel" class="dnf-progress hidden"><strong>DNF RESULT DETAILS</strong><span class="pill" id="dnfProgressTotal">Total gates: 10</span><div class="row" id="dnfGateInputRow"><div><label for="dnfGatesCleared">Gates cleared</label><input id="dnfGatesCleared" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="Gates cleared"></div></div><div id="dnfProgressInfo" class="dnf-progress-info" aria-live="polite">Enter the number of gates cleared before saving DNF.</div></div>
-<div class="row buttons"><button class="primary save-result" id="saveResult" disabled>SAVE RESULT</button><span id="pendingStatus" class="muted">After STOP, check the finish time and penalties with the driver. Confirm the finish time, then select SAVE RESULT.</span></div>
 <div id="saveResultFeedback" class="save-result-feedback" role="status" aria-live="polite"></div>
 
 <div class="penalty-quick-wrap"><div class="flex"><strong>PENALTIES</strong><span class="pill" id="penaltyTapTotal">0 taps</span></div><div id="penaltyCounterDriver" class="muted penalty-note">No driver selected.</div><div id="penaltyCounters" class="penalty-counter-grid"><div class="muted">NO PENALTY TYPES</div></div><div id="penaltyCounterSummary" class="ok penalty-counter-summary">Total taps: 0 • Point deduction: 0 pts</div><div id="quickPenaltyStatus" class="quick-status" aria-live="polite"></div></div>
@@ -1383,7 +1398,7 @@ body.marshal-view #marshalConnectionFields #publicResultsLink {display:none!impo
   if(syncMsg)host.appendChild(syncMsg);
 })();
 </script>
-<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=spark2"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=3"></script><script src="mobile/marshal-reservations.js?v=4"></script><script src="mobile/spark-engine.js?v=spark2"></script><script src="mobile/spark-db.js?v=spark2"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
+<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=timer3"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=3"></script><script src="mobile/marshal-reservations.js?v=4"></script><script src="mobile/spark-engine.js?v=spark2"></script><script src="mobile/spark-db.js?v=spark2"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
 (()=>{'use strict';
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
 function hideConnectionToast(){if(connectionToastTimer){clearTimeout(connectionToastTimer);connectionToastTimer=null}if(connectionToastNode){connectionToastNode.classList.remove('visible');const old=connectionToastNode;setTimeout(()=>old.remove(),220);connectionToastNode=null}}
@@ -1933,13 +1948,48 @@ function queueDurable(id,s,r){
  if(!pending.some(x=>queueEventId(x)===activeEventId()&&x.path===path))enqueue(path,r);
  return {queued:true};
 }
+let checkedVisit=null,visitRead=0;
+function planBReady(){
+ if(!window.RaceOps?.modeB())return true;
+ return !!(checkedVisit&&marshalSessionVerified&&!marshalAccessRevoked&&!expiredMarshal()&&
+  BSARA_MARSHAL_RESERVATIONS.valid(checkedVisit,activeEventId(),Number(stage),auth?.currentUser?.uid,marshalSessionId,String(selected()),data));
+}
+function showVisit(){
+ const box=$('visitState'),verify=$('verifyVisit');
+ if(!box||!verify)return;
+ const show=window.RaceOps?.modeB()&&!running&&!pendingRun&&!!selected()&&!result(selected(),stage);
+ const ok=planBReady(),live=navigator.onLine&&online&&connectedToServer&&marshalSessionVerified&&!marshalAccessRevoked;
+ box.hidden=!show;verify.hidden=!show||ok;
+ if(!show)return;
+ const ss='SS'+(Number(stage)+1);
+ box.dataset.ok=String(ok);
+ box.textContent='PLAN B · '+ss+' · '+(ok?(live?'READY FOR OFFLINE':'OFFLINE · READY'):(live?'Verify this SS before leaving base':'Reconnect at base to verify this SS'));
+ verify.disabled=!live||!!verifyingVisit;
+ verify.textContent=verifyingVisit?'Checking assignment…':'Verify '+ss+' for offline timing';
+ if(!ok){
+  for(const k of ['start','markDns','prepareManual'])$(k).disabled=true;
+  if($('runInfo').textContent.endsWith(' · READY'))$('runInfo').textContent=ss+' · VERIFY SS';
+ }
+}
+let verifyingVisit=false;
+async function verifySelectedVisit(){
+ if(verifyingVisit||running||pendingRun||!window.RaceOps?.modeB())return;
+ verifyingVisit=true;showVisit();
+ try{await RaceOps.downloadVisit();await outboxStatus();if(!planBReady())throw Error('Check SS and driver before going offline.')}
+ catch(e){alert(e.message)}
+ finally{verifyingVisit=false;showVisit()}
+}
 async function outboxStatus(){
  if(!marshalLinkMode||!window.BSARA_OFFLINE_STORE)return;
- const eid=activeEventId(),rows=await BSARA_OFFLINE_STORE.listAll(eid);
+ const serial=++visitRead,eid=activeEventId(),rows=await BSARA_OFFLINE_STORE.listAll(eid);
  const si=Number(stage),v=window.BSARA_MARSHAL_RESERVATIONS_ENABLED?await BSARA_OFFLINE_STORE.getReservation(eid,si):null;
  if(eid!==activeEventId()||si!==Number(stage))return;
  const shown=rows.filter(x=>x.stageIndex===si&&(v?x.reservationId===v.reservationId:x.epoch===String(data.raceResetId||'')));
- if($('verifyVisit'))$('verifyVisit').hidden=!window.RaceOps?.modeB()||!!v||!!running||!!pendingRun;
+ if(serial!==visitRead)return;
+ const prior=checkedVisit;
+ checkedVisit=v;
+ if((prior?.reservationId!==v?.reservationId)&&!running&&!pendingRun)render();
+ showVisit();
  BSARA_FLOW.render($('araStatus'),{plan:window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'B':'A',stage:si,group:v?.groupId||bs28Plan()?.stageOwners?.['SS'+(si+1)]||'',online:!!(navigator.onLine&&online&&connectedToServer&&marshalSessionVerified&&!marshalAccessRevoked),current:running||pendingRun,reserved:!!v,roster:v?Object.keys(v.drivers):pendingStageDriverIds(si),flight:shown.find(x=>x.id===replaying)?.runId,rows:shown.map(x=>({...x,verified:!!x.receipt?.verified}))});
  if(eid!==activeEventId())return;
  let bar=$('durableStatus');
@@ -2037,7 +2087,7 @@ window.addEventListener('load',()=>{if(!marshalLinkMode)return;
  }
  outboxStatus().catch(e=>setMsg(e.message,true));
  let last='';
- setInterval(()=>{const signature=[activeEventId(),stage,connectedToServer,navigator.onLine,marshalSessionVerified,!!running,!!pendingRun,flushing].join('|');if(last!==signature){last=signature;outboxStatus().catch(console.warn)}},800);
+ setInterval(()=>{const signature=[activeEventId(),stage,selected(),window.RaceOps?.modeB(),connectedToServer,navigator.onLine,marshalSessionVerified,!!running,!!pendingRun,flushing].join('|');if(last!==signature){last=signature;outboxStatus().catch(console.warn)}},800);
  setInterval(()=>{if((retryWanted||window.BSARA_MARSHAL_RESERVATIONS_ENABLED)&&connectedToServer&&!flushing&&!running&&!savingResult&&!pendingRun&&!bs28Starting)flushPending().catch(e=>setMsg(e.message,true))},12000);
 });
 function flushPending(){const owner=activeEventId(),bound=dbRef;return serial(()=>sameEvent(owner,bound)?flushOne(owner,bound):undefined)}
@@ -2303,7 +2353,7 @@ function render(){
  if(running){$('runInfo').textContent=`SS${running.s+1} · ${data.drivers[running.id]?.name||'DRIVER'} · RUNNING`;}
  else if(pendingRun){$('runInfo').textContent=`SS${pendingRun.s+1} · ${data.drivers[pendingRun.id]?.name||'DRIVER'} · PENDING RESULT`;}
  else if(!id){$('runInfo').textContent=drivers.length?`SS${stage+1} · ALL RESULTS SAVED`:'NO DRIVERS';}
- else{$('runInfo').textContent=`SS${stage+1} · ${data.drivers[id]?.name||'DRIVER'} · ${!r?'READY':r.status==='finish'?'SAVED · '+fmt(r.ms):r.status.toUpperCase()}`;}
+ else{$('runInfo').textContent=`SS${stage+1} · ${data.drivers[id]?.name||'DRIVER'} · ${!r?(planBReady()?'READY':'VERIFY SS'):r.status==='finish'?'SAVED · '+fmt(r.ms):r.status.toUpperCase()}`;}
  $('start').disabled=blocked||!id||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('stop').disabled=!running||!!pendingRun;$('dnf').disabled=!running||!!pendingRun||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('markDns').disabled=blocked||!id||!!result(id,stage)||!BS28_SCORING.normalizeFormat(data.scoringFormat);const needsStopConfirm=!!(pendingRun&&(pendingRun.requiresStopConfirmation||pendingRun.source==='timer')&&!pendingRun.confirmed);$('resumeRow').classList.toggle('hidden',!(pendingRun&&pendingRun.source==='timer'&&pendingRun.status==='finish'&&!pendingRun.confirmed));$('resumeRun').disabled=!(pendingRun&&pendingRun.source==='timer'&&pendingRun.status==='finish'&&!pendingRun.confirmed);$('confirmStopRow').classList.toggle('hidden',!needsStopConfirm);$('confirmStop').disabled=!needsStopConfirm;const faultRestartVisible=!!(pendingRun&&pendingRun.source==='timer'&&pendingRun.restartEligible&&Number(pendingRun.restartExpiresAt)>Date.now());$('faultRestartRow').classList.toggle('hidden',!faultRestartVisible);$('faultRestartButton').disabled=!faultRestartVisible;if(faultRestartVisible){const seconds=Math.max(0,Math.ceil((pendingRun.restartExpiresAt-Date.now())/1000));$('faultRestartButton').textContent='↻ RETRY SAME RUN ('+seconds+'s)';} $('saveResult').disabled=!pendingRun||savingResult||!BS28_SCORING.normalizeFormat(data.scoringFormat)||((pendingRun.requiresStopConfirmation||pendingRun.source==='timer')&&!pendingRun.confirmed);$('prepareManual').disabled=!!running||!id||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('prepareManual').title=pendingRun?'Update pending finish time for review':'Prepare manual finish time for review';$('prepareManual').setAttribute('aria-label',pendingRun?'Update pending finish time for review':'Prepare manual finish time for review');$('add').disabled=blocked;
  $('pendingStatus').textContent='';
  $('manualStatusMessage').textContent=pendingRun?`PENDING · ${fmt(pendingRun.ms||0)}`:'';
@@ -2312,7 +2362,7 @@ function render(){
  const stageCell=(driverId,s,rr)=>{if(!rr)return '<td>-</td>';const p=stagePoints(driverId,s),deduction=penaltyPointDeductions(driverId,s),score=scoreDisplay(p),penalty=penaltyDisplay(deduction),bonus=BS28_SCORING.isSorrca(data.scoringFormat)&&rr.status==='finish'?BS28_SCORING.bonusGateCount(appliedPenalties(driverId,s)):0,bonusText=bonus?' · −'+(bonus*10)+' bonus pts':'';if(rr.status==='dnf'){const total=Number(rr.totalGates)||gateTotalForStage(s),progress=rr.gatesCleared===undefined||rr.gatesCleared===null?'Gate progress not recorded':`${rr.gatesCleared}/${total} gates`;return `<td class="error">DNF<br><small>${progress}</small><small>${score}${BS28_SCORING.isPureTimeAttack(data.scoringFormat)&&penalty?' · '+penalty:''}</small></td>`}if(rr.status==='dns')return `<td class="error">DNS<br><small>${score}</small></td>`;const raw=rawElapsedMs(driverId,s,rr);return `<td title="Raw elapsed time ${fmt(rr.ms)}; ${penalty||'no penalty'}">${fmt(raw)}<br><small>${score}${penalty?' · '+penalty:''}${bonusText}</small></td>`}
  $('board').innerHTML=entries.map((e,i)=>{const late=data.lateEntries?.[e.id],rank=BS28_SCORING.overallRank(entries,i,data.scoringFormat),total=BS28_SCORING.isPureTimeAttack(data.scoringFormat)?fmt(e.total):e.total;return `<tr><td>${rank}</td><td>#${escape(e.d.num)} ${escape(e.d.name)}${late?` <span class="late-entry-badge">LATE ENTRY · SS${Number(late.targetStage)+1}</span>`:''}</td>${e.rs.map((rr,s)=>stageCell(e.id,s,rr)).join('')}<td><strong>${total}</strong></td><td>${e.status}</td></tr>`}).join('');
  $('count').textContent=entries.length+' drivers';const totalSlots=entries.length*data.cutoffs.length;const finished=entries.reduce((n,e)=>n+e.rs.filter(r=>r?.status==='finish').length,0);const dnfs=entries.reduce((n,e)=>n+e.rs.filter(r=>r?.status==='dnf').length,0);const dnss=entries.reduce((n,e)=>n+e.rs.filter(r=>r?.status==='dns').length,0);$('raceProgress').textContent='Progress: '+finished+' finished · '+dnfs+' DNF · '+dnss+' DNS · '+(totalSlots-finished-dnfs-dnss)+' pending';
- renderPenaltySection();renderPenaltyCounters();updateDnfProgressUI();renderCorrectionPenaltyControls();updateCorrectionInfo();if(!running){const hasRegisteredDrivers=Object.keys(data.drivers||{}).length>0;if(!pendingRun&&!hasRegisteredDrivers)localStorage.setItem(lastClockKey,'0');const displayMs=pendingRun?pendingRun.ms:(hasRegisteredDrivers?Number(localStorage.getItem(lastClockKey)||0):0);$('clock').textContent=fmt(displayMs)}refreshAdmin();updateConnectionIndicator();
+ renderPenaltySection();renderPenaltyCounters();updateDnfProgressUI();renderCorrectionPenaltyControls();updateCorrectionInfo();if(!running){const hasRegisteredDrivers=Object.keys(data.drivers||{}).length>0;if(!pendingRun&&!hasRegisteredDrivers)localStorage.setItem(lastClockKey,'0');const displayMs=pendingRun?pendingRun.ms:(hasRegisteredDrivers?Number(localStorage.getItem(lastClockKey)||0):0);$('clock').textContent=fmt(displayMs)}refreshAdmin();updateConnectionIndicator();showVisit();
 }
 function renderStageSetupRows(){const host=$('stageSetupRows');if(!host)return;host.innerHTML=data.cutoffs.map((cutoffMs,s)=>`<div class="stage-setup-row"><div class="stage-card-label">SS ${s+1}</div><div class="stage-setup-field"><label for="stageCutoff-${s}">DNF cutoff (minutes only · admin protected)</label><input id="stageCutoff-${s}" class="stage-cutoff-input" data-stage="${s}" type="number" min="1" max="999" step="1" value="${Math.ceil((Number(cutoffMs)||600000)/60000)}" inputmode="numeric"></div><div class="stage-setup-field"><label for="stageGate-${s}">Total gate markers for this SS (admin protected)</label><input id="stageGate-${s}" class="stage-gate-input" data-stage="${s}" type="number" min="1" max="999" step="1" value="${gateTotalForStage(s)}" inputmode="numeric"></div></div>`).join('');document.querySelectorAll('#stageSetupRows input').forEach(el=>el.disabled=!isUnlocked()||!!running||!!pendingRun)}
 function registrationDriversSorted(){return Object.entries(data.drivers||{}).sort((a,b)=>String(a[1]?.num??'').localeCompare(String(b[1]?.num??''),undefined,{numeric:true})||String(a[1]?.name??'').localeCompare(String(b[1]?.name??'')))}
@@ -3297,11 +3347,12 @@ function bs28RenderMarshal(){
   const driverId=selected();
   const validDriver=!!(driverId&&data.drivers?.[driverId]&&!marshalStageSaved(driverId,stage));
   const validFormat=!!BS28_SCORING.normalizeFormat(data.scoringFormat);
-  const startReady=!!(canStart&&validDriver&&validFormat&&!savingResult);
+  const startReady=!!(planBReady()&&canStart&&validDriver&&validFormat&&!savingResult);
   $('start').disabled=!startReady;
   $('markDns').disabled=!startReady||!!result(driverId,stage);
   $('prepareManual').disabled=!startReady;
  }
+ showVisit();
  if(!canStart&&ready&&!running&&!pendingRun)$('runInfo').textContent=directProblem()||('Check that '+current+' is open and assigned to your group.');
  const host=$('bs28RunningOrder');if(host){
   const savedDraw=ready?plan.orders?.[stageGroupId]?.[current]:null;
@@ -3459,7 +3510,7 @@ async function bs28ValidateStart(id,si){
   try{
    const eid=activeEventId(),st=bs28Core.ss(si),plan=bs28Plan(),groupId=plan?.stageOwners?.[st],group=plan?.groups?.[groupId],draw=plan?.orders?.[groupId]?.[st],order=Array.isArray(draw?.order)?draw.order.map(String):Object.values(draw?.order||{}).map(String);
    const reservation=await window.BSARA_OFFLINE_STORE.getReservation(eid,si);
-   if(!window.BSARA_MARSHAL_RESERVATIONS_ENABLED||marshalAccessRevoked||!marshalSessionVerified||!auth?.currentUser?.uid||!reservation||!BSARA_REPLAY.sameVisit({...reservation,driverId:String(id)},data)||reservation.authUid!==String(auth.currentUser.uid)||reservation.sessionId!==String(marshalSessionId)||reservation.drivers?.[String(id)]!==true)throw Error('No matching pre-authorised SS reservation is stored on this phone.');
+   if(!window.BSARA_MARSHAL_RESERVATIONS_ENABLED||marshalAccessRevoked||!marshalSessionVerified||!auth?.currentUser?.uid||!reservation||!BSARA_REPLAY.sameVisit({...reservation,driverId:String(id)},data)||reservation.authUid!==String(auth.currentUser.uid)||reservation.sessionId!==String(marshalSessionId)||reservation.drivers?.[String(id)]!==true)throw Error('Reconnect at base, select the assigned SS and tap Verify SS before going offline');
    if(!plan?.enabled||plan.phase!=='RACING'||!plan.stages?.[st]?.included||!plan.stages[st].open||plan.stages[st].cancelled||!group||group.currentStage!==st||!['READY','RACING'].includes(group.status)||!bs28Core.memberIds(group.members).includes(String(id))||!order.includes(String(id)))throw Error('The cached Group Rotation assignment does not authorise this driver for '+st+'.');
    if(result(String(id),Number(si)))throw Error('This driver already has a local result for '+st+'.');
    const activeCatchup=plan.groups?.['C'+id];
@@ -3721,7 +3772,7 @@ function directProblem(){
 function directStatus(){
  const info=$('directStatus'),retry=$('directRetry');
  const problem=directProblem();
- const msg=directChecking?'Checking Firebase…':directHint||problem||'Connected to Firebase • Main Control may be offline.';
+ const msg=window.RaceOps?.modeB()&&planBReady()&&problem&&!navigator.onLine?'SS verified. Continue offline and reconnect to sync.':directChecking?'Checking Firebase…':directHint||problem||'Connected to Firebase • Main Control may be offline.';
  if(info.textContent!==msg)info.textContent=msg;
  info.style.color=directHint||problem?'#ffcf88':'#86efbc';
  retry.disabled=!!(directChecking||connecting||!marshalLinkMode||!marshalLinkToken||marshalAccessRevoked||navigator.onLine===false||savingResult);
@@ -3763,8 +3814,30 @@ function directResume(){
  directHint='';directStatus();
  if(!document.hidden&&navigator.onLine!==false&&(!online||!connectedToServer))void directRetry(true);
 }
-window.addEventListener('online',directResume);
-window.addEventListener('offline',()=>{directHint='';directStatus()});
+let pausedMarshalDb=null;
+window.addEventListener('online',()=>{
+ if(pausedMarshalDb){
+  if(online&&app&&pausedMarshalDb===app.database())pausedMarshalDb.goOnline();
+  pausedMarshalDb=null;
+ }
+ directResume();
+ // A brief network flap can leave the SDK waiting on a dead socket.
+ // Restart only this idle Marshal connection, never an active run or write.
+ const bound=dbRef,eid=activeEventId();
+ setTimeout(()=>{
+  if(!marshalLinkMode||!window.RaceOps?.modeB()||!online||!navigator.onLine||connectedToServer||
+    !app||!bound||!sameEvent(eid,bound)||marshalAccessRevoked||running||pendingRun||savingResult||
+    bs28Starting||bs28Submitting||verifyingVisit||flushing||replaying||localStageLock)return;
+  const db=app.database();db.goOffline();db.goOnline();
+ },1800);
+});
+window.addEventListener('offline',()=>{
+ directHint='';directStatus();showVisit();
+ if(marshalLinkMode&&window.RaceOps?.modeB()&&app&&online&&!running&&!pendingRun&&!savingResult&&
+   !flushing&&!replaying&&!bs28Starting&&!bs28Submitting&&!verifyingVisit&&!localStageLock&&!planBReady()){
+  pausedMarshalDb=app.database();pausedMarshalDb.goOffline();
+ }
+});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)directResume()});
 directStatus();setInterval(directStatus,2500);
 
@@ -3782,6 +3855,7 @@ window.installRaceOps({phone:true,storageKey:key,
  get bs28Plan(){return bs28Plan},
  get marshalSessionId(){return marshalSessionId},
  get outboxStatus(){return outboxStatus},
+ get verifySelectedVisit(){return verifySelectedVisit},
  get verifyMarshalSessionOnline(){return verifyMarshalSessionOnline},
  get stage(){return stage},
  get selected(){return selected},
