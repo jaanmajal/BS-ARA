@@ -359,19 +359,30 @@ body:not(.results-hidden) #resultsVisibilityNotice{display:none}
 .score-explanation section>div{display:flex;gap:.75rem;justify-content:space-between;font-size:.85rem;margin:.35rem 0}
 .score-explanation section b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .score-explanation section>div:last-child{color:var(--yellow)}
-</style><style>.pending-list li{display:flex;align-items:center;gap:.5rem}.pending-list .pending-driver{flex:1;min-width:0}.pending-list .status-badge{flex-shrink:0}</style></head>
+</style><style>.pending-list li{display:flex;align-items:center;gap:.5rem}.pending-list .pending-driver{flex:1;min-width:0}.pending-list .status-badge{flex-shrink:0}</style><style>
+.hero .hero-copy,.hero .hero-brand-copy{min-width:0;overflow-wrap:anywhere}
+.hero .event-when{font-size:clamp(14px,1.4vw,20px);line-height:1.4;letter-spacing:0;color:#fff;margin:9px 0 0;text-transform:none}
+#eventPoster{border:0;padding:0;cursor:zoom-in;flex:0 0 28%;max-width:270px;background:transparent}
+#eventPoster img{display:block;width:100%;max-height:180px;object-fit:contain;border-radius:8px}
+#posterViewer{background:#101217;color:white;border:1px solid #49494c;padding:10px;border-radius:12px;max-width:94vw}
+#posterViewer::backdrop{background:#000d}
+#posterViewer img{display:block;max-height:76vh;max-width:85vw;object-fit:contain}
+#posterViewer button{display:block;margin:0 0 8px auto;color:white;background:#34363b;padding:10px 16px;border:0;border-radius:7px;cursor:pointer}
+@media(max-width:700px){.hero.with-poster .hero-brand-lockup{flex-direction:column;align-items:stretch}#eventPoster{max-width:none;flex:auto;width:100%}#eventPoster img{max-height:34vh}.hero .meta-chip strong{overflow-wrap:anywhere}}
+</style></head>
 <body class="results-hidden">
 <main class="shell" id="resultsShell">
   <header class="hero">
     <div class="hero-copy">
-      <div class="hero-brand-lockup"><img class="hero-brand-logo" src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER"><div class="hero-brand-copy"><div class="event-kicker">SABAH RC CRAWLER COMPETITION</div>
+      <div class="hero-brand-lockup"><button type="button" id="eventPoster" hidden aria-label="Enlarge event poster"><img alt="Event poster" referrerpolicy="no-referrer"></button><img class="hero-brand-logo" src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER"><div class="hero-brand-copy"><div class="event-kicker">SABAH RC CRAWLER COMPETITION</div>
       <h1>RC CRAWLER <span>POINT &amp; TIME ATTACK SYSTEM</span></h1>
       <p class="hero-sub">Official timing · Scoring · Live competition results</p></div></div>
     </div>
     <div class="event-meta" aria-label="Firebase event information">
-      <div class="meta-chip"><span class="symbol">⌁</span><div><small>FIREBASE EVENT ID</small><strong id="eventMetaId">—</strong></div></div>
+      <div class="meta-chip"><span class="symbol">⌁</span><div><small>EVENT ID</small><strong id="eventMetaId">—</strong></div></div>
     </div>
   </header>
+  <dialog id="posterViewer" aria-label="Event poster"><form method="dialog"><button>Close ×</button></form><img alt="Full event poster" referrerpolicy="no-referrer"></dialog>
   <div id="resultsScoringFormatBanner" class="scoring-format-banner pending" role="status" aria-live="polite">SCORING FORMAT: LOADING…</div>
 
   <section class="toolbar" aria-label="Results controls">
@@ -427,7 +438,7 @@ body:not(.results-hidden) #resultsVisibilityNotice{display:none}
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
-<script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script>
+<script src="v30/config.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
@@ -664,8 +675,45 @@ $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-view]');i
 $('search').addEventListener('input',renderTable);$('statusFilter').addEventListener('change',renderTable);$('sortBy').addEventListener('change',renderTable);
 $('board').addEventListener('click',e=>{const tr=e.target.closest('tr[data-driver-id]');if(!tr)return;openResult(tr.dataset.driverId)});$('mobileBoard').addEventListener('click',e=>{const card=e.target.closest('[data-driver-id]');if(!card)return;openResult(card.dataset.driverId)});$('mobileBoard').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const card=e.target.closest('[data-driver-id]');if(!card)return;e.preventDefault();openResult(card.dataset.driverId)});
 $('board').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const tr=e.target.closest('tr[data-driver-id]');if(!tr)return;e.preventDefault();openResult(tr.dataset.driverId)});
+let eventSetup={},publishedAd=null;
+function renderEventHeader(){
+ const hero=document.querySelector('.hero'),ad=publishedAd||{};
+ const name=ad.name||eventSetup.eventName, date=ad.date||eventSetup.eventDate;
+ if(!name)return;
+ hero.querySelector('.event-kicker').textContent='RC CRAWLER • LIVE RESULTS';
+ hero.querySelector('h1').textContent=name;
+ document.title=name+' | Results';
+ const when=hero.querySelector('.hero-sub');
+ when.classList.add('event-when');
+ when.textContent=[date,ad.venue].filter(Boolean).join(' · ');
+ when.hidden=!when.textContent;
+}
+async function loadEventAd(){
+ const endpoint=window.BSARA_ENDPOINT;
+ if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint)||!/^[A-Za-z0-9-]{1,80}$/.test(eventId))return;
+ try{
+   const response=await fetch(endpoint,{method:'POST',credentials:'omit',body:JSON.stringify({action:'view',event:eventId})});
+   const ad=(await response.json()).result?.c;
+   if(!ad?.name)return;
+   publishedAd={name:ad.name,date:ad.date,venue:ad.venue};renderEventHeader();
+   if(typeof ad.banner!=='string'||!/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+=*$|^https:\/\//.test(ad.banner))return;
+   const poster=$('eventPoster'),img=poster.querySelector('img'),viewer=$('posterViewer');
+   img.onload=()=>{
+     const hero=poster.closest('.hero');
+     hero.classList.add('with-poster');
+     hero.querySelector('.hero-brand-logo').style.display='none';
+     poster.hidden=false;
+   };
+   poster.onclick=()=>{viewer.querySelector('img').src=img.src;viewer.showModal()};
+   img.src=ad.banner;
+ }catch(_){/* Registration can be offline while timing stays live. */}
+}
+loadEventAd();
 function receiveEvent(snap){
- data=normalizeData(snap.val());lastDataAt=snap.exists()?new Date():null;
+ const value=snap.val();
+ eventSetup={eventName:value?.eventName,eventDate:value?.eventDate};
+ renderEventHeader();
+ data=normalizeData(value);lastDataAt=snap.exists()?new Date():null;
  if(snap.exists())$('message').classList.add('hidden');
  else showMessage('No event data for '+eventId+'.');
  render();setConnection(connected?'online':'offline',connected?'Live event updates enabled':'Waiting to reconnect');
