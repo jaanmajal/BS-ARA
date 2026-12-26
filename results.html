@@ -693,16 +693,40 @@ function renderEventHeader(){
  when.textContent=[date,ad.venue].filter(Boolean).join(' · ');
  when.hidden=!when.textContent;
 }
-async function loadEventAd(){
+const posterKey='bsara-public-header-1:'+eventId;
+let fetchingAd=false;
+async function loadEventAd(force=false){
  const endpoint=window.BSARA_ENDPOINT;
  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint)||!/^[A-Za-z0-9-]{1,80}$/.test(eventId))return;
  try{
-   const response=await fetch(endpoint,{method:'POST',credentials:'omit',body:JSON.stringify({action:'view',event:eventId})});
-   const ad=(await response.json()).result?.c;
+   if(fetchingAd)return;
+   let cached;
+   try{cached=JSON.parse(sessionStorage.getItem(posterKey))}catch{}
+   let ad;
+   if(!force&&cached?.until>Date.now())ad=cached.ad;
+   else{
+     fetchingAd=true;
+     try{
+       const response=await fetch(endpoint,{method:'POST',credentials:'omit',priority:'low',body:JSON.stringify({action:'view',event:eventId,part:'poster'})});
+       const data=(await response.json()).result;
+       ad=data?.c;
+       if(ad?.name){
+         const {name,date,venue,banner}=ad;
+         try{sessionStorage.setItem(posterKey,JSON.stringify({until:Date.now()+300000,version:data.version,ad:{name,date,venue,banner}}))}catch{}
+       }
+     }finally{fetchingAd=false}
+   }
    if(!ad?.name)return;
    publishedAd={name:ad.name,date:ad.date,venue:ad.venue};renderEventHeader();
-   if(typeof ad.banner!=='string'||!/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+=*$|^https:\/\//.test(ad.banner))return;
+   const hero=document.querySelector('.hero');
+   const resetPoster=()=>{
+     hero.classList.remove('with-poster');
+     hero.querySelector('.hero-brand-logo').style.display='';
+     $('eventPoster').hidden=true;
+   };
+   if(typeof ad.banner!=='string'||!/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+=*$|^https:\/\//.test(ad.banner))return resetPoster();
    const poster=$('eventPoster'),img=poster.querySelector('img'),viewer=$('posterViewer');
+   img.decoding="async";img.onerror=resetPoster;
    img.onload=()=>{
      const hero=poster.closest('.hero');
      hero.classList.add('with-poster');
@@ -710,10 +734,11 @@ async function loadEventAd(){
      poster.hidden=false;
    };
    poster.onclick=()=>{viewer.querySelector('img').src=img.src;viewer.showModal()};
-   img.src=ad.banner;
+   if(img.getAttribute('src')!==ad.banner)img.src=ad.banner;
  }catch(_){/* Registration can be offline while timing stays live. */}
 }
-loadEventAd();
+// Give timing and the initial leaderboard priority on a cold load.
+setTimeout(()=>loadEventAd(),0);
 function receiveEvent(snap){
  const value=snap.val();
  eventSetup={eventName:value?.eventName,eventDate:value?.eventDate};
@@ -728,6 +753,7 @@ function readError(error){
  setConnection('error','Event data unavailable');showMessage(error.message);
 }
 $('refresh').addEventListener('click',async()=>{
+ loadEventAd(true);
  if(!dbRef)return showMessage('Firebase is not configured.');
  try{receiveEvent(await dbRef.once('value'));}catch(e){readError(e)}
 });
