@@ -1236,7 +1236,7 @@ body.marshal-view #marshalConnectionFields #publicResultsLink {display:none!impo
 <style>
 .race-modal-time-value,.race-modal-total-value {font-variant-numeric:tabular-nums}
 @media(max-width:420px){.race-modal-totals{grid-template-columns:1fr 1.5fr}.race-modal-total-value{font-size:18px}}
-</style><link rel="stylesheet" href="mobile/app.css?v=1"><script defer src="mobile/app.js?v=1"></script></head><body class="marshal-view">
+</style><link rel="stylesheet" href="mobile/app.css?v=1"><script defer src="mobile/app.js?v=2"></script></head><body class="marshal-view">
 <header><div class="brand"><img src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER" class="brand-logo"><div><h1>RC CRAWLER</h1><small>MARSHAL RACE CONTROL · POINT &amp; TIME ATTACK SYSTEM · TEC-ARTS CRAWLER</small></div></div><span class="pill" id="status">Local mode</span></header>
 <div id="marshalScoringFormatBanner" class="sync-health" role="status" style="margin:8px 0 12px">FORMAT: NOT SELECTED</div>
 <div id="syncHealth" class="sync-health offline" role="status" aria-live="polite">OFFLINE</div>
@@ -1733,6 +1733,7 @@ async function refreshFromServerIfSafe(id=activeEventId()){
  catch(e){setMsg('Live refresh failed: '+e.message,true)}
 }
 
+window.araSwitchBlocked=()=>!!(running||pendingRun||savingResult||flushing||pending.length||localStageLock?.runId);
 function showMarshalAccessBlocked(message){
  marshalAccessRevoked=true;
  marshalSessionVerified=false;
@@ -1751,6 +1752,7 @@ function showMarshalAccessBlocked(message){
   if(retry)retry.addEventListener('click',()=>{retry.disabled=true;retry.textContent='REFRESHING...';window.location.reload()});
  }
  overlay.style.display='flex';
+ window.dispatchEvent(new Event('ara-access-closed'));
  const msg=document.getElementById('marshalAccessBlockedMessage');
  if(msg)msg.textContent='Marshal link is closed for now. Contact organiser for clarification.';
  const retry=document.getElementById('marshalRetryAccess');if(retry){retry.disabled=false;retry.textContent='↻ RETRY'}

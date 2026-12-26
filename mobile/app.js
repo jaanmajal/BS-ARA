@@ -65,21 +65,41 @@ if(!marshal){
  phone.addEventListener('change',()=>{if(phone.matches)go(active)});
  show('Home');
 }else{
- const join=add('div','araJoin','<form><small>MARSHAL ACCESS</small><h2>Join your event</h2><label for="araLink">Paste the full Marshal link from Main Control</label><input id="araLink" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…" required><button type="submit">Open event →</button><p role="alert"></p></form>');
- if(!params.get('token')&&!params.has('event')){
-   $('marshalScoringFormatBanner').before(join);
-   join.onsubmit=e=>{
-     e.preventDefault();
-     try{
-       const url=new URL($('araLink').value.trim());
-       const q=url.searchParams;
-       if(url.origin!==location.origin||url.pathname!==location.pathname||url.username||url.password||q.get('marshal')!=='1'||!q.get('token')||!/^[a-zA-Z0-9-]{1,80}$/.test(q.get('event')||''))throw Error();
-       const dest=new URL(location.pathname,location.origin);
-       for(const key of ['event','marshal','token'])dest.searchParams.set(key,q.get(key));
-       location.replace(dest.href);
-     }catch{join.querySelector('[role=alert]').textContent='Use the full Marshal link copied by the organiser for this event.'}
-   };
+ const panel=$('marshalConnectionPanel');
+ const current=params.get('event');
+ const join=add('div','araJoin','<form><small>MARSHAL ACCESS</small><h2>'+(current?'Switch event':'Join your event')+'</h2><label for="araLink">Paste the full Marshal link from Main Control</label><input id="araLink" type="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste Marshal link here" required><button type="submit">Open event →</button><p role="alert"></p></form>');
+ join.style.cssText='margin:12px 0;padding:14px;text-align:left';
+ const launcher=!params.get('token')&&!current;
+ const mount=()=>panel.querySelector('summary').after(join);
+ if(launcher)$('marshalScoringFormatBanner').before(join);
+ else mount();
+ if(/; wv\)/.test(navigator.userAgent)&&current){
+   join.innerHTML='<small>SWITCH EVENT</small><p>In the Android APK, use Android Back → Event menu, then paste your new Marshal link.</p>';
  }
+ function closed(){
+   const overlay=$('marshalAccessBlocked');
+   if(!overlay)return;
+   const box=overlay.querySelector('.marshal-closed-modal');
+   if(box){box.style.maxHeight='90dvh';box.style.overflowY='auto';box.querySelector('.race-modal-actions').after(join)}
+ }
+ window.addEventListener('ara-access-closed',closed);
+ if($('marshalAccessBlocked'))closed();
+ join.onsubmit=e=>{
+   e.preventDefault();
+   const error=join.querySelector('[role=alert]');
+   try{
+     const url=new URL($('araLink').value.trim());
+     const q=url.searchParams;
+     if(url.origin!==location.origin||url.pathname!==location.pathname||url.username||url.password||q.get('marshal')!=='1'||!q.get('token')||!/^[a-zA-Z0-9-]{1,80}$/.test(q.get('event')||''))throw Error();
+     const dest=new URL(location.pathname,location.origin);
+     for(const key of ['event','marshal','token'])dest.searchParams.set(key,q.get(key));
+     if(window.araSwitchBlocked?.()!==false){
+       error.textContent='Finish the current run, save and sync all results, and check the stage lock before switching.';return;
+     }
+     if(current&&!confirm('Leave '+current+' and open '+q.get('event')+'?'))return;
+     location.replace(dest.href);
+   }catch{error.textContent='Use the full Marshal link copied by the organiser for this event.'}
+ };
  const areas={Timer:$('stageSelect').closest('.timer-selectors'),Penalties:$('penaltyCounters').parentElement,Groups:$('bs28MarshalPanel'),Event:$('marshalConnectionPanel')};
  const groupButton=nav.querySelector('[data-tab="Groups"]');
  const available=()=>{groupButton.disabled=getComputedStyle(areas.Groups).display==='none'};
@@ -93,11 +113,11 @@ if(!marshal){
    const past=time.getBoundingClientRect().bottom<0;
    mini.classList.toggle('visible',past);copy();
    let tab='Timer';
-   for(const [name,el] of Object.entries(areas))if(el.offsetHeight&&el.getBoundingClientRect().top<innerHeight*.37)tab=name;
+   for(const [name,el] of Object.entries(areas))if(el.offsetHeight&&el.getBoundingClientRect().top<Math.max(90,innerHeight*.37))tab=name;
    select(tab);
  };
  go=tab=>{
-   if(tab==='Event')areas.Event.open=true;
+   if(tab==='Event'){areas.Event.open=true;if(!join.isConnected||!join.closest('#marshalAccessBlocked'))mount();}
    if(tab==='Groups')$('bs28RotationDetails').open=true;
    const el=areas[tab];
    window.scrollTo({top:scrollY+el.getBoundingClientRect().top-(tab==='Timer'?10:65),behavior:'instant'});
