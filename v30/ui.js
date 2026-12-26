@@ -30,8 +30,8 @@ function start(root,event,control){
  const query=q=>root.querySelector(q);
  const money=x=>'RM'+Number(x).toFixed(2);
  const fee=()=>c.pay==='Free'?'Free':money(c.fee)+' per '+(c.size>1?'team':'driver');
- const status=r=>r.status==='removing'?'No-show sync in progress':r.status==='held'?'Form started · Not submitted':r.status==='approved'?'Approved · #'+r.num:r.status==='revise'?'Corrections requested':r.status==='syncing'?'Approval in progress':'Awaiting review';
- const payment=r=>r.method==='Free'?'Free entry':r.paid?'Paid · '+money(c.fee):r.method==='Cash'?'Cash due · '+money(c.fee):'Receipt under review';
+ const status=r=>r.status==='walkSync'?'Walk-in · Sync incomplete':r.status==='removing'?'No-show sync in progress':r.status==='held'?'Form started · Not submitted':r.status==='approved'?'Approved · #'+r.num:r.status==='revise'?'Corrections requested':r.status==='syncing'?'Approval in progress':'Awaiting review';
+ const payment=r=>r.status==='walkSync'?'Payment recorded on completion · Do not collect twice':r.method==='Free'?'Free entry':r.paid?'Paid · '+money(c.fee):r.method==='Cash'?'Cash due · '+money(c.fee):'Receipt under review';
  let stopRules;
  function screen(html){
    if(stopRules){stopRules();stopRules=null;}
@@ -308,7 +308,35 @@ function start(root,event,control){
    for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))ctx.fillRect((x+4)*8,(y+4)*8,8,8);
    query('#download').href=canvas.toDataURL();
  }
- async function desk(){
+ function walkInForm(){
+   control.snapshot();
+   if(!control.canRemove())throw Error('Walk-ins close before group setup or race activity.');
+   if(c.max&&rows.length+control.snapshot().manual.length>=c.max)throw Error('All places taken or held. Check the roster before collecting payment.');
+   const methods=(c.pay==='Both'?['Cash','QR']:[c.pay]).map(m=>[m,m==='QR'?'QR transfer':m]);
+   screen('<h1>Register walk-in</h1><p>'+esc(c.name)+' · '+fee()+'</p><form>'+
+     field('name',c.size>1?'Team name':'Driver name','','required maxlength="80"')+
+     field('phone','WhatsApp number','','type="tel" required maxlength="20"')+
+     (c.size>1?Array.from({length:c.size},(_,i)=>field('member','Member '+(i+1),'','required maxlength="80"')).join(''):'')+
+     select('method','Payment method',methods,methods[0][0])+
+     (c.pay==='Free'?'':box('received','I verified receipt of '+money(c.fee),false))+
+     box('present','Present at the venue · Check in now',false)+
+     '<small>Check the roster first. For an existing entry, use its payment and check-in controls.</small>'+
+     button('walkSave','Register & check in',true)+button('desk','Back to dashboard')+'</form>');
+   query('form').onsubmit=e=>e.preventDefault();
+   query('[name=method]').onchange=()=>{const received=query('[name=received]');if(received)received.checked=false};
+ }
+ async function syncWalkIn(item){
+   let num;
+   try{num=await control.approve(item,c)}
+   catch(err){
+     if(err.beforeWrite)await api('walkCancel',{id:item.id});
+     throw Error(err.message+' Refresh the dashboard before retrying. Do not collect payment again.');
+   }
+   try{await api('walkFinish',{id:item.id,num})}
+   catch(err){throw Error('Refresh the dashboard and retry walk-in sync if shown. Do not register or charge again.')}
+   await desk('Checked in · #'+num+' · '+item.name);
+ }
+ async function desk(message=''){
    const indicator=query('[data-do="desk"]')||query('[data-do="unlock"]');
    const label=indicator?.textContent;
    if(indicator){indicator.disabled=true;indicator.textContent='Loading registrations…'}
@@ -333,13 +361,19 @@ function start(root,event,control){
    const pendingCount=rows.filter(r=>r.status==='pending').length;
    control?.reviewCount?.(pendingCount);
    const confirmed=rows.filter(r=>r.status==='approved');
-   screen('<h1>Registration centre</h1><p>'+esc(c.name)+'</p><div class="grid"><b>'+confirmed.length+' approved</b><b style="'+(pendingCount?'background:#a62332;color:white;padding:8px;border-radius:8px':'')+'">'+pendingCount+' pending review</b><b>'+confirmed.filter(r=>r.arrived).length+' present</b><b>'+money(confirmed.filter(r=>r.paid).length*c.fee)+' received</b></div><small>Online applications only · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
-   button('desk','Refresh')+'<details><summary>Registration controls & sharing</summary><small>Published settings locked · '+esc(c.size>1?'Team of '+c.size:'Solo driver')+' · '+fee()+'</small>'+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
+   let walk='';
+   if(!demo&&response.walkInEnabled&&control.canRemove()){
+     const total=rows.length+Number(response.manualAtPublish||0);
+     walk=total>=1000||(c.max&&total>=c.max)?'<p class="warn">All places are taken or held. Refresh before collecting payment.</p>':button('walk','+ Register walk-in',true);
+   }
+   screen('<h1>Registration centre</h1><p>'+esc(c.name)+'</p>'+(message?'<p role="status" class="flag">'+esc(message)+'</p>':'')+'<div class="grid"><b>'+confirmed.length+' approved</b><b style="'+(pendingCount?'background:#a62332;color:white;padding:8px;border-radius:8px':'')+'">'+pendingCount+' pending review</b><b>'+confirmed.filter(r=>r.arrived).length+' present</b><b>'+money(confirmed.filter(r=>r.paid).length*c.fee)+' received</b></div><small>Online + walk-ins · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
+   walk+button('desk','Refresh')+'<details><summary>Registration controls & sharing</summary><small>Published settings locked · '+esc(c.size>1?'Team of '+c.size:'Solo driver')+' · '+fee()+'</small>'+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
    (demo?'':button('share','Share registration')+button('check','Share check-in'))+'<div id="share"></div></details>'+
-   noShowInfo+holdList+rows.filter(r=>r.status!=='held').map(r=>'<section><small>'+esc(r.id)+' · '+status(r)+'</small><h2>'+esc(r.name||'Temporary hold')+'</h2>'+
+   noShowInfo+holdList+rows.filter(r=>r.status!=='held').map(r=>'<section><small>'+esc(r.id)+(r.walkIn&&r.status==='approved'?' · Walk-in':'')+' · '+status(r)+'</small><h2>'+esc(r.name||'Temporary hold')+'</h2>'+
    (r.name?'<p>'+esc(r.phone)+' · '+esc(r.members.join(' / '))+'</p><p class="warn">'+payment(r)+'</p>':'')+
    (r.receipt&&safeUrl(r.receipt)?'<a href="'+safeUrl(r.receipt)+'" target="_blank" rel="noreferrer">Review receipt in Drive ↗</a>':'')+
    (r.status==='pending'?button('approve:'+r.id,r.method==='QR'?'Verify payment & approve':'Approve entry',true)+button('revise:'+r.id,'Request correction')+button('decline:'+r.id,'Decline and release slot'):'')+
+   (r.status==='walkSync'?button('retryWalk:'+r.id,'Retry walk-in sync',true):'')+
    (r.status==='syncing'?button('resume:'+r.id,'Retry roster sync',true):'')+
    (r.status==='approved'&&r.method==='Cash'&&!r.paid?button('paid:'+r.id,'Record cash received'):'')+
    noShowButton(r)+(r.arrived?'<span class="flag">Checked in</span>':c.gate&&r.status==='approved'?button('checkin:'+r.id,'Manual check-in'):'')+'</section>').join(''));
@@ -391,6 +425,22 @@ function start(root,event,control){
          const url=share(action==='check');
          query('#share').innerHTML='<a target="_blank" rel="noopener" href="'+esc(url)+'">'+esc(url)+'</a><canvas></canvas><a id="download" download="BS-ARA-'+action+'.png">Save QR</a><a class="btn" href="https://wa.me/?text='+encodeURIComponent(c.name+' · '+(action==='check'?'Check-in':'Registration')+' '+url)+'" target="_blank" rel="noreferrer">Share to WhatsApp</a>';
          drawQR(url);return;
+       }
+       case 'walk':return walkInForm();
+       case 'retryWalk':
+         if(!r?.walkIn||r.status!=='walkSync')throw Error('Refresh the dashboard.');
+         return syncWalkIn(r);
+       case 'walkSave':{
+         const f=query('form');if(!f.reportValidity())return;
+         const d=new FormData(f),name=d.get('name').trim(),method=d.get('method');
+         if(!d.has('present')||(method!=='Free'&&!d.has('received')))throw Error('Verify attendance and payment before registering.');
+         const snap=control.snapshot();
+         if(!control.canRemove())throw Error('Walk-ins are closed after group setup or race activity.');
+         if(!confirm('Check in '+name+' · '+method+' · '+fee()+'?'))return;
+         const item=await api('walkStart',{name,phone:d.get('phone'),members:d.getAll('member'),method,
+           present:true,received:d.has('received'),manualCount:snap.manual.length});
+         b.disabled=true;
+         return syncWalkIn(item);
        }
        case 'absent':case 'retryAbsent':{
          if(!r||r.method!=='Cash'||r.paid||r.arrived)throw Error('Refresh and verify this entry.');
