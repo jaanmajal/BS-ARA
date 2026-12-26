@@ -3,7 +3,7 @@ import os,re
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 src=Path('marshal.html').read_text()
-assert "window.BSARA_MARSHAL_RESERVATIONS_ENABLED=new" in src
+assert "window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false" in src
 names=['localVisit','acquireStageLock','bs28ValidateStart','bs28RecordFirstStart','bs28ConfirmedFirstStarter']
 code='\n'.join(re.search(r'^(?:async )?function '+n+r'\(.*?^}',src,re.S|re.M)[0] for n in names)
 with sync_playwright() as w:

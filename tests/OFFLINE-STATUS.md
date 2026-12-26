@@ -1,3 +1,7 @@
+# Historical pilot notes
+
+See [operations](../operations/README.md) for the new per-event mode and recovery candidate. The pilot and release procedure below are historical.
+
 # Marshal offline checkpoint · 27 Dec 2026
 
 The phone pilot is scoped to PLANB-TEST. Keep the live rules and site paired. This branch contains a candidate, not evidence of publication. Plan C remains separate. Ordinary events keep their current rotation flow.

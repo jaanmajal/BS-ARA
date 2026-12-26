@@ -1,0 +1,24 @@
+# BS-ARA per-event controls
+
+Development candidate. Keep the online site, database rules and trusted function paired. Plan C uses its own local server and remains separate.
+
+## Race desk
+
+- Sign in as the active Main organiser. Use the top panel on laptop or Home on mobile. Each event defaults to A. The change applies to that event only. Confirm B while online before leaving base. A running timer, an open assignment, a lock, reported pending items or unresolved review can prevent a switch. A disconnected phone cannot report new data, so check all phones before changing modes.
+- With B, lock the draw or assign the group. On the authorised phone select the assigned SS and driver, tap **Verify SS before leaving base** and wait for **READY FOR OFFLINE**. Use the same browser and profile. Record the whole roster, including driver one, without coverage. Keep paper records and export the emergency backup if needed.
+- The phone must reach Firebase and the trusted service for verification and the next draw. Main may be disconnected. The last verified result releases the group when there is no conflict. A free SS selected through Groups is reserved with its draw. If an acknowledgement is interrupted, reconnect, select the assigned stage and verify again. Never clear storage to force a retry.
+- Main must reconnect for **Emergency Marshal Recovery**. Stop use of the old device first. For B, import and review available backups before changing devices. For paper recovery check the actual first starter, time and penalties. Connect a spare through the authorised event link, refresh the recovery panel, then choose the replacement. Verify the same SS on the new phone. Only unverified drivers transfer. For A, confirm the exact abandoned lock and reason, then check the paper record before resuming. A retired identity is blocked for that event. A disconnected phone cannot see revocation until it reconnects. Late conflicting B submissions remain in review. Archiving keeps the official record and the submission. Keep local conflict copies for reconciliation.
+- A destroyed phone with no backup or uploaded copy cannot be reconstructed. Use paper records or the event's rerun procedure. No automatic time or DNS is assigned.
+
+## Integration gates
+
+Use an isolated Firebase project first. The existing online organiser remains trusted. Reconcile any legacy pilot visit and unsent records first. Never apply test fixtures to real data.
+
+1. Run `sh operations/stage.sh` from the project root to assemble the Functions source in a temporary directory. It copies the shared scoring, rotation and reservation code. Install the declared dependencies there. Configure BSARA_DATABASE_URL and BSARA_ORGANISER_UID for the target project. The HTTPS entry point raceOperations verifies Firebase ID tokens, requires a password organiser or anonymous marshal and checks the current session. Region is asia-southeast1. Adjust the CORS allowlist for the staging origin.
+2. Run the exported builder in rules.cjs against a private copy of the actual rules and the verified organiser expression. Review parent and child permissions, especially any additional grants in the live schema. Keep the existing Plan A group permissions. The repository template alone lacks the live marshal rotation grant. B reservations freeze direct event edits while the service writes results. Use Recovery to enter missing results. Rehearse with a copy of representative data.
+3. The existing paths span multiple root siblings. The handler uses a root transaction for atomicity. Check transaction size, contention across events, rate limits, permissions, latency and cost on staging before any production roll-out. The local test bridge substitutes synthetic identities and the emulator for deployed HTTPS authentication. It does not validate the deployed function, billing or full live rules.
+4. Before a release, test installed PWA and browser on real Android and iPhone, cold restart with pending data, network transitions, manual and team formats, and full backup and rollback. Back up the site, rules and database. To revert, finish all assignments, reconcile pending submissions, switch to A, then restore the matching prior build and policy. Preserve run history and do not restore a stale database over newer results.
+
+## Local checks
+
+Run `node tests/operations.cjs`, `node tests/marshal-replay.cjs` and `python tests/phone-session.py`. For tests/rotation-browser.py use a fresh RTDB emulator at 127.0.0.1 port 9902 for each scenario. The script resets the demo-bsara namespace. Provide CHROME and NODE_PATH with Chromium, Playwright, firebase 11.10.0 and @firebase/rules-unit-testing 4.0.1. Run with no flags for B, ONLINE_ONLY=1 for A, CONTEST=1 with each plan for simultaneous selection, and RECOVERY=1 for device transfer. Negative tests deliberately trigger permission_denied and a contested SS refusal.

@@ -1,0 +1,12 @@
+#raceOperations{margin:14px 0;background:#111e30;color:#edf4fe;border:1px solid #354761;border-radius:16px;padding:16px;text-align:left;font:500 15px/1.45 system-ui;overflow-wrap:anywhere}
+#raceOperations strong{font-size:16px;letter-spacing:.045em}
+#raceOperations>div:first-of-type{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#raceOperations [hidden]{display:none!important}
+#raceOperations button,#raceOperations select,#raceOperations input{background:#1d3048;border:1px solid #456081;color:white;min-height:48px;margin:5px 0;border-radius:10px;width:100%;padding:10px;font-size:15px;white-space:normal;box-sizing:border-box}
+#raceOperations button:not([data-mode]){grid-column:1/-1}
+#raceOperations button[aria-pressed=true]{background:#ff884b;color:#100e0b;border-color:#ffac7d;font-weight:800}
+#raceOperations article{border-top:1px solid #435975;padding:15px 0}
+#raceOperations p{color:#bbd1e8;margin:6px 0 10px}
+#raceOperations p:nth-of-type(2){color:#ffd078}
+#raceOperations p:empty{display:none}
+#raceOperations pre{white-space:pre-wrap;font-size:13px}

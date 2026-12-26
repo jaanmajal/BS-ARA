@@ -158,7 +158,7 @@
   const rows=await requestResult(tx.objectStore(RESERVATION_STORE).getAll());
   await done;return rows.filter(row=>row.eventId===String(eventId)).map(clone);
  }
- async function clearReservation(eventId,stageIndex,reservationId){
+ async function clearReservation(eventId,stageIndex,reservationId,serverClosed=false){
   const id=String(eventId)+'|'+Number(stageIndex),db=await open();
   const tx=db.transaction([RESERVATION_STORE,RESULT_STORE],'readwrite'),done=transactionDone(tx);
   const reservations=tx.objectStore(RESERVATION_STORE),row=await requestResult(reservations.get(id));
@@ -166,7 +166,7 @@
   if(row.reservationId!==String(reservationId)){tx.abort();try{await done}catch(_){}throw new Error('Reservation ID mismatch; reservation retained.');}
   const results=tx.objectStore(RESULT_STORE),all=await requestResult(results.index('byEventStage').getAll(IDBKeyRange.bound([String(eventId),Number(stageIndex)],[String(eventId),Number(stageIndex)])));
   const missing=Object.keys(row.drivers||{}).filter(driverId=>!all.some(item=>item.driverId===driverId&&item.status==='synced'&&item.reservationId===reservationId&&item.sessionId===row.sessionId&&item.authUid===row.authUid));
-  if(missing.length){tx.abort();try{await done}catch(_){}throw new Error('Cannot clear SS reservation. '+missing.length+' assigned driver result(s) are not server-verified.');}
+  if(all.some(x=>x.reservationId===reservationId&&x.status!=='synced')||(!serverClosed&&missing.length)){tx.abort();try{await done}catch(_){}throw new Error('Cannot clear SS reservation. '+missing.length+' assigned driver result(s) are not server-verified.');}
   reservations.delete(id);await done;return {cleared:true};
  }
 
