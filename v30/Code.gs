@@ -6,7 +6,7 @@ function doPost(e){
     check(e.postData.length<4500000,'Upload too large');
     const p=JSON.parse(e.postData.contents),props=PropertiesService.getScriptProperties();
     check(typeof p.event==='string'&&/^[A-Za-z0-9-]{1,80}$/.test(p.event),'Invalid event');
-    const secret=props.getProperty('ADMIN_KEY'),admin=!!secret&&secret.length>=32&&p.key===secret;
+    const secret=props.getProperty('ADMIN_KEY'),admin=!!secret&&secret.length>=10&&p.key===secret;
     check(lock.tryLock(12000),'Busy. Retry shortly.');
     const key='event:'+p.event,id=props.getProperty(key);
     check(id||admin&&p.action==='publish','Event not published');
