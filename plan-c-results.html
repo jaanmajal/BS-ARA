@@ -1,0 +1,759 @@
+<!doctype html><!-- v28.8.7: Public Results can be opened/closed by Main Control; displays a closed notice when disabled. --><!-- v28.8.6: Public Results reads the same saved official group and initial-stage queues; no scoring change. --><!-- v28.8.4: Pure Time Attack DNF gate-time scoring, minute penalties and aligned public leaderboard. --><!-- v28.7.5: public stage availability now matches Main Control; closed included stages remain viewable in historical results. --><!-- v28.7.2: SORRCA 2024 course scoring, progress-aware DNF and dynamic Bonuses; no scale points. --><!-- v27.6.8: Android results vertical scrolling and horizontal detail-table swipes. --><!-- v27.6.6: updated penalty schedule, DNF minimum Gate-1 scoring, frozen DNF roster base, and official tie-break order. -->
+<!-- v28.7.2: SORRCA signed Progress values survive reload; editable Bonus award value; saved bonus taps retain their original value. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="RC CRAWLER Point &amp; Time Attack System by TEC-ARTS CRAWLER. Official live competition results."><meta name="application-name" content="RC CRAWLER"><meta name="apple-mobile-web-app-title" content="RC CRAWLER">
+<meta name="theme-color" content="#070b10"><link rel="icon" type="image/png" sizes="128x128" href="logo.png"><link rel="apple-touch-icon" href="logo.png">
+<title>RC CRAWLER | POINT &amp; TIME ATTACK SYSTEM - Public Results</title>
+<style>
+.results-access-closed{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:22px;background:radial-gradient(ellipse at 50% 0%,#263746 0,#080d12 65%)}.results-access-closed-card{width:min(100%,620px);padding:28px;border:1px solid #394956;border-radius:18px;background:linear-gradient(145deg,#111d27,#080e14);box-shadow:0 18px 48px #0009;text-align:center}.results-access-closed-kicker{color:#ffd000;font-size:11px;font-weight:950;letter-spacing:.16em}.results-access-closed-card h1{font-size:clamp(25px,7vw,42px);margin:14px 0 8px}.results-access-closed-card p{color:#c0cbd3;line-height:1.6}.results-access-closed-card small{color:#9eabb7}:root{color-scheme:dark;--bg:#06090d;--panel:#0d151d;--panel2:#111d27;--panel3:#17242e;--line:#263541;--text:#f4f6f8;--muted:#9eabb7;--yellow:#ffd000;--red:#ef3c32;--green:#27d17f;--blue:#245c82;--shadow:0 12px 34px #0008;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html{background:var(--bg);scroll-behavior:smooth}body{margin:0;color:var(--text);background:radial-gradient(ellipse at 50% -20%,#293744 0,#0a1016 42%,var(--bg) 78%);min-height:100vh}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,tr:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}.shell{max-width:1600px;margin:0 auto;padding:16px 18px 10px}.hero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;min-height:144px;padding:24px 26px;border:1px solid #34404a;border-radius:16px;background:linear-gradient(90deg,#090e13f5 0%,#0a1119e8 55%,#0a1119cf 100%),repeating-linear-gradient(135deg,#26333d 0 1px,transparent 1px 12px);box-shadow:var(--shadow)}.hero:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(170deg,transparent 0 58%,#ffb0000b 59% 60%,transparent 61%),linear-gradient(10deg,transparent 0 70%,#fff05 71% 72%,transparent 73%)}.hero-copy,.event-meta{position:relative;z-index:1}.event-kicker{color:var(--yellow);font-size:11px;font-weight:900;letter-spacing:.22em;text-transform:uppercase;margin-bottom:5px}.hero h1{font-size:clamp(30px,4vw,58px);line-height:.98;letter-spacing:-.045em;text-transform:uppercase;font-weight:1000;margin:0}.hero h1 span{display:block;color:var(--red);font-style:italic;letter-spacing:-.04em;margin-top:5px}.hero-sub{margin:12px 0 0;color:#c1cbd3;font-size:12px;font-weight:750;letter-spacing:.13em;text-transform:uppercase}.event-meta{display:grid;gap:8px;min-width:220px}.meta-chip{display:flex;align-items:center;gap:10px;padding:10px 13px;border:1px solid #3a4148;background:#060a0ee8;border-radius:10px}.meta-chip .symbol{font-size:21px}.meta-chip strong{display:block;font-size:12px;letter-spacing:.04em}.meta-chip small{display:block;color:var(--muted);font-size:10px;margin-top:2px}.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 10px;padding:10px;border:1px solid var(--line);border-radius:13px;background:#090f15e8}.tabs{display:flex;gap:6px;flex:1;min-width:290px;overflow-x:auto;padding:1px}.tab{flex:1;min-width:65px;border:1px solid #243441;border-radius:8px;background:#111d27;color:#cbd4dc;padding:11px 15px;font-size:12px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}.tab.active{background:var(--yellow);border-color:#ffe15b;color:#11150d;box-shadow:0 0 0 1px #ffd00033,0 5px 18px #ffd00022}.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.search-wrap{position:relative}.search-wrap input,.tools select{height:40px;background:#0d1720;border:1px solid #2b3b48;border-radius:8px;color:var(--text);padding:0 12px;font-size:12px}.search-wrap input{width:230px;padding-left:34px}.search-wrap:before{content:"⌕";position:absolute;left:12px;top:7px;color:#aeb9c2;font-size:20px;line-height:22px}.tools select{min-width:145px}.connection{display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid #244637;border-radius:8px;background:#0c2018;min-width:125px}.dot{width:9px;height:9px;border-radius:50%;background:#7c8791;box-shadow:0 0 0 4px #7c87911b}.connection.online{color:#9bf5c4;border-color:#246b48;background:#0a2016}.connection.online .dot{background:var(--green);box-shadow:0 0 0 4px #27d17f1e}.connection.offline{color:#ffc2bd;border-color:#73302e;background:#251111}.connection.offline .dot{background:#ff5148}.connection strong{display:block;font-size:11px;font-weight:900}.connection small{display:block;color:var(--muted);font-size:9px;margin-top:2px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:12px}.stat{border:1px solid var(--line);border-radius:11px;background:linear-gradient(145deg,#111d27,#0b1219);padding:13px 15px;min-width:0}.stat .label{color:var(--muted);font-size:10px;text-transform:uppercase;font-weight:850;letter-spacing:.1em}.stat .value{font-size:25px;font-weight:950;letter-spacing:-.03em;margin-top:4px}.stat .value.yellow{color:var(--yellow)}.stat .value.green{color:var(--green)}.stat .value.red{color:#ff6c63}.content-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(360px,.9fr);gap:12px;align-items:stretch}.panel{min-width:0;border:1px solid var(--line);border-radius:13px;background:linear-gradient(160deg,#101a23,#091017);overflow:hidden;box-shadow:var(--shadow)}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:15px 16px;border-bottom:1px solid var(--line);background:#111b24}.panel-head h2{margin:0;font-size:14px;text-transform:uppercase;letter-spacing:.07em}.panel-head p{margin:4px 0 0;color:var(--muted);font-size:11px}.head-actions{display:flex;gap:7px;align-items:center}.tiny-btn{border:1px solid #304351;background:#0b141b;color:#dbe4eb;border-radius:7px;padding:7px 9px;font-size:11px;font-weight:800}.tiny-btn:hover{border-color:var(--yellow);color:var(--yellow)}.table-scroll{overflow:auto;max-width:100%}table{width:100%;border-collapse:collapse;font-size:12px}thead th{position:sticky;top:0;background:#0d151d;color:#9facb7;text-transform:uppercase;letter-spacing:.08em;font-size:9px;font-weight:900;padding:12px 10px;border-bottom:1px solid #2b3945;white-space:nowrap;text-align:left}tbody td{padding:10px;border-bottom:1px solid #1f2b35;vertical-align:middle;white-space:nowrap}tbody tr{cursor:pointer;transition:background .12s}tbody tr:hover{background:#17242d}tbody tr.selected{background:#28240c;border-top:1px solid #b99300;border-bottom:1px solid #b99300}tbody tr.selected td:first-child{box-shadow:inset 3px 0 var(--yellow)}tbody tr:last-child td{border-bottom:0}.rank{width:42px;color:#c6d0d8;font-weight:900}.rank.top1{color:var(--yellow)}.rank.top2{color:#d7e0e7}.rank.top3{color:#df8d50}.driver-cell{display:flex;align-items:center;gap:9px;min-width:120px}.driver-avatar{width:31px;height:31px;flex:0 0 31px;border-radius:7px;background:linear-gradient(145deg,#344653,#111a21);border:1px solid #40505c;display:grid;place-items:center;font-size:10px;font-weight:900;color:#e5edf2}.driver-name{font-weight:850;color:#f4f6f8}.driver-num{display:block;font-size:10px;font-weight:750;color:#f4f6f8;margin-top:3px;letter-spacing:.02em}.points{font-weight:950;color:var(--yellow);font-size:14px}.subcell{display:block;color:#8f9eaa;font-size:9px;margin-top:3px}.status-badge{display:inline-flex;align-items:center;justify-content:center;gap:5px;border-radius:5px;padding:5px 8px;font-size:9px;font-weight:950;letter-spacing:.03em;text-transform:uppercase;min-width:69px}.status-finish{color:#62e8a0;background:#073822;border:1px solid #185a3a}.status-dnf{color:#ff9b91;background:#351514;border:1px solid #70302d}.status-dns{color:#c6b8ff;background:#251e40;border:1px solid #4b3b77}.status-pending{color:#c5ced7;background:#18232d;border:1px solid #354652}.stage-cell-main{font-weight:800}.stage-cell-sub{display:block;color:var(--muted);font-size:9px;margin-top:3px}.deduction{color:#ff7168}.neutral{color:#b6c0c8}.empty{padding:28px 16px;text-align:center;color:var(--muted);font-size:13px}.detail{height:100%;display:flex;flex-direction:column}.detail-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:17px 16px;background:linear-gradient(120deg,#1a252d,#0b1219 70%);border-bottom:1px solid var(--line)}.detail-number{background:var(--red);color:white;font-size:18px;font-weight:1000;padding:10px 12px;transform:skew(-8deg);border-radius:4px;white-space:nowrap}.detail-name{font-size:20px;font-weight:950;line-height:1.1;overflow-wrap:anywhere}.detail-meta{color:var(--muted);font-size:11px;margin-top:5px}.detail-total{text-align:right}.detail-total strong{display:block;font-size:25px;color:var(--yellow);line-height:1}.detail-total small{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}.detail-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:12px}.mini-stat{padding:10px 8px;background:#0a1219;border:1px solid #253541;border-radius:8px;text-align:center;min-width:0}.mini-stat span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;font-weight:850}.mini-stat strong{display:block;color:var(--yellow);font-size:17px;margin-top:5px;overflow-wrap:anywhere}.detail-section{padding:0 12px 12px}.section-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 2px 9px;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.06em}.performance{display:grid;gap:8px}.performance-row{display:grid;grid-template-columns:40px minmax(30px,1fr) 37px;gap:8px;align-items:center;font-size:10px}.performance-row .stage-name{font-weight:900;color:#dbe4eb}.bar-track{height:8px;background:#1d2b36;border-radius:99px;overflow:hidden}.bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#e33b32,#ffd000)}.performance-row .bar-value{text-align:right;font-weight:900;color:var(--yellow)}.detail-table{width:100%;font-size:10px}.detail-table th{padding:8px 6px;font-size:8px}.detail-table td{padding:8px 6px;white-space:normal}.detail-table .num{text-align:right}.last-updated{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 14px;color:var(--muted);font-size:10px;border-top:1px solid var(--line);background:#080e13}.live-indicator{display:inline-flex;align-items:center;gap:6px}.live-indicator .dot{width:7px;height:7px}.brand-footer{display:flex;justify-content:center;align-items:center;gap:9px;padding:18px 0 6px;color:#a9b0b5}.brand-footer img{width:42px;height:42px;object-fit:contain;border-radius:6px}.brand-footer .brand-name{font-size:10px;font-weight:950;letter-spacing:.16em;text-transform:uppercase}.brand-footer small{display:block;text-align:center;font-size:8px;color:#6f7c85;letter-spacing:.2em;margin-top:3px}.footer-caption{text-align:center;color:#66747f;font-size:9px;letter-spacing:.1em;padding:2px 0 14px}.error-message{padding:12px 14px;margin:10px 0;border:1px solid #773a35;background:#271311;color:#ffb7b1;border-radius:9px;font-size:12px}.hidden{display:none!important}
+@media(max-width:1050px){.content-grid{grid-template-columns:minmax(0,1fr)}.detail{min-height:360px}.event-meta{min-width:195px}.hero{min-height:125px}.table-scroll table{min-width:760px}}
+@media(max-width:700px){
+ #driverDetail{display:none!important}
+.shell{padding:8px}.hero{grid-template-columns:minmax(0,1fr);padding:17px 15px;gap:12px}.hero h1{font-size:clamp(29px,8vw,43px)}.hero-sub{font-size:9px;line-height:1.5}.event-meta{display:flex;min-width:0;flex-wrap:wrap}.meta-chip{flex:1;min-width:140px;padding:8px}.meta-chip .symbol{font-size:17px}.toolbar{padding:7px}.tabs{min-width:100%;width:100%}.tab{padding:10px 11px;min-width:56px}.tools{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,.75fr)}.search-wrap input{width:100%}.connection{grid-column:1/-1;justify-content:center}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.stat{padding:10px}.stat .value{font-size:22px}.panel-head{padding:12px}.panel-head h2{font-size:12px}.content-grid{gap:9px}.table-scroll table{min-width:700px}tbody td{padding:9px 8px}.detail-hero{grid-template-columns:auto minmax(0,1fr);padding:13px}.detail-total{grid-column:1/-1;text-align:left;display:flex;align-items:baseline;gap:8px}.detail-total strong{font-size:24px}.detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.brand-footer{padding-top:15px}.brand-footer img{width:35px;height:35px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
+.late-entry-badge{display:inline-block;margin-left:5px;padding:2px 6px;border-radius:999px;border:1px solid #b7791f;background:#34250d;color:#ffe3a3;font-size:9px;font-weight:900;letter-spacing:.04em;white-space:nowrap;vertical-align:middle}
+
+.stage-status-panel{margin:0 0 12px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(160deg,#101a23,#091017);overflow:hidden;box-shadow:var(--shadow)}
+.stage-status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:9px;padding:11px}
+.stage-status-card{border:1px solid #263541;border-radius:10px;background:#0a1219;min-width:0;overflow:hidden}
+.stage-status-card.open{border-color:#246b48;background:linear-gradient(145deg,#0c2418,#0a1219)}
+.stage-status-card.closed{border-color:#4b3535;background:linear-gradient(145deg,#211416,#0a1219)}
+.stage-status-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 11px;border-bottom:1px solid #263541}
+.stage-status-name{font-size:12px;font-weight:950;letter-spacing:.08em}
+.stage-state{display:inline-flex;align-items:center;gap:5px;padding:5px 7px;border-radius:6px;font-size:9px;font-weight:950;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.stage-state.open{background:#073822;border:1px solid #185a3a;color:#62e8a0}
+.stage-state.closed{background:#351514;border:1px solid #70302d;color:#ff9b91}
+.stage-status-reason{padding:9px 11px;color:var(--muted);font-size:10px;line-height:1.45}
+.pending-list{list-style:none;padding:0 10px 10px;margin:0;display:grid;gap:5px}
+.pending-list li{display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid #243441;border-radius:7px;background:#0d1720;font-size:11px;min-width:0}
+.pending-position{display:grid;place-items:center;flex:0 0 24px;height:24px;border-radius:6px;background:#172b3c;color:#ffd000;font-weight:950;font-size:10px}
+.pending-driver{font-weight:850;overflow-wrap:anywhere}
+.pending-empty{margin:0 10px 10px;padding:10px;border-radius:7px;background:#0c2018;border:1px solid #246b48;color:#9bf5c4;font-size:10px;font-weight:800;line-height:1.45}
+.tab:disabled{opacity:.38;cursor:not-allowed;filter:saturate(.45)}
+.stage-closed-hint{font-size:10px;color:#ffb0a8;margin-left:5px}
+@media(max-width:700px){.stage-status-grid{grid-template-columns:1fr;padding:8px}.stage-status-head{padding:9px}.pending-list li{font-size:12px}}
+
+
+/* Responsive results polish: phone cards, ordered pending list, wide-screen readability */
+.shell{width:100%;max-width:1920px;margin-inline:auto;padding:clamp(8px,1.1vw,24px)}
+.content-grid{align-items:start;gap:clamp(10px,1vw,18px)}
+.content-grid>.panel:first-child{grid-column:1;grid-row:1}
+.content-grid>#driverDetail{grid-column:2;grid-row:1}
+.content-grid>.stage-status-panel{grid-column:1/-1;grid-row:2;margin:0}
+.mobile-board{display:none}
+.stage-status-panel .panel-head p{max-width:72ch;line-height:1.45}
+.stage-status-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;padding:clamp(8px,1vw,14px)}
+.stage-status-card{min-width:0}
+.pending-list{max-height:440px;overflow:auto;overscroll-behavior:contain}
+.pending-list li{min-height:40px}
+.toolbar{align-items:stretch}
+.tabs{min-width:0}
+.tools{min-width:0}
+@media(min-width:1600px){
+  .shell{max-width:2200px;padding:26px 32px 14px}
+  .hero{min-height:180px;padding:30px 34px;border-radius:20px}
+  .hero h1{font-size:clamp(54px,3.1vw,76px)}
+  .hero-sub{font-size:14px}
+  .toolbar{padding:14px;gap:14px}
+  .tab{font-size:14px;padding:14px 20px}
+  .search-wrap input,.tools select{height:48px;font-size:14px}
+  .stats{gap:14px;margin-bottom:16px}
+  .stat{padding:18px 20px;border-radius:14px}
+  .stat .label{font-size:12px}
+  .stat .value{font-size:32px}
+  .content-grid{gap:16px}
+  .panel-head{padding:19px 21px}
+  .panel-head h2{font-size:16px}
+  .panel-head p{font-size:13px}
+  table{font-size:14px}
+  thead th{font-size:11px;padding:15px 13px}
+  tbody td{padding:14px 13px}
+  .stage-status-name{font-size:14px}
+  .stage-status-reason{font-size:12px}
+  .pending-list li{font-size:13px;padding:10px}
+}
+@media(min-width:2200px){.shell{max-width:2500px}}
+@media(max-width:1050px){
+  .content-grid{grid-template-columns:minmax(0,1fr)}
+  .content-grid>.panel:first-child,.content-grid>#driverDetail,.content-grid>.stage-status-panel{grid-column:1;grid-row:auto}
+  .content-grid>.stage-status-panel{order:2}
+  .content-grid>#driverDetail{order:3}
+  .content-grid>.panel:first-child{order:1}
+  .detail{min-height:0}
+  .stage-status-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+}
+@media(max-width:700px){
+  .shell{padding:8px 8px 14px}
+  .hero{border-radius:14px;padding:17px 14px;min-height:0}
+  .hero h1{font-size:clamp(28px,8.5vw,42px)}
+  .hero-sub{font-size:9px;letter-spacing:.09em}
+  .event-meta{width:100%}
+  .toolbar{display:flex;flex-direction:column;gap:9px;padding:8px;margin:8px 0}
+  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;min-width:0;overflow:visible;gap:6px}
+  .tab{min-width:0;width:100%;padding:10px 4px;font-size:10px;line-height:1.25;white-space:normal;letter-spacing:0;border-radius:8px}
+  .tools{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
+  .search-wrap{grid-column:1/-1;min-width:0}
+  .search-wrap input,.tools select{width:100%;min-width:0;height:44px;font-size:13px}
+  .connection{width:100%;min-width:0;justify-content:flex-start}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:9px}
+  .stat{padding:10px;border-radius:10px}
+  .stat .label{font-size:9px;letter-spacing:.07em}
+  .stat .value{font-size:22px}
+  .content-grid{display:flex;flex-direction:column;gap:10px}
+  .content-grid>.panel:first-child{order:1;width:100%}
+  .content-grid>.stage-status-panel{order:2;width:100%}
+  .content-grid>#driverDetail{order:3;width:100%}
+  .panel,.stage-status-panel{border-radius:12px}
+  .panel-head{padding:12px 11px;gap:8px}
+  .panel-head h2{font-size:11px;letter-spacing:.055em}
+  .panel-head p{font-size:10px;line-height:1.35}
+  .head-actions{gap:5px}
+  .tiny-btn{font-size:10px;padding:7px}
+  .table-scroll{display:none}
+  .mobile-board{display:grid;gap:8px;padding:8px}
+  .mobile-driver-card{display:block;width:100%;text-align:left;padding:12px;border:1px solid #293b49;border-radius:12px;background:linear-gradient(145deg,#111d27,#0a1219);color:var(--text);box-shadow:0 5px 14px #0003}
+  .mobile-driver-card:active{transform:scale(.995)}
+  .mobile-driver-card.selected{border-color:var(--yellow);box-shadow:0 0 0 1px #ffd00055,inset 3px 0 var(--yellow)}
+  .mobile-card-top{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:9px;align-items:center}
+  .mobile-rank{display:grid;place-items:center;width:32px;height:34px;border-radius:8px;background:#1a2b3a;border:1px solid #344858;color:#cbd7e1;font-weight:950;font-size:12px}
+  .mobile-rank.top1{color:var(--yellow);border-color:#8b7000}
+  .mobile-driver-main{min-width:0}
+  .mobile-driver-main strong{display:block;font-size:14px;line-height:1.2;overflow-wrap:anywhere}
+  .mobile-driver-main small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+  .mobile-total{text-align:right;white-space:nowrap}
+  .mobile-total strong{display:block;font-size:22px;line-height:1;color:var(--yellow);font-weight:1000}
+  .mobile-total small{display:block;font-size:8px;color:var(--muted);letter-spacing:.08em;margin-top:4px}
+  .mobile-stage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
+  .mobile-stage-chip{min-width:0;padding:8px;border:1px solid #263945;border-radius:8px;background:#0a131d}
+  .mobile-stage-chip .stage-label{display:block;color:#9eabb7;font-size:9px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+  .mobile-stage-chip strong{display:block;font-size:12px;line-height:1.25;margin-top:4px;overflow-wrap:anywhere}
+  .mobile-stage-chip small{display:block;color:#aab8c4;font-size:9px;margin-top:3px;overflow-wrap:anywhere}
+  .mobile-stage-chip.finish{border-color:#1e6141;background:#0b2117}
+  .mobile-stage-chip.dnf{border-color:#6b302c;background:#251211}
+  .mobile-stage-chip.pending{border-color:#2a3b49}
+  .mobile-result-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid #273746}
+  .mobile-result-main{font-size:18px;font-weight:950;font-variant-numeric:tabular-nums}
+  .mobile-result-sub{color:var(--muted);font-size:10px;margin-top:3px}
+  .detail-hero{grid-template-columns:auto minmax(0,1fr);padding:12px;gap:9px}
+  .detail-number{font-size:16px;padding:9px 10px}
+  .detail-name{font-size:18px}
+  .detail-meta{font-size:10px;line-height:1.4}
+  .detail-total{grid-column:1/-1;text-align:left;display:flex;align-items:baseline;gap:8px}
+  .detail-total strong{font-size:23px}
+  .detail-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:9px}
+  .mini-stat{padding:9px 7px}
+  .mini-stat span{font-size:8px}
+  .mini-stat strong{font-size:16px}
+  .detail-section{padding:0 9px 10px}
+  .section-title{font-size:10px;flex-wrap:wrap}
+  .performance-row{grid-template-columns:34px minmax(25px,1fr) 30px;gap:6px}
+  .stage-status-panel .panel-head{align-items:flex-start}
+  .stage-status-panel .panel-head .pill{font-size:9px;white-space:nowrap}
+  .stage-status-grid{grid-template-columns:1fr;gap:7px;padding:8px}
+  .stage-status-head{padding:10px}
+  .stage-status-name{font-size:11px}
+  .stage-status-reason{font-size:10px;padding:8px 10px}
+  .pending-list{max-height:none;padding:0 8px 8px}
+  .pending-list li{min-height:38px;font-size:11px;padding:7px}
+  .last-updated{font-size:9px;padding:9px 10px}
+  .brand-footer{padding-top:12px}
+}
+@media(max-width:360px){
+  .tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mobile-card-top{grid-template-columns:30px minmax(0,1fr) auto;gap:6px}
+  .mobile-driver-main strong{font-size:12px}
+  .mobile-total strong{font-size:19px}
+  .mobile-stage-chip{padding:6px}
+}
+@media(max-width:700px){.detail-table{min-width:640px}.detail-section .table-scroll{border:1px solid #223541;border-radius:8px}}
+@media(prefers-reduced-motion:reduce){.mobile-driver-card:active{transform:none}}
+
+
+/* v27.5.10: mobile stage results collapse by default; desktop keeps details expanded */
+.mobile-driver-card{padding:0;overflow:hidden}
+.mobile-card-select{display:block;width:100%;text-align:left;padding:12px;border:0;border-radius:0;background:transparent;color:inherit}
+.mobile-card-select:focus-visible{outline:2px solid var(--yellow);outline-offset:-3px}
+.mobile-card-stage-details{margin:0 10px 10px;border-top:1px solid #273746;padding-top:8px}
+.mobile-card-stage-details>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;cursor:pointer;padding:6px 2px;color:#cbd8e4;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.05em}
+.mobile-card-stage-details>summary::-webkit-details-marker{display:none}
+.mobile-card-stage-details>summary:after{content:"＋";font-size:15px;color:var(--yellow)}
+.mobile-card-stage-details[open]>summary:after{content:"−"}
+.mobile-card-stage-details .mobile-stage-grid{margin-top:5px}
+.mobile-detail-collapse>summary{display:none}
+.mobile-detail-collapse>.collapse-body{display:block}
+@media(max-width:700px){
+ .mobile-card-stage-details:not([open])>.mobile-stage-grid{display:none}
+ .mobile-detail-collapse>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;cursor:pointer;padding:10px 2px;margin:0;color:#f2f6fa;font-size:11px;font-weight:950;text-transform:uppercase;letter-spacing:.055em;border-top:1px solid #273746}
+ .mobile-detail-collapse>summary::-webkit-details-marker{display:none}
+ .mobile-detail-collapse>summary:after{content:"＋";font-size:16px;color:var(--yellow);flex:0 0 auto}
+ .mobile-detail-collapse[open]>summary:after{content:"−"}
+ .mobile-detail-collapse:not([open])>.collapse-body{display:none}
+ .mobile-detail-collapse>.collapse-body{display:block;padding-bottom:8px}
+ .mobile-detail-collapse .section-title{margin:0}
+ .mobile-stage-chip{padding:7px;min-width:0}
+ .mobile-stage-chip strong{font-size:11px}
+ .mobile-stage-chip small{font-size:8px;line-height:1.3}
+}
+
+
+/* v27.5.27: consistent tactile click feedback across the whole system */
+button,
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+[role="button"] {
+  transition: transform 110ms ease, filter 110ms ease, box-shadow 110ms ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button:not(:disabled):active,
+input[type="button"]:not(:disabled):active,
+input[type="submit"]:not(:disabled):active,
+input[type="reset"]:not(:disabled):active,
+[role="button"]:active {
+  transform: scale(0.97);
+  filter: brightness(0.92);
+}
+button:focus-visible,
+input[type="button"]:focus-visible,
+input[type="submit"]:focus-visible,
+input[type="reset"]:focus-visible,
+[role="button"]:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"] {
+    transition: none !important;
+  }
+}
+/* v27.6.8 Android touch scrolling: viewport owns vertical scrolling; nested
+   result lists should never trap downward swipes on Android browsers/WebViews. */
+html{height:auto;min-height:100%;overflow-y:auto;overscroll-behavior-y:auto}
+body{height:auto;min-height:100vh;overflow-x:clip;overflow-y:visible;touch-action:auto}
+.table-scroll{max-width:100%;-webkit-overflow-scrolling:touch;touch-action:auto}
+@media(max-width:700px){
+ html{height:auto!important;overflow-x:clip;overflow-y:auto!important;scroll-behavior:auto}
+ body{height:auto!important;min-height:100vh;overflow-x:clip!important;overflow-y:visible!important;touch-action:auto}
+ .shell,.content-grid,.stage-status-panel,.stage-status-grid,#mobileBoard,#driverDetail,.detail{height:auto;max-height:none;overflow-y:visible}
+ .pending-list{max-height:none!important;overflow:visible!important;overscroll-behavior:auto!important;touch-action:pan-y}
+ .mobile-board,.mobile-driver-card,.mobile-card-select,.mobile-card-stage-details>summary,.mobile-detail-collapse>summary{touch-action:pan-y pinch-zoom}
+ /* Mobile leaderboard uses cards, but the opened driver-detail table needs
+    its own HORIZONTAL swipe region; its VERTICAL movement follows the page. */
+ .detail-section .table-scroll{display:block!important;width:100%;max-width:100%;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;touch-action:auto}
+ .detail-section .detail-table{min-width:640px}
+}
+
+.event-rules-cta{display:flex;align-items:center;gap:12px;margin:12px;padding:15px 16px;border:2px solid #e4b900;border-radius:12px;background:linear-gradient(110deg,#ffe15b,#ffc400);color:#111820;text-decoration:none;box-shadow:0 5px 18px #ffd00026;transition:filter .12s ease,transform .12s ease}
+.event-rules-cta:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.event-rules-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:10px;background:#172b3c;color:#fff;font-size:22px}
+.event-rules-copy{display:grid;gap:3px;min-width:0;flex:1}
+.event-rules-copy strong{font-size:14px;font-weight:1000;letter-spacing:.07em}
+.event-rules-copy small{font-size:11px;font-weight:700;color:#344252}
+.event-rules-arrow{font-size:24px;font-weight:1000}
+@media(max-width:700px){.event-rules-cta{margin:9px;padding:13px 12px}.event-rules-copy strong{font-size:13px}.event-rules-copy small{font-size:10px}}
+</style>
+
+<style id="bs28-css">
+.bs28-section{border:1px solid #45698c!important;background:linear-gradient(155deg,#17243a,#101c30)!important}
+.bs28-section h2{margin:0 0 12px}.bs28-section h3{margin:18px 0 10px;font-size:1.05rem}
+.bs28-coordinator{border:1px solid #396b5c;background:rgba(20,131,99,.12);border-radius:11px;padding:12px;margin:8px 0;font-weight:700}
+.bs28-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0}
+.bs28-stage,.bs28-group{border:1px solid #3d5169;border-radius:12px;background:rgba(255,255,255,.045);padding:14px;display:flex;flex-direction:column;gap:8px}
+.bs28-stage span,.bs28-group small{font-size:.9rem;color:#b7c8df}.bs28-actions{display:flex;gap:8px;flex-wrap:wrap}.bs28-actions button{flex:1;min-height:38px}
+.bs28-stage select,.bs28-section select{width:100%;max-width:100%;margin-top:6px;min-height:42px}
+.bs28-order{margin:8px 0}.bs28-order-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 8px;border-bottom:1px solid #3c4b5d}.bs28-order-row small{color:#bccddd}
+.bs28-m-stage{display:flex;flex-direction:column;gap:5px;border:1px solid #4a5463;background:rgba(255,255,255,.04);border-radius:10px;padding:11px}
+.bs28-m-free{border-color:#3ba980}.bs28-m-stage small{color:#d4e1f2}
+@media(max-width:520px){.bs28-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.bs28-stage,.bs28-group{padding:9px}.bs28-section h3{margin-top:14px}.bs28-section button{min-height:42px}}
+</style>
+<style>
+.scoring-format-banner{margin:10px 0 14px;padding:11px 14px;border:2px solid #a87922;border-radius:10px;background:#2a2111;color:#ffe3a3;font-size:13px;font-weight:950;letter-spacing:.055em;line-height:1.45;overflow-wrap:anywhere}
+.scoring-format-banner.online{border-color:#16834b;background:#0b2619;color:#9bf5c4}
+.scoring-format-banner.pending{border-color:#a87922;background:#2a2111;color:#ffe3a3}
+</style>
+
+<style id="tecArtsBrandingUpdate">
+.hero-brand-lockup{display:flex;align-items:center;gap:15px;min-width:0}
+.hero-brand-logo{display:block;width:112px;height:104px;flex:0 0 112px;object-fit:contain;background:transparent}
+.hero-brand-copy{min-width:0}
+.hero h1{font-size:clamp(26px,3.3vw,48px);line-height:1;letter-spacing:-.035em}
+.hero h1 span{font-size:clamp(18px,2.15vw,32px);line-height:1.08;letter-spacing:-.025em}
+.brand-footer img{width:62px;height:56px;object-fit:contain;border-radius:0;background:transparent}
+@media(max-width:700px){.hero-brand-lockup{gap:9px}.hero-brand-logo{width:68px;height:64px;flex-basis:68px}.hero h1{font-size:clamp(25px,7vw,36px)}.hero h1 span{font-size:clamp(16px,4.1vw,21px);letter-spacing:-.02em}.event-kicker{font-size:9px;letter-spacing:.12em}.hero-sub{font-size:9px;letter-spacing:.07em;line-height:1.4}.brand-footer img{width:48px;height:44px}}
+@media(max-width:380px){.hero-brand-logo{width:58px;height:55px;flex-basis:58px}.hero h1{font-size:24px}.hero h1 span{font-size:15px}}
+</style>
+
+<style id="resultsStageTabsGridFix">
+/* v28.6.5: Keep all SS result tabs visible when an event has many stages. */
+.toolbar{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-items:stretch;
+  gap:10px;
+}
+.tabs{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(112px,1fr));
+  width:100%;
+  min-width:0;
+  flex:none;
+  overflow:visible;
+  gap:7px;
+  padding:1px;
+}
+.tab{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-width:0;
+  min-height:42px;
+  flex:none;
+  padding:9px 8px;
+  font-size:11px;
+  line-height:1.25;
+  text-align:center;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.tools{
+  display:grid;
+  grid-template-columns:minmax(220px,1.4fr) repeat(2,minmax(145px,.8fr));
+  width:100%;
+  min-width:0;
+  gap:8px;
+}
+.search-wrap{min-width:0;width:100%}
+.search-wrap input{width:100%;min-width:0}
+.tools select{width:100%;min-width:0}
+.connection{justify-self:start;min-width:160px}
+@media(max-width:1050px) and (min-width:701px){
+  .tabs{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+  .tools{grid-template-columns:minmax(180px,1.2fr) repeat(2,minmax(130px,.8fr))}
+}
+@media(max-width:700px){
+  .toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;min-width:0;overflow:visible;gap:6px}
+  .tab{min-width:0;width:100%;min-height:40px;padding:9px 4px;font-size:10px;line-height:1.2;white-space:normal}
+  .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:7px}
+  .search-wrap{grid-column:1/-1}
+  .search-wrap input,.tools select{width:100%;min-width:0;height:44px;font-size:13px}
+  .connection{grid-column:1/-1;justify-self:stretch;width:100%;min-width:0}
+}
+</style>
+
+<style>
+.results-hidden #tabs,.results-hidden .toolbar .tools,.results-hidden #driverDetail,
+.results-hidden .content-grid>article>.panel-head,.results-hidden .table-scroll,.results-hidden #mobileBoard{display:none!important}
+.results-hidden .content-grid>article{grid-column:1/-1!important}
+#resultsVisibilityNotice{padding:0 1rem;color:var(--muted)}
+body:not(.results-hidden) #resultsVisibilityNotice{display:none}
+</style><style>
+.score-explanation{padding:12px 14px;overflow-wrap:anywhere}
+.score-explanation section{border-bottom:1px solid var(--line);padding:.6rem 0}
+.score-explanation h3,.score-explanation h4{margin:.25rem 0 .5rem}
+.score-explanation section>div{display:flex;gap:.75rem;justify-content:space-between;font-size:.85rem;margin:.35rem 0}
+.score-explanation section b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.score-explanation section>div:last-child{color:var(--yellow)}
+</style><style>.pending-list li{display:flex;align-items:center;gap:.5rem}.pending-list .pending-driver{flex:1;min-width:0}.pending-list .status-badge{flex-shrink:0}</style><style>
+.hero .hero-copy,.hero .hero-brand-copy{min-width:0;overflow-wrap:anywhere}
+.hero .event-when{font-size:clamp(14px,1.4vw,20px);line-height:1.4;letter-spacing:0;color:#fff;margin:9px 0 0;text-transform:none}
+.hero.with-poster{padding:0;gap:0;min-height:0}
+.hero.with-poster .hero-copy{padding:18px 20px}
+.hero.with-poster .event-meta{padding:16px 20px 16px 0}
+#eventPoster{position:relative;z-index:1;grid-column:1/-1;width:100%;margin:0;padding:0;border:0;cursor:zoom-in;line-height:0;background:transparent;border-radius:0}
+#eventPoster[hidden]{display:none}
+#eventPoster img{display:block;width:100%;height:auto;max-height:none}
+#posterViewer{background:#101217;color:white;border:1px solid #49494c;padding:10px;border-radius:12px;max-width:94vw}
+#posterViewer::backdrop{background:#000d}
+#posterViewer img{display:block;max-height:76vh;max-width:85vw;object-fit:contain}
+#posterViewer button{display:block;margin:0 0 8px auto;color:white;background:#34363b;padding:10px 16px;border:0;border-radius:7px;cursor:pointer}
+@media(max-width:800px){.hero.with-poster{grid-template-columns:minmax(0,1fr)}.hero.with-poster .hero-copy{padding:14px}.hero.with-poster .event-meta{padding:0 14px 14px}.hero .meta-chip strong{overflow-wrap:anywhere}}
+</style></head>
+<body class="results-hidden">
+<main class="shell" id="resultsShell">
+  <header class="hero">
+    <button type="button" id="eventPoster" hidden aria-label="Enlarge event poster"><img alt="Event poster" referrerpolicy="no-referrer"></button>
+    <div class="hero-copy">
+      <div class="hero-brand-lockup"><img class="hero-brand-logo" src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER"><div class="hero-brand-copy"><div class="event-kicker">SABAH RC CRAWLER COMPETITION</div>
+      <h1>RC CRAWLER <span>POINT &amp; TIME ATTACK SYSTEM</span></h1>
+      <p class="hero-sub">Official timing · Scoring · Live competition results</p></div></div>
+    </div>
+    <div class="event-meta" aria-label="Firebase event information">
+      <div class="meta-chip"><span class="symbol">⌁</span><div><small>EVENT ID</small><strong id="eventMetaId">—</strong></div></div>
+    </div>
+  </header>
+  <dialog id="posterViewer" aria-label="Event poster"><form method="dialog"><button>Close ×</button></form><img alt="Full event poster" referrerpolicy="no-referrer"></dialog>
+  <div id="resultsScoringFormatBanner" class="scoring-format-banner pending" role="status" aria-live="polite">SCORING FORMAT: LOADING…</div>
+
+  <section class="toolbar" aria-label="Results controls">
+    <nav class="tabs" id="tabs" aria-label="Leaderboard view">
+      <button class="tab active" data-view="overall" aria-pressed="true">Overall</button>
+      <button class="tab" data-view="stage:0" aria-pressed="false">SS1</button>
+      <button class="tab" data-view="stage:1" aria-pressed="false">SS2</button>
+    </nav>
+    <div class="tools">
+      <div class="search-wrap"><input id="search" type="search" placeholder="Search driver..." aria-label="Search driver"></div>
+      <select id="statusFilter" aria-label="Filter by status"><option value="all">All status</option><option value="FINISH">FINISH</option><option value="DNF">DNF</option><option value="DNS">DNS</option><option value="PENDING">Pending</option></select>
+      <select id="sortBy" aria-label="Sort results"><option value="points">Sort by points</option><option value="number">Sort by driver number</option><option value="time">Sort by time</option></select>
+    </div>
+    <div class="connection offline" id="connection" role="status" aria-live="polite"><span class="dot"></span><div><strong id="connectionTitle">CONNECTING</strong><small id="connectionDetail">Firebase status</small></div></div>
+  </section>
+
+  <div id="publication" hidden role="status" style="padding:14px;border-radius:12px;border:1px solid #627892;background:#142338;color:#ffda87;font-weight:750;margin:12px 0"></div>
+  <section class="stats" aria-label="Competition summary">
+    <div class="stat"><div class="label">Registered drivers</div><div class="value" id="driverCount">—</div></div>
+    <div class="stat"><div class="label">Completed overall</div><div class="value green" id="completeCount">—</div></div>
+    <div class="stat"><div class="label">Pending drivers</div><div class="value" id="pendingCount">—</div></div>
+    <div class="stat"><div class="label">Stage finishes</div><div class="value yellow" id="stageFinishCount">—</div></div>
+  </section>
+
+  <div id="message" class="error-message hidden" role="alert"></div>
+  <section class="content-grid">
+    <article class="panel">
+      <p id="resultsVisibilityNotice" role="status">Checking leaderboard availability…</p>
+      <div class="panel-head"><div><h2 id="tableTitle">Overall points leaderboard</h2><p id="tableSubtitle">Ranked by total net points across configured stages</p></div><div class="head-actions"><span class="pill" id="rowCount">0 drivers</span></div></div>
+      <div class="table-scroll"><table><thead id="tableHead"></thead><tbody id="board"><tr><td class="empty">Waiting for live results…</td></tr></tbody></table></div>
+      <div id="mobileBoard" class="mobile-board" aria-label="Mobile leaderboard"></div>
+      <div class="last-updated"><span id="eventLabel">Event ID: —</span><span id="lastUpdated">Waiting for Firebase data</span><button class="tiny-btn" id="refresh" type="button">↻ Refresh</button></div>
+      <a id="eventRulesLink" class="event-rules-cta" href="rules.html?event=bs28-test&amp;from=results">
+        <span class="event-rules-icon" aria-hidden="true">📘</span>
+        <span class="event-rules-copy"><strong>VIEW EVENT RULES</strong><small>Scoring and rules for this competition</small></span>
+        <span class="event-rules-arrow" aria-hidden="true">↗</span>
+      </a>
+    </article>
+  <section class="stage-status-panel" aria-labelledby="stageStatusHeading">
+    <div class="panel-head"><div><h2 id="stageStatusHeading">Special Stage Status &amp; Driver List</h2><p>Drivers stay on the list as their stage status updates.</p></div><span class="pill" id="openStageCount">0 stages open</span></div>
+    <div id="stageStatusGrid" class="stage-status-grid"><div class="empty">Waiting for draw and lock status from Firebase…</div></div>
+  </section>
+    <aside class="panel detail" id="driverDetail" aria-live="polite">
+      <div class="panel-head"><div><h2>Driver performance</h2><p>Tap a driver in the leaderboard to view details</p></div><span class="pill" id="detailStageCount">— stages</span></div>
+      <div id="detailContent" class="empty">Select a driver to see their stage times, penalty deductions, gate progress and points.</div>
+    </aside>
+  </section>
+
+  <section class="card" aria-label="Group rotation overview"><h2>GROUP ROTATION · LIVE</h2><p class="muted">Stages may be OPEN, CLOSED or CANCELLED. Each group shows its current stage and remaining drivers.</p><div id="bs28PublicGroups" class="bs28-card-grid"><div class="muted">Waiting for group assignments…</div></div></section>
+<footer>
+    <div class="brand-footer"><img src="logo.png" alt="RC CRAWLER logo by TEC-ARTS CRAWLER"><div><div class="brand-name">TEC-ARTS CRAWLER</div><small>SABAH · CRAWL HARD, COMPETE HARDER</small></div></div>
+    <div class="footer-caption">RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · PUBLIC LIVE RESULTS · V29</div>
+  </footer>
+</main>
+<script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+let eventId='Plan C';$('eventRulesLink').style.display='none';
+const defaultCutoffs=[600000,720000,900000,600000];
+let app=null,dbRef=null,connectionRef=null,connected=false,lastDataAt=null,selectedDriverId=null,explicitTeam=null,currentView='overall',mobileExpandedStageDetails=new Set(),data={drivers:{},results:{},dnfRosterCount:null,cutoffs:defaultCutoffs.slice(),gateTotals:[10,10,10,10],penaltyRules:[],penalties:{},publicResultsEnabled:true,lateEntries:{},drawOrders:{},drawLocks:{},scoringFormat:null,sorrCaBonusPoints:-5,dnfUnclearedGateMinutes:8,penaltyTimeUnit:null};
+const positionPoints=BS28_SCORING.positionPoints;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function formatRaceDuration(ms){
+ const seconds=Math.max(0,Math.floor((Number(ms)||0)/1000));
+ return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+}
+const pointsForPlace=place=>BS28_SCORING.pointsForPlace(place);
+function numericArray(value,fallback){if(Array.isArray(value))return value.slice();if(value&&typeof value==='object')return Object.keys(value).sort((a,b)=>Number(a)-Number(b)).map(k=>value[k]);return fallback.slice()}
+function normalizeData(value){const raw=value&&typeof value==='object'?value:{},d={...raw,...BS28_SCORING.normalizeScoringData(raw)};const cutoffs=numericArray(d.cutoffs,defaultCutoffs);const cleanCutoffs=cutoffs.length?cutoffs:defaultCutoffs.slice();const gates=numericArray(d.gateTotals,cleanCutoffs.map(()=>10));const drivers=d.drivers&&typeof d.drivers==='object'?d.drivers:{};const rawOrders=d.drawOrders&&typeof d.drawOrders==='object'?d.drawOrders:{};const drawOrders={};const drawLocks={};for(let s=0;s<cleanCutoffs.length;s++){const raw=rawOrders[s];const list=Array.isArray(raw)?raw:(raw&&typeof raw==='object'?Object.keys(raw).sort((a,b)=>Number(a)-Number(b)).map(k=>raw[k]):[]);drawOrders[s]=[...new Set(list.map(String).filter(id=>!!drivers[id]))];drawLocks[s]=d.drawLocks?.[s]===true}const results=d.results&&typeof d.results==='object'?d.results:{};const savedRosterCount=Number(d.dnfRosterCount);const dnfRosterCount=Number.isInteger(savedRosterCount)&&savedRosterCount>0?savedRosterCount:null;return {registration:d.registration,drivers,results,dnfRosterCount,scoringFormat:BS28_SCORING.normalizeFormat(d.scoringFormat),dnfUnclearedGateMinutes:d.dnfUnclearedGateMinutes!==null&&d.dnfUnclearedGateMinutes!==undefined&&Number.isFinite(Number(d.dnfUnclearedGateMinutes))&&Number(d.dnfUnclearedGateMinutes)>=0?Number(d.dnfUnclearedGateMinutes):8,penaltyTimeUnit:String(d.penaltyTimeUnit||''),sorrCaBonusPoints:Number.isInteger(Number(d.sorrCaBonusPoints))&&Number(d.sorrCaBonusPoints)>=-9999&&Number(d.sorrCaBonusPoints)<=0?Number(d.sorrCaBonusPoints):-5,cutoffs:cleanCutoffs,gateTotals:cleanCutoffs.map((_,i)=>{const n=Number(gates[i]);return Number.isInteger(n)&&n>0&&n<=999?n:10}),penaltyRules:Array.isArray(d.penaltyRules)?d.penaltyRules:(d.penaltyRules&&typeof d.penaltyRules==='object'?Object.values(d.penaltyRules):[]),penalties:d.penalties&&typeof d.penalties==='object'?d.penalties:{},publicResultsEnabled:d.publicResultsEnabled!==false,lateEntries:d.lateEntries&&typeof d.lateEntries==='object'?d.lateEntries:{},drawOrders,drawLocks,groupRotationV28:d.groupRotationV28||null}}
+const result=(id,s)=>data.results?.[id]?.[s]||null;
+const gateTotalForStage=s=>{const n=Number(data.gateTotals?.[s]);return Number.isInteger(n)&&n>=1&&n<=999?n:10};
+const penaltyItems=(id,s)=>{const v=data.penalties?.[id]?.[s];return (Array.isArray(v)?v:(v&&typeof v==='object'?('ruleId' in v||'name' in v?[v]:Object.values(v)):[])).filter(Boolean)};
+function legacyPenaltyPoints(name,legacyValue){const n=String(name||'').trim().toLowerCase();if(/jump\s*gate/.test(n))return 0;if(/touch/.test(n))return 15;if(/outrack|out\s*track|off[\s-]*track/.test(n))return 10;if(/gate/.test(n)||/roll[\s-]?over|rollover/.test(n))return 5;return Math.max(0,Math.round(Math.abs(Number(legacyValue)||0)))}
+const SORRCA_PROGRESS_RULE_ID='sorrcca-progress';
+function usesSorrca2024Preset(){return BS28_SCORING.isSorrca(data.scoringFormat)&&Array.isArray(data.penaltyRules)&&data.penaltyRules.some(rule=>String(rule?.id||'')===SORRCA_PROGRESS_RULE_ID)}
+function penaltyItemPoints(item){const raw=Number(item?.points);return Number.isFinite(raw)?raw:legacyPenaltyPoints(item?.name,item?.seconds)}
+function sorrCaProgressPoints(items){return (items||[]).reduce((sum,item)=>{if(String(item?.ruleId||'')!==SORRCA_PROGRESS_RULE_ID&&String(item?.name||'').trim().toLowerCase()!=='progress')return sum;return sum+Math.min(0,penaltyItemPoints(item))*(Number(item?.count)||1)},0)}
+function sorrCaBonusPenaltyPoints(items){return (items||[]).reduce((sum,item)=>{if(!BS28_SCORING.isBonusGateItem(item))return sum;const raw=Number(item?.points),fallback=usesSorrca2024Preset()?Math.abs(Number(data.sorrCaBonusPoints??-5)):10,perTap=Number.isFinite(raw)?Math.abs(raw):fallback;return sum+perTap*Math.max(0,Number(item?.count)||1)},0)}
+function sorrCaPointsAgainst(items){return (items||[]).reduce((sum,item)=>{if(BS28_SCORING.isBonusGateItem(item))return sum;return sum+Math.max(0,penaltyItemPoints(item))*(Number(item?.count)||1)},0)}
+function signedSorrcaPoints(value){const n=Number(value)||0;return (n<0?'-':'+')+Math.abs(n)}
+function scoringPenaltyValue(items){const signed=usesSorrca2024Preset();return (items||[]).reduce((sum,item)=>{if(BS28_SCORING.isBonusGateItem(item))return sum;const value=penaltyItemPoints(item);return sum+(signed?value:Math.max(0,value))*(Number(item?.count)||1)},0)}
+const pureTimeAttackItemMinutes=BS28_SCORING.pureTimeAttackItemMinutes;
+function pureTimeAttackPenaltyMinutes(items){return (items||[]).reduce((sum,item)=>sum+(BS28_SCORING.isBonusGateItem(item)?0:pureTimeAttackItemMinutes(item)),0)}
+function scoringPenaltyValueForFormat(items){return BS28_SCORING.isPureTimeAttack(data.scoringFormat)?pureTimeAttackPenaltyMinutes(items):scoringPenaltyValue(items)}
+function penaltyTotal(id,s){const items=penaltyItems(id,s);return BS28_SCORING.isPureTimeAttack(data.scoringFormat)?pureTimeAttackPenaltyMinutes(items):BS28_SCORING.isSorrca(data.scoringFormat)?sorrCaPointsAgainst(items):scoringPenaltyValue(items)}
+const rawTime=(id,s,r=result(id,s))=>r?.status==='finish'?Math.max(0,Number(r.ms)||0):null;
+function dnfBase(){return BS28_SCORING.modifiedDnfBase(Object.keys(data.drivers||{}).length)}
+function dnfProgress(r,s){const total=Math.max(1,Number(r?.totalGates)||gateTotalForStage(s));const raw=r?.gatesCleared;if(raw===undefined||raw===null||raw==='')return dnfBase();const cleared=Math.min(total,Math.max(0,Math.floor(Number(raw)||0)));return Math.round(dnfBase()*cleared/total)}
+function gateOneFloor(s){return Math.round(dnfBase()/gateTotalForStage(s))}
+function stageScoreInputs(id,s){const r=result(id,s);if(!r)return null;const items=penaltyItems(id,s),penaltyValue=scoringPenaltyValueForFormat(items),bonusGates=BS28_SCORING.bonusGateCount(items),mine=rawTime(id,s,r),faster=Object.keys(data.drivers||{}).filter(other=>other!==id&&result(other,s)?.status==='finish'&&rawTime(other,s,result(other,s))<mine).length;return {format:data.scoringFormat,status:r.status,elapsedMs:mine,cutoffMs:data.cutoffs?.[s],place:faster+1,rosterCount:Object.keys(data.drivers||{}).length,totalGates:Number(r.totalGates)||gateTotalForStage(s),gatesCleared:r.gatesCleared,unclearedGateMinutes:data.dnfUnclearedGateMinutes,penaltyValue,bonusGates,bonusPenaltyValue:sorrCaBonusPenaltyPoints(items),sorrCa2024:usesSorrca2024Preset(),progressPoints:sorrCaProgressPoints(items)}}
+function stagePoints(id,s){const inputs=stageScoreInputs(id,s);return inputs?BS28_SCORING.scoreStage(inputs):null}
+function resultStatusPriority(r){return r?.status==='finish'?3:r?.status==='dnf'?2:r?.status==='dns'?1:0}
+function bs28ScoreStage(s){const p=data.groupRotationV28;return !p?.enabled||!!(p.stages?.["SS"+(s+1)]?.included&&!p.stages["SS"+(s+1)].cancelled)}
+function totalPoints(id){return data.cutoffs.reduce((sum,_,s)=>sum+(bs28ScoreStage(s)?stagePoints(id,s)??0:0),0)}
+function recordedCount(id){return data.cutoffs.reduce((n,_,s)=>n+(bs28ScoreStage(s)&&result(id,s)?1:0),0)}
+function finishStageCount(id){return data.cutoffs.reduce((n,_,s)=>n+(bs28ScoreStage(s)&&result(id,s)?.status==='finish'?1:0),0)}
+function totalRawTime(id){return data.cutoffs.reduce((sum,_,s)=>sum+(bs28ScoreStage(s)&&result(id,s)?.status==='finish'?(rawTime(id,s)||0):0),0)}
+function gatesClearedForStage(id,s){const r=result(id,s);if(!r)return 0;const total=Number(r.totalGates)||gateTotalForStage(s);if(r.status==='finish')return total;if(r.status!=='dnf')return 0;return Math.min(total,Math.max(0,Math.floor(Number(r.gatesCleared)||0)))}
+function totalGatesCleared(id){return data.cutoffs.reduce((sum,_,s)=>sum+(bs28ScoreStage(s)?gatesClearedForStage(id,s):0),0)}
+function penaltyTapsForStage(id,s){return penaltyItems(id,s).filter(p=>!BS28_SCORING.isBonusGateItem(p)).reduce((sum,p)=>sum+(Number(p.count)||1),0)}
+function totalPenaltyTapCount(id){return data.cutoffs.reduce((sum,_,s)=>sum+(bs28ScoreStage(s)?penaltyTapsForStage(id,s):0),0)}
+function overallStatus(id){return data.cutoffs.some((_,s)=>bs28ScoreStage(s))&&data.cutoffs.every((_,s)=>!bs28ScoreStage(s)||!!result(id,s))?'FINISH':'PENDING'}
+function statusClass(status){return status==='FINISH'?'status-finish':status==='DNF'?'status-dnf':status==='DNS'?'status-dns':'status-pending'}
+function statusBadge(status){return `<span class="status-badge ${statusClass(status)}">${status==='FINISH'?'⚑ ':status==='DNF'?'✕ ':status==='DNS'?'— ':''}${esc(status)}</span>`}
+function stageProgress(r,s,id){if(!r)return '—';if(r.status==='dnf'){if(usesSorrca2024Preset()&&id){const progressPoints=sorrCaProgressPoints(penaltyItems(id,s)),progressCount=Math.round(Math.abs(progressPoints)/2);return (r.pointOut?'SORRCA point-out · 60 points against · ':'DNF · ')+progressCount+' progress'}const total=Number(r.totalGates)||gateTotalForStage(s),progress=`${r.gatesCleared===undefined||r.gatesCleared===null?'?':r.gatesCleared}/${total} gates`;return r.pointOut?'SORRCA point-out · 60 penalty points · '+progress:progress}if(r.status==='dns')return 'Did not start';return formatRaceDuration(rawTime('',s,r))}
+function driversSorted(){return Object.entries(data.drivers).sort((a,b)=>String(a[1]?.num??'').localeCompare(String(b[1]?.num??''),undefined,{numeric:true})||String(a[1]?.name??'').localeCompare(String(b[1]?.name??'')))}
+function allDriverRecords(){return driversSorted().map(([id,d])=>({id,d,total:totalPoints(id),last:stagePoints(id,data.cutoffs.length-1)??-1,recorded:recordedCount(id),finishes:finishStageCount(id),dnfs:data.cutoffs.filter((_,s)=>bs28ScoreStage(s)&&result(id,s)?.status==='dnf').length,dns:data.cutoffs.filter((_,s)=>bs28ScoreStage(s)&&result(id,s)?.status==='dns').length,time:totalRawTime(id),gates:totalGatesCleared(id),penalties:totalPenaltyTapCount(id),status:overallStatus(id),complete:overallStatus(id)==='FINISH'}))}
+function getFilteredRows(){const q=$('search').value.trim().toLowerCase(),filter=$('statusFilter').value,sort=$('sortBy').value;let rows=allDriverRecords().filter(r=>{const searchable=(`#${r.d.num||''} ${r.d.name||''}`).toLowerCase();if(q&&!searchable.includes(q))return false;if(currentView==='overall'){if(filter==='FINISH'&&r.status!=='FINISH')return false;if(filter==='PENDING'&&r.status!=='PENDING')return false;if(filter==='DNF'&&!data.cutoffs.some((_,s)=>result(r.id,s)?.status==='dnf'))return false;if(filter==='DNS'&&!data.cutoffs.some((_,s)=>result(r.id,s)?.status==='dns'))return false}else{const s=Number(currentView.split(':')[1]),rr=result(r.id,s),stageStatus=rr?String(rr.status||'').toUpperCase():'PENDING';if(filter!=='all'&&stageStatus!==filter)return false}return true});
+ if(currentView==='overall'){rows.sort((a,b)=>sort==='number'?String(a.d.num).localeCompare(String(b.d.num),undefined,{numeric:true}):sort==='time'&&!BS28_SCORING.isPureTimeAttack(data.scoringFormat)?a.time-b.time||BS28_SCORING.compareOverall(a,b,data.scoringFormat):BS28_SCORING.compareOverall(a,b,data.scoringFormat))}
+ else{const s=Number(currentView.split(':')[1]);rows.sort((a,b)=>{if(sort==='number')return String(a.d.num).localeCompare(String(b.d.num),undefined,{numeric:true});const ar=result(a.id,s),br=result(b.id,s),ap=stagePoints(a.id,s),bp=stagePoints(b.id,s);if(sort==='time'&&!BS28_SCORING.isPureTimeAttack(data.scoringFormat)){const at=rawTime(a.id,s),bt=rawTime(b.id,s);return (at===null?Infinity:at)-(bt===null?Infinity:bt)}return BS28_SCORING.compareStage({score:ap,status:ar?.status,time:rawTime(a.id,s),gates:gatesClearedForStage(a.id,s),penalties:penaltyTapsForStage(a.id,s),number:a.d.num},{score:bp,status:br?.status,time:rawTime(b.id,s),gates:gatesClearedForStage(b.id,s),penalties:penaltyTapsForStage(b.id,s),number:b.d.num},data.scoringFormat)})}
+ return rows}
+function tableHeader(){const time=BS28_SCORING.isPureTimeAttack(data.scoringFormat),sorr=BS28_SCORING.isSorrca(data.scoringFormat);if(currentView==='overall'){return `<tr><th>#</th><th>Driver</th>${data.cutoffs.map((_,s)=>`<th>SS${s+1}</th>`).join('')}<th>${time?'Total adjusted time':sorr?'Total course points':'Total points'}</th><th>Status</th></tr>`}return `<tr><th>#</th><th>Driver</th><th>Result / time</th><th>${sorr&&usesSorrca2024Preset()?'Progress':'Gates'}</th><th>${time?'Penalty (hh:mm:ss)':sorr?'Penalty points':'Penalty'}</th><th>${time?'Adjusted time':sorr?'Course points':'Net points'}</th><th>Status</th></tr>`}
+function stageCell(id,s){if(publication&&!bs28ScoreStage(s))return '<td>Excluded</td>';const r=result(id,s);if(!r)return `<td><span class="neutral">—</span><span class="subcell">Pending</span></td>`;const pts=stagePoints(id,s),pen=penaltyTotal(id,s),time=BS28_SCORING.isPureTimeAttack(data.scoringFormat),sorr=BS28_SCORING.isSorrca(data.scoringFormat),bonus=sorr&&r.status==='finish'?BS28_SCORING.bonusGateCount(penaltyItems(id,s)):0,score=pts===null?'DNS':time?formatRaceDuration(pts):pts+' pts',penalty=pen?(time?'+'+formatRaceDuration(pen*60000):sorr?'+'+pen+' penalty pts':'−'+pen+' pts'):'';if(r.status==='dnf')return `<td><span class="stage-cell-main error">DNF</span><span class="stage-cell-sub">${esc(stageProgress(r,s,id))}</span><span class="stage-cell-sub">${score}${time&&pen?' · '+pen:''}</span></td>`;if(r.status==='dns')return `<td><span class="stage-cell-main">DNS</span><span class="stage-cell-sub">${score}</span></td>`;return `<td><span class="stage-cell-main">${formatRaceDuration(rawTime(id,s,r))}</span><span class="stage-cell-sub">${score}${pen?' · '+pen:''}${bonus?' · −'+sorrCaBonusPenaltyPoints(penaltyItems(id,s))+' bonus pts':''}</span></td>`}
+function officialRankMap(rows){const ordered=rows.slice();if(currentView==='overall'){ordered.sort((a,b)=>BS28_SCORING.compareOverall(a,b,data.scoringFormat))}else{const s=Number(currentView.split(':')[1]);ordered.sort((a,b)=>{const ar=result(a.id,s),br=result(b.id,s);return BS28_SCORING.compareStage({score:stagePoints(a.id,s),status:ar?.status,time:rawTime(a.id,s),gates:gatesClearedForStage(a.id,s),penalties:penaltyTapsForStage(a.id,s),number:a.d.num},{score:stagePoints(b.id,s),status:br?.status,time:rawTime(b.id,s),gates:gatesClearedForStage(b.id,s),penalties:penaltyTapsForStage(b.id,s),number:b.d.num},data.scoringFormat)})}const map=new Map();ordered.forEach((row,i)=>{const rank=currentView==='overall'?(publication&&!row.complete?null:BS28_SCORING.overallRank(ordered,i,data.scoringFormat)):i+1;map.set(row.id,rank??'—')});return map}
+function renderMobileBoard(rows,rankMap=new Map()){
+ const host=$('mobileBoard');if(!host)return;
+ if(!rows.length){host.innerHTML=`<div class="empty">${Object.keys(data.drivers).length?'No drivers match the selected search/filter.':'No drivers registered for this event yet.'}</div>`;return}
+ host.innerHTML=rows.map((r,i)=>{
+  const rankValue=rankMap.get(r.id)??'—',rankClass=rankValue===1?'top1':rankValue===2?'top2':rankValue===3?'top3':'';
+  const late=data.lateEntries?.[r.id]?'<span class="late-entry-badge">LATE ENTRY</span>':'';
+  if(currentView==='overall'){
+   const chips=data.cutoffs.map((_,s)=>{if(publication&&!bs28ScoreStage(s))return '';
+    const rr=result(r.id,s),pts=stagePoints(r.id,s),pen=penaltyTotal(r.id,s),isTime=BS28_SCORING.isPureTimeAttack(data.scoringFormat),isSorrca=BS28_SCORING.isSorrca(data.scoringFormat),bonus=rr?.status==='finish'&&isSorrca?BS28_SCORING.bonusGateCount(penaltyItems(r.id,s)):0;let cls='pending',main='PENDING',sub=pts===null?'No result':isTime?formatRaceDuration(pts):pts+' pts';
+    if(rr?.status==='finish'){cls='finish';main=formatRaceDuration(rawTime(r.id,s,rr));sub=(pts===null?'—':isTime?formatRaceDuration(pts):pts+' pts')+(pen?' · '+(isTime?'+'+formatRaceDuration(pen*60000):isSorrca?'+'+pen+' pts':'−'+pen+' pts'):'')+(bonus?' · −'+sorrCaBonusPenaltyPoints(penaltyItems(r.id,s))+' bonus':'')}
+    else if(rr?.status==='dnf'){cls='dnf';main='DNF';sub=stageProgress(rr,s,r.id)+' · '+(pts===null?'—':isTime?formatRaceDuration(pts):pts+' pts')+(isTime&&pen?' · +'+formatRaceDuration(pen*60000):'')}
+    else if(rr?.status==='dns'){cls='dnf';main='DNS';sub=isTime?'DNS':(pts===null?'0':pts)+' pts'}
+    return `<div class="mobile-stage-chip ${cls}"><span class="stage-label">SS${s+1}</span><strong>${esc(main)}</strong><small>${esc(sub)}</small></div>`
+   }).join('');
+   const isOpen=mobileExpandedStageDetails.has(r.id);
+   return `<article class="mobile-driver-card ${selectedDriverId===r.id?'selected':''}"><button type="button" class="mobile-card-select" data-driver-id="${esc(r.id)}" aria-label="View ${esc(r.d.name||'driver')} performance"><div class="mobile-card-top"><span class="mobile-rank ${rankClass}">${rankValue}</span><span class="mobile-driver-main"><strong>${esc(r.d.name||'Unnamed driver')} ${late}</strong><span class="driver-num">#${esc(r.d.num||'—')}</span><small>${esc(r.status)} overall · ${r.recorded}/${publication?data.cutoffs.filter((_,s)=>bs28ScoreStage(s)).length:data.cutoffs.length} stages recorded</small></span><span class="mobile-total"><strong>${displayedTotal(r)}</strong><small>${BS28_SCORING.isPureTimeAttack(data.scoringFormat)?'TOTAL TIME':BS28_SCORING.isSorrca(data.scoringFormat)?'TOTAL COURSE PTS':'TOTAL PTS'}</small></span></div></button><details class="mobile-card-stage-details" data-mobile-stage-details-id="${esc(r.id)}" ${isOpen?'open':''}><summary>Stage results <span>${r.recorded}/${publication?data.cutoffs.filter((_,s)=>bs28ScoreStage(s)).length:data.cutoffs.length} recorded</span></summary><div class="mobile-stage-grid">${chips}</div></details></article>`
+  }
+  const st=Number(currentView.split(':')[1]),rr=result(r.id,st),pen=penaltyTotal(r.id,st),pts=stagePoints(r.id,st),isTime=BS28_SCORING.isPureTimeAttack(data.scoringFormat),isSorrca=BS28_SCORING.isSorrca(data.scoringFormat),penaltyText=pen?(isTime?'+'+formatRaceDuration(pen*60000):isSorrca?'+'+pen+' pts':'−'+pen+' pts'):'0',scoreText=pts===null?'—':isTime?formatRaceDuration(pts):pts+' pts';let main='PENDING',sub='Awaiting result';
+  if(rr?.status==='finish'){main=formatRaceDuration(rawTime(r.id,st,rr));sub='FINISH'}else if(rr?.status==='dnf'){main='DNF';sub=stageProgress(rr,st,r.id)}else if(rr?.status==='dns'){main='DNS';sub='Did not start'}
+  return `<article class="mobile-driver-card ${selectedDriverId===r.id?'selected':''}"><button type="button" class="mobile-card-select" data-driver-id="${esc(r.id)}" aria-label="View ${esc(r.d.name||'driver')} performance"><div class="mobile-card-top"><span class="mobile-rank ${rankClass}">${rankMap.get(r.id)??'—'}</span><span class="mobile-driver-main"><strong>${esc(r.d.name||'Unnamed driver')} ${late}</strong><span class="driver-num">#${esc(r.d.num||'—')}</span><small>${esc(r.status)} overall · ${r.recorded}/${publication?data.cutoffs.filter((_,s)=>bs28ScoreStage(s)).length:data.cutoffs.length} stages recorded</small></span><span class="mobile-total"><strong>${scoreText}</strong><small>${isTime?'SS'+(st+1)+' TIME':isSorrca?'SS'+(st+1)+' COURSE PTS':'SS'+(st+1)+' PTS'}</small></span></div><div class="mobile-result-line"><div><div class="mobile-result-main">${esc(main)}</div><div class="mobile-result-sub">${esc(sub)}${pen?' · penalty '+penaltyText:''}</div></div>${statusBadge(rr?String(rr.status).toUpperCase():'PENDING')}</div></button></article>`
+ }).join('');
+ host.querySelectorAll('details[data-mobile-stage-details-id]').forEach(el=>el.addEventListener('toggle',()=>{const id=el.dataset.mobileStageDetailsId;if(!id)return;if(el.open)mobileExpandedStageDetails.add(id);else mobileExpandedStageDetails.delete(id)}));
+}
+function renderTable(){if(data.publicResultsEnabled===false)return;const rows=getFilteredRows(),rankMap=officialRankMap(allDriverRecords());$('tableHead').innerHTML=tableHeader();$('rowCount').textContent=`${rows.length} / ${Object.keys(data.drivers).length} drivers`;$('tableTitle').textContent=currentView==='overall'?(BS28_SCORING.isPureTimeAttack(data.scoringFormat)?'Overall adjusted-time leaderboard':BS28_SCORING.isSorrca(data.scoringFormat)?'Overall course-points leaderboard':'Overall points leaderboard'):`SS${Number(currentView.split(':')[1])+1} stage results`;$('tableSubtitle').textContent=currentView==='overall'?(BS28_SCORING.isPureTimeAttack(data.scoringFormat)?'Most FINISH results, then DNF above DNS, then lowest adjusted time':BS28_SCORING.isSorrca(data.scoringFormat)?'Lowest total SORRCA course points ranks first':'Highest total net points ranks first'):(BS28_SCORING.isPureTimeAttack(data.scoringFormat)?'FINISH ranks above DNF; lowest adjusted time ranks first':BS28_SCORING.isSorrca(data.scoringFormat)?'Lowest SORRCA course score ranks first':'Highest net stage points ranks first');$('sortBy').options[0].textContent=currentView==='overall'?(BS28_SCORING.isPureTimeAttack(data.scoringFormat)?'Sort by adjusted time':BS28_SCORING.isSorrca(data.scoringFormat)?'Sort by course points':'Sort by total points'):(BS28_SCORING.isPureTimeAttack(data.scoringFormat)?'Sort by adjusted time':BS28_SCORING.isSorrca(data.scoringFormat)?'Sort by course points':'Sort by net points');
+ if(!rows.length){$('board').innerHTML=`<tr><td class="empty" colspan="${currentView==='overall'?data.cutoffs.length+4:7}">${Object.keys(data.drivers).length?'No drivers match the selected search/filter.':'No drivers registered for this event yet.'}</td></tr>`;renderMobileBoard([],rankMap);return}
+ $('board').innerHTML=rows.map((r,i)=>{const rank=rankMap.get(r.id)??'—',rankClass=rank===1?'top1':rank===2?'top2':rank===3?'top3':'';let cells='';if(currentView==='overall'){const total=displayedTotal(r);cells=data.cutoffs.map((_,s)=>stageCell(r.id,s)).join('')+`<td><span class="points">${total}</span></td><td>${statusBadge(r.status)}</td>`}else{const s=Number(currentView.split(':')[1]),rr=result(r.id,s),pen=penaltyTotal(r.id,s),pts=stagePoints(r.id,s);cells=`<td>${rr?rr.status==='finish'?`<span class="stage-cell-main">${formatRaceDuration(rawTime(r.id,s,rr))}</span>`:`<span class="stage-cell-main">${esc(String(rr.status).toUpperCase())}</span>`:'<span class="neutral">—</span>'}</td><td>${rr?.status==='dnf'?esc(stageProgress(rr,s,r.id)):'—'}</td><td class="${pen?'deduction':'neutral'}">${pen?(rr?.status==='dnf'&&!BS28_SCORING.isPureTimeAttack(data.scoringFormat)?'Not applied':BS28_SCORING.isPureTimeAttack(data.scoringFormat)?'+'+formatRaceDuration(pen*60000):BS28_SCORING.isSorrca(data.scoringFormat)?'+'+pen+' pts':'−'+pen+' pts'):'0'}</td><td><span class="points">${pts===null?'—':BS28_SCORING.isPureTimeAttack(data.scoringFormat)?formatRaceDuration(pts):pts}</span></td><td>${statusBadge(rr?String(rr.status).toUpperCase():'PENDING')}</td>`}return `<tr data-driver-id="${esc(r.id)}" tabindex="0" role="button" aria-label="View ${esc(r.d.name)} performance" class="${selectedDriverId===r.id?'selected':''}"><td class="rank ${rankClass}">${rank}</td><td><div class="driver-cell"><div><span class="driver-name">${esc(r.d.name||'Unnamed driver')}</span>${data.lateEntries?.[r.id]?`<span class="late-entry-badge">LATE ENTRY · SS${Number(data.lateEntries[r.id].targetStage)+1}</span>`:''}<span class="driver-num">#${esc(r.d.num||'—')}</span></div></div></td>${cells}</tr>`}).join('');renderMobileBoard(rows,rankMap)}
+function driverBreakdown(id){
+ const format=BS28_SCORING.normalizeFormat(data.scoringFormat),time=BS28_SCORING.isPureTimeAttack(format),sorrca=BS28_SCORING.isSorrca(format);
+ if(!format)return '<p>Choose a scoring format to see the calculation.</p>';
+ const number=n=>String(Number(n.toFixed(5))),value=n=>time?formatRaceDuration(n):number(n)+' pts';
+ const terms=[];
+ const stages=data.cutoffs.map((_,s)=>{
+  const stage='SS'+(s+1),record=result(id,s),heading='<strong>'+stage+'</strong>';
+  if(!bs28ScoreStage(s))return '<p>'+heading+' · Excluded from overall total</p>';
+  if(!record)return '<p>'+heading+' · Pending</p>';
+  const o=stageScoreInputs(id,s),score=BS28_SCORING.scoreStage(o),lines=[];
+  const row=(label,amount)=>lines.push('<div><span>'+esc(label)+'</span><b>'+esc(String(amount))+'</b></div>');
+  const status=record.status,finish=status==='finish',dnf=status==='dnf';
+  const gates=Math.max(1,Math.floor(o.totalGates)),cleared=o.gatesCleared==null||o.gatesCleared===''?(finish?gates:0):Math.max(0,Math.min(gates,Math.floor(Number(o.gatesCleared)||0)));
+  if(time){
+   if(finish)row('Recorded finish time',formatRaceDuration(o.elapsedMs));
+   if(dnf){
+    row('Stage cutoff',formatRaceDuration(o.cutoffMs));
+    const missed=gates-cleared,rate=Math.max(0,Number(o.unclearedGateMinutes)||0);
+    row(missed+' uncleared gates × '+rate+' min ('+cleared+'/'+gates+' cleared)','+'+formatRaceDuration(missed*rate*60000));
+   }
+   if(status==='dns')row('DNS','No time added');
+  }else if(sorrca){
+   if(finish&&!o.sorrCa2024)row(cleared+' cleared gates × −2 pts',(-2*cleared)+' pts');
+   if(!finish)row(status.toUpperCase()+' base score',BS28_SCORING.scoreStage({...o,progressPoints:0})+' pts');
+  }else if(finish)row('Starting points for place '+o.place,BS28_SCORING.pointsForPlace(o.place)+' pts');
+  else if(dnf&&format==='gate_bs')row('Gate progress · '+BS28_SCORING.modifiedDnfBase(o.rosterCount)+' × '+cleared+'/'+gates+' (rounded, minimum 20)',score+' pts');
+  else row(status.toUpperCase()+' score',score+' pts');
+  const grouped=new Map();
+  for(const item of penaltyItems(id,s).filter(Boolean)){
+   const count=Math.max(0,Number(item.count)||1),one={...item,count:1},bonus=BS28_SCORING.isBonusGateItem(item);
+   let applied=true,rate=0;
+   if(time){applied=(finish||dnf)&&!bonus;rate=pureTimeAttackItemMinutes(one)}
+   else if(sorrca){
+    if(finish)rate=bonus?(o.sorrCa2024?-sorrCaBonusPenaltyPoints([one]):-10):scoringPenaltyValue([one]);
+    else if(dnf&&o.sorrCa2024&&sorrCaProgressPoints([one])<0)rate=sorrCaProgressPoints([one]);
+    else applied=false;
+   }else{applied=finish&&!bonus;rate=-scoringPenaltyValue([one])}
+   const name=String(item.name||item.ruleId||'Penalty'),key=JSON.stringify([name,rate,applied]);
+   grouped.set(key,(grouped.get(key)||0)+count);
+  }
+  if(!grouped.size&&(finish||time&&dnf))row('Penalty taps','None');
+  for(const [key,count] of grouped){
+   const [name,rate,applied]=JSON.parse(key);
+   if(!applied){row(name+' × '+count,'Not applied');continue}
+   const unit=time?' min':' pts',amount=rate*count;
+   row(name+' · '+count+' × '+number(rate)+unit,(amount>0?'+':'')+(time?formatRaceDuration(amount*60000):number(amount)+' pts'));
+  }
+  if(finish&&!time&&!sorrca){
+   const before=BS28_SCORING.pointsForPlace(o.place)-o.penaltyValue;
+   if(score>before)row('Minimum finish score · '+score+' pts','+'+number(score-before)+' pts');
+  }
+  if(score!==null){terms.push(value(score));row(time?'Stage adjusted time':'Stage score',value(score))}
+  return '<section><h4>'+stage+' · '+esc(status.toUpperCase())+'</h4>'+lines.join('')+'</section>';
+ }).join('');
+ return '<div class="score-explanation"><h3>'+(time?'Adjusted time breakdown':'Points breakdown')+'</h3>'+stages+'<p><strong>Overall total</strong><br>'+ (terms.length>1?terms.join(' + ')+' = ':'')+value(totalPoints(id))+'</p></div>';
+}
+
+function openResult(id){
+ explicitTeam=selectedDriverId=id;renderTable();renderDriverDetail();
+ if(data.registration?.mode==='team')$('driverDetail').scrollIntoView({block:'start'});
+}
+function renderDriverDetail(){if(data.publicResultsEnabled===false)return;const oldPoints=$('detailContent').querySelector('.stage-points-collapse');const oldDetails=$('detailContent').querySelector('.stage-details-collapse');const previousPointsOpen=oldPoints?oldPoints.open:undefined;const previousDetailsOpen=oldDetails?oldDetails.open:undefined;const rows=allDriverRecords();if(!rows.length){$('detailStageCount').textContent='No drivers';$('detailContent').className='empty';$('detailContent').textContent='Driver details will appear after drivers are registered in Race Control.';return}const overallRows=rows.slice().sort((a,b)=>BS28_SCORING.compareOverall(a,b,data.scoringFormat));let r=overallRows.find(x=>x.id===selectedDriverId);if(!r){r=overallRows[0];selectedDriverId=r.id}const d=r.d;const overallRank=publication&&!r.complete?'—':BS28_SCORING.overallRank(overallRows,overallRows.findIndex(x=>x.id===r.id),data.scoringFormat)??'—',isTime=BS28_SCORING.isPureTimeAttack(data.scoringFormat),isSorrca=BS28_SCORING.isSorrca(data.scoringFormat),totalLabel=isTime?'Total adjusted time':isSorrca?'Total course points':'Total points',totalValue=displayedTotal(r);$('detailStageCount').textContent=`${r.recorded}/${publication?data.cutoffs.filter((_,s)=>bs28ScoreStage(s)).length:data.cutoffs.length} recorded`;
+ const maxPts=Math.max(1,...data.cutoffs.map((_,s)=>stagePoints(r.id,s)||0));const bars=data.cutoffs.map((_,s)=>{if(publication&&!bs28ScoreStage(s))return '';const pts=stagePoints(r.id,s)||0,barWidth=isTime?Math.max(0,Math.min(100,100-pts/maxPts*100)):Math.max(0,Math.min(100,pts/maxPts*100));return `<div class="performance-row"><span class="stage-name">SS${s+1}</span><div class="bar-track"><div class="bar-fill" style="width:${barWidth}%"></div></div><span class="bar-value">${isTime?formatRaceDuration(pts):pts}</span></div>`}).join('');
+ $('detailContent').className='';$('detailContent').innerHTML=`<div class="detail-hero"><div class="detail-number">#${overallRank}</div><div><div class="detail-name">${esc(d.name||'Unnamed driver')}</div><div class="detail-meta">Race #${esc(d.num||'—')} · RC CRAWLER POINT &amp; TIME ATTACK SYSTEM · ${esc(r.status)} overall${data.lateEntries?.[r.id]?' · LATE ENTRY SS'+(Number(data.lateEntries[r.id].targetStage)+1):''}</div></div><div class="detail-total"><strong>${totalValue}</strong><small>${totalLabel}</small></div></div><div class="detail-stats"><div class="mini-stat"><span>${totalLabel}</span><strong>${totalValue}</strong></div><div class="mini-stat"><span>Stage finishes</span><strong>${r.finishes}/${data.cutoffs.length}</strong></div><div class="mini-stat"><span>Results saved</span><strong>${r.recorded}/${publication?data.cutoffs.filter((_,s)=>bs28ScoreStage(s)).length:data.cutoffs.length}</strong></div><div class="mini-stat"><span>Overall status</span><strong style="font-size:12px;color:${r.status==='FINISH'?'var(--green)':'var(--muted)'}">${r.status}</strong></div></div>${driverBreakdown(r.id)}<details class="detail-section mobile-detail-collapse stage-points-collapse"><summary><span>${isTime?'Adjusted time':isSorrca?'Course points':'Stage points'}</span><span class="muted" style="font-size:9px;font-weight:600;letter-spacing:0;text-transform:none">${isTime?'Lower adjusted time ranks first':isSorrca?'Lower course points ranks first':'Net points after deductions'}</span></summary><div class="collapse-body"><div class="performance">${bars}</div></div></details>`;
+ const reg=data.registration;
+ if(reg?.mode==='team'&&explicitTeam===r.id){
+   const members=Object.entries(reg.members?.[r.id]||{}).filter(([key,v])=>/^m[1-9]\d*$/.test(key)&&Number(key.slice(1))<=reg.size&&String(v).trim()).sort(([a],[b])=>Number(a.slice(1))-Number(b.slice(1)));
+   if(members.length){
+     const block=document.createElement('section');block.style.cssText='margin:14px 0;padding:12px;border-left:3px solid #52d9ac;overflow-wrap:anywhere';
+     const title=document.createElement('strong');title.textContent='Team members';block.append(title);
+     for(const [key,value] of members){const line=document.createElement('div');line.textContent='Driver '+key.slice(1)+' · '+value;block.append(line)}
+     $('detailContent').querySelector('.detail-hero').after(block);
+   }
+ }
+ const newPoints=$('detailContent').querySelector('.stage-points-collapse');const newDetails=$('detailContent').querySelector('.stage-details-collapse');if(previousPointsOpen!==undefined&&newPoints)newPoints.open=previousPointsOpen;if(previousDetailsOpen!==undefined&&newDetails)newDetails.open=previousDetailsOpen;}
+function stageHasSavedResult(s){return Object.keys(data.drivers||{}).some(id=>!!result(id,s))}
+function drawStateForStage(s){if(publication)return {open:bs28ScoreStage(s),order:[],locked:true};if(data.groupRotationV28?.enabled){const p=data.groupRotationV28,st='SS'+(s+1),v=p.stages?.[st],groups=Object.entries(p.groups||{}).filter(([,g])=>g.currentStage===st),assignedIds=[...new Set(groups.flatMap(([,g])=>Object.keys(g.members||{}).filter(id=>g.members[id])))],savedOrders=groups.flatMap(([g])=>p.orders?.[g]?.[st]?.order||[]),orders=[...new Set([...savedOrders.map(String).filter(id=>assignedIds.includes(id)),...assignedIds])],included=!!(v?.included&&!v.cancelled),acceptingGroups=included&&v?.open===true;return {order:orders,hasDraw:!!orders.length,current:true,locked:true,open:included,acceptingGroups,groupRotation:true,hasAssignedGroup:groups.length>0,assignedDriverCount:assignedIds.length,reason:v?.cancelled||!v?.included?'CANCELLED · excluded from official scoring':!acceptingGroups?'CLOSED · no new groups allowed':'OPEN for group racing'};}const registered=Object.keys(data.drivers||{}).map(String);const order=Array.isArray(data.drawOrders?.[s])?data.drawOrders[s].map(String):[];const unique=[...new Set(order.filter(id=>!!data.drivers[id]))];const hasDraw=unique.length>0;const current=hasDraw&&unique.length===registered.length&&registered.every(id=>unique.includes(id));const locked=data.drawLocks?.[s]===true||stageHasSavedResult(s);const open=hasDraw&&current&&locked;let reason='';if(!hasDraw)reason='CLOSED · draw has not been made yet.';else if(!current)reason='CLOSED · draw does not match the current driver list. Organiser must redraw and lock it.';else if(!locked)reason='CLOSED · draw is ready but the organiser has not locked it.';else reason='OPEN · draw is complete and locked.';return {order:unique,hasDraw,current,locked,open,acceptingGroups:open,groupRotation:false,hasAssignedGroup:hasDraw,assignedDriverCount:unique.length,reason}}
+function stageDriverRows(s,state){
+ const stage='SS'+(s+1),plan=data.groupRotationV28,ids=new Set();
+ if(state.groupRotation){
+  const draws=Object.values(plan.orders||{}).map(stages=>stages?.[stage]).filter(Boolean);
+  draws.sort((a,b)=>(Number(a.createdAt)||0)-(Number(b.createdAt)||0));
+  for(const draw of draws){
+   for(const id of Object.values(draw.order||{}))if(result(id,s)||state.order.includes(String(id)))ids.add(String(id));
+  }
+ }
+ if(state.groupRotation||state.open)for(const id of state.order)ids.add(id);
+ for(const id of Object.keys(data.drivers||{}))if(result(id,s))ids.add(id);
+ return [...ids].filter(id=>data.drivers[id]).map(id=>{
+  const saved=String(result(id,s)?.status||'').toUpperCase();
+  const status=['FINISH','DNF','DNS'].includes(saved)?saved:'PENDING';
+  return {driver:data.drivers[id],status};
+ });
+}
+function renderStageStatus(){if(publication)return;
+ const host=$('stageStatusGrid');if(!host)return;
+ let openCount=0;
+ host.innerHTML=data.cutoffs.map((_,s)=>{
+  const state=drawStateForStage(s),open=state.acceptingGroups??state.open;
+  if(open)openCount++;
+  const rows=stageDriverRows(s,state),pending=rows.filter(row=>row.status==='PENDING').length;
+  const list=rows.map(({driver,status},i)=>{
+   const label=data.publicResultsEnabled===false&&status!=='PENDING'?'RECORDED':status;
+   return `<li><span class="pending-position">${i+1}</span><span class="pending-driver">#${esc(driver.num||'—')} · ${esc(driver.name||'Unnamed driver')}</span>${statusBadge(label)}</li>`;
+  }).join('');
+  return `<article class="stage-status-card ${open?'open':'closed'}"><div class="stage-status-head"><span class="stage-status-name">SS${s+1} · ${gateTotalForStage(s)} GATES</span><span class="stage-state ${open?'open':'closed'}">${open?'OPEN':'CLOSED'}</span></div><div class="stage-status-reason">${esc(state.reason)} · ${rows.length-pending} recorded · ${pending} pending</div>${list?'<ol class="pending-list">'+list+'</ol>':state.groupRotation?'<div class="pending-empty">No drivers assigned to this stage yet.</div>':''}</article>`;
+ }).join('');
+ $('openStageCount').textContent=openCount+' stage'+(openCount===1?'':'s')+' open';
+}
+function renderTabs(){const count=data.cutoffs.length;if(currentView.startsWith('stage:')){const s=Number(currentView.split(':')[1]);if(!Number.isInteger(s)||s>=data.cutoffs.length||!drawStateForStage(s).open)currentView='overall'}const views=[['overall','Overall',true],...Array.from({length:count},(_,s)=>{const state=s<data.cutoffs.length?drawStateForStage(s):{open:false,acceptingGroups:false};const stageOpen=state.acceptingGroups??state.open;return [`stage:${s}`,publication?'SS'+(s+1)+(state.open?'':' · EXCLUDED'):`SS${s+1} · ${stageOpen?'OPEN':'CLOSED'}`,!!state.open]})];$('tabs').innerHTML=views.map(([view,label,enabled])=>`<button class="tab ${currentView===view?'active':''}" data-view="${view}" aria-pressed="${currentView===view?'true':'false'}" ${enabled?'':'disabled title="This stage is closed until its draw is complete and locked."'}>${label}</button>`).join('')}
+function renderSummary(){const rows=allDriverRecords();$('driverCount').textContent=rows.length;$('completeCount').textContent=rows.filter(r=>r.status==='FINISH').length;$('pendingCount').textContent=rows.filter(r=>r.status==='PENDING').length;$('stageFinishCount').textContent=rows.reduce((sum,r)=>sum+r.finishes,0);$('eventLabel').textContent='EVENT ID · '+eventId;$('eventMetaId').textContent=eventId;$('lastUpdated').textContent=lastDataAt?'Last data update · '+lastDataAt.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Waiting for Firebase data'}
+
+function bs28RenderPublic(){
+ const host=$('bs28PublicGroups');if(!host)return;
+ const p=data.groupRotationV28;if(!p?.enabled){host.textContent='Group race has not started.';return}
+ host.innerHTML=Object.entries(p.groups||{}).filter(([,g])=>g.type!=='CATCHUP').map(([gid,g])=>{
+  const st=g.currentStage,ids=Object.keys(g.members||{}).filter(id=>g.members[id]),done=st?ids.filter(id=>!!result(id,BS28.stageIndex(st))).length:0,
+  order=p.orders?.[gid]?.[st]?.order||[],name=id=>{const d=data.drivers[id]||{};return '#'+esc(d.num||'?')+' '+esc(d.name||id)},
+  upcoming=order.filter(id=>ids.includes(id)&&!result(id,BS28.stageIndex(st))).map(name);
+  return `<div class="bs28-group"><strong>GROUP ${esc(gid)} · ${esc(g.status||'WAITING')}</strong><div>${st?esc(st)+' · '+done+'/'+ids.length+' SAVED':'Awaiting marshal selection'}</div><small>Completed: ${Object.entries(g.completedStages||{}).filter(([s,x])=>x).map(([s])=>s).join(', ')||'None'}</small><small>${upcoming.length?'NEXT · '+upcoming.join(' / '):'No remaining drivers at this stage'}</small></div>`;
+ }).join('');
+}
+
+function setResultsAccess(enabled){
+ document.body.classList.toggle('results-hidden',!enabled);
+ if(!enabled){
+  $('resultsVisibilityNotice').textContent='Race results are currently hidden by the organiser.';
+  for(const id of ['board','tableHead','mobileBoard','detailContent'])$(id).replaceChildren();
+  selectedDriverId=explicitTeam=null;mobileExpandedStageDetails.clear();
+ }
+}
+function renderScoringFormatIndicator(){const el=$('resultsScoringFormatBanner');if(!el)return;const format=BS28_SCORING.normalizeFormat(data.scoringFormat);el.textContent=format?'SCORING FORMAT: '+BS28_SCORING.formatLabel(format)+' · EVENT ID: '+eventId:'SCORING FORMAT: NOT SELECTED · WAITING FOR MAIN CONTROL';el.className='scoring-format-banner '+(format?'online':'pending')}
+function render(){
+ const visible=data.publicResultsEnabled!==false;
+ setResultsAccess(visible);
+ renderScoringFormatIndicator();renderSummary();
+ const banner=$('publication');banner.hidden=!publication||!visible;
+ banner.textContent=banner.hidden?'':publicationTitle()+' · Published '+new Date(publication.at).toLocaleString('en-MY',{timeZone:'Asia/Kuala_Lumpur'})+' MYT';
+ for(const panel of [document.querySelector('.stage-status-panel'),$('bs28PublicGroups').closest('section')])panel.style.display=publication?'none':'';
+ if(!publication){renderStageStatus();bs28RenderPublic()}else{$('stageStatusGrid').replaceChildren();$('bs28PublicGroups').replaceChildren()}
+ const team=data.registration?.mode==='team';
+ $('driverDetail').querySelector('h2').textContent=team?'Team performance':'Driver performance';
+ $('driverDetail').querySelector('p').textContent=team?'Tap a team on the leaderboard to view members and results.':'Tap a driver in the leaderboard to view details';
+ if(visible){renderTabs();renderTable();renderDriverDetail()}
+}
+function setConnection(state,detail){if(publication&&state==='online')detail='Published standings';const el=$('connection');el.classList.toggle('online',state==='online');el.classList.toggle('offline',state!=='online');$('connectionTitle').textContent=state==='online'?'ONLINE':state==='connecting'?'CONNECTING':state==='error'?'ERROR':'OFFLINE';$('connectionDetail').textContent=detail|| (state==='online'?'Firebase connected':'Live updates unavailable')}
+function showMessage(text){$('message').textContent=text;$('message').classList.remove('hidden')}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b||b.disabled)return;currentView=b.dataset.view;renderTable();renderTabs();renderStageStatus()});
+$('search').addEventListener('input',renderTable);$('statusFilter').addEventListener('change',renderTable);$('sortBy').addEventListener('change',renderTable);
+$('board').addEventListener('click',e=>{const tr=e.target.closest('tr[data-driver-id]');if(!tr)return;openResult(tr.dataset.driverId)});$('mobileBoard').addEventListener('click',e=>{const card=e.target.closest('[data-driver-id]');if(!card)return;openResult(card.dataset.driverId)});$('mobileBoard').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const card=e.target.closest('[data-driver-id]');if(!card)return;e.preventDefault();openResult(card.dataset.driverId)});
+$('board').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const tr=e.target.closest('tr[data-driver-id]');if(!tr)return;e.preventDefault();openResult(tr.dataset.driverId)});
+let eventSetup={},publishedAd=null;
+function renderEventHeader(){
+ const hero=document.querySelector('.hero'),ad=publishedAd||{};
+ const name=eventSetup.local?.eventName||ad.name||eventSetup.eventName, date=eventSetup.local?.eventDate||ad.date||eventSetup.eventDate;
+ hero.querySelector('.event-kicker').textContent=publication?'RC CRAWLER • PUBLISHED RESULTS':'RC CRAWLER • LIVE RESULTS';
+ if(!name)return;
+ hero.querySelector('h1').textContent=name;
+ document.title=name+' | Results';
+ const when=hero.querySelector('.hero-sub');
+ when.classList.add('event-when');
+ when.textContent=[date,eventSetup.local?.venue||ad.venue].filter(Boolean).join(' · ');
+ when.hidden=!when.textContent;
+}
+function setBanner(ad){
+ const resetPoster=()=>{const h=document.querySelector('.hero');h.classList.remove('with-poster');h.querySelector('.hero-brand-logo').style.display='';$('eventPoster').hidden=true};
+ if(!/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(ad.banner||''))return resetPoster();
+   const poster=$('eventPoster'),img=poster.querySelector('img'),viewer=$('posterViewer');
+   img.decoding="async";img.onerror=resetPoster;
+   img.onload=()=>{
+     const hero=poster.closest('.hero');
+     hero.classList.add('with-poster');
+     hero.querySelector('.hero-brand-logo').style.display='none';
+     poster.hidden=false;
+   };
+   poster.onclick=()=>{viewer.querySelector('img').src=img.src;viewer.showModal()};
+   if(img.getAttribute('src')!==ad.banner)img.src=ad.banner;
+
+}
+let publication=null,busy44=false,version=0,requestId=0
+const local=false,parts=location.hash.slice(1).split('/'),[host,slug]=parts
+const onlinePath='https://'+host+'/planC44/'+slug
+const query=async url=>{
+ const response=await fetch(url,{cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',credentials:'omit',signal:AbortSignal.timeout(10000)})
+ if(!response.ok)throw Error()
+ return response.json()
+}
+function displayedTotal(r){
+ if(publication&&!r.complete)return 'Pending';
+ if(publication&&BS28_SCORING.isPureTimeAttack(data.scoringFormat)&&r.dns===data.cutoffs.filter((_,s)=>bs28ScoreStage(s)).length)return 'DNS';
+ return BS28_SCORING.isPureTimeAttack(data.scoringFormat)?formatRaceDuration(r.total):r.total;
+}
+function publicationTitle(){return publication.kind==='final'?'OFFICIAL FINAL RESULTS':'PROVISIONAL RESULTS · DAY '+publication.day}
+async function poll44(){
+ if(busy44||document.hidden)return
+ busy44=true
+ try{
+  let x
+  if(local){
+   const r=await fetch('/spectate',{method:'POST',body:JSON.stringify({token:host}),signal:AbortSignal.timeout(8000)})
+   if(!r.ok)throw Error()
+   x=await r.json()
+   if(!x.score){version=0;publication=null;data=normalizeData({publicResultsEnabled:false});render();showMessage('Results unavailable');setConnection('offline','Station closed or updating');return}
+  }else{
+   if(parts.length!==2||!/^bsara-c41-[a-z0-9-]+(?:\.[a-z0-9-]+)?\.(?:firebasedatabase\.app|firebaseio\.com)$/.test(host)||!/^\w{32}$/.test(slug))throw Error()
+   const current=await query(onlinePath+'/version.json')
+   if(!current)throw Error()
+   if(version===current){$('message').classList.add('hidden');setConnection('online','Connected');return}
+   x=JSON.parse(await query(onlinePath+'/payload.json'))
+  }
+  if(x.at!==version){
+   eventId=x.id||'Plan C';data=normalizeData({...x.score,publicResultsEnabled:true})
+   publishedAd={name:x.name,date:x.date,venue:x.venue}
+   publication={kind:x.kind,day:x.day,at:x.at};lastDataAt=new Date(x.at)
+   $('message').classList.add('hidden');renderEventHeader();setBanner(x);render();version=x.at
+  }
+  setConnection('online','Connected')
+ }catch{
+  setConnection('offline','Retrying · last published scores retained')
+  if(!version)showMessage('Waiting for published results. Check your link and connection.')
+ }finally{busy44=false}
+}
+$('refresh').onclick=poll44
+addEventListener('online',poll44);document.addEventListener('visibilitychange',poll44)
+addEventListener('hashchange',()=>location.reload())
+setInterval(poll44,local?5000:15000);poll44()
+})();
+</script></body></html>
