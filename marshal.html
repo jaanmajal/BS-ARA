@@ -1264,8 +1264,9 @@ body.m17 .mTop,body.m17 .mPen,body.m17 .mGroups,body.m17 .mTip,body.m17 .mQuick[
 @media screen and (max-width:800px), screen and (max-width:960px) and (pointer:coarse) and (max-height:540px){
 body.araMobile.m17{--surface:#111e2c;--line:#293949;background:#09121d!important;font-family:system-ui,sans-serif}
 body.m17.araMobile header:first-of-type,body.m17 #raceControlPanel>.marshal-control-head,body.m17:not([data-ara-tab=Event]) :is(.mHub,#durableStatus,#marshalDeadline),body.m17:not([data-ara-tab=Event]) #syncHealth.online,body.m17:not([data-ara-tab=Groups]) .mGroups,body.m17 #connectionToastHost .success,body.m17 #connectionToastHost .loading,body.m17 #araMini:has(.mQuick[hidden]):not(.visible){display:none!important}
-body.m17.araMobile{--brandHeight:54px;padding-top:calc(12px + env(safe-area-inset-top))!important;padding-bottom:calc(var(--dockHeight,68px) + var(--brandHeight) + 22px)!important}
-body.m17.araMobile .mTop{position:fixed;bottom:var(--dockHeight,68px);left:0;right:0;z-index:80;display:flex;align-items:center;gap:9px;height:var(--brandHeight);box-sizing:border-box;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));background:#101d2d;border-top:1px solid #334459;box-shadow:0 -6px 18px #03091155}
+body.m17.araMobile{overflow-x:clip!important;overflow-y:visible!important;--brandHeight:54px;padding-top:calc(var(--brandHeight) + 12px + env(safe-area-inset-top))!important;padding-bottom:calc(var(--dockHeight,68px) + 22px)!important}
+body.m17.araMobile .mTop{position:fixed;top:0;left:0;right:0;z-index:86;display:flex;align-items:center;gap:9px;height:calc(var(--brandHeight) + env(safe-area-inset-top));box-sizing:border-box;padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));background:#101d2d;border-bottom:1px solid #334459;box-shadow:0 5px 14px #03091144}
+body.m17.araMobile #raceControlPanel,body.m17.araMobile #raceControlPanel :is(.driver-only,.ss-only,button,input,select){scroll-margin-top:calc(var(--brandHeight) + env(safe-area-inset-top) + 10px)}
 .m17 .mBadge{width:36px;height:36px;object-fit:contain;border-radius:8px}
 .m17 .mLogo small{display:block;font:750 9px/1.4 system-ui;color:#b5c4d6;letter-spacing:.5px}
 body.araMobile.m17.marshal-view[data-ara-tab=Penalties] #raceControlPanel > .row.marshal-primary-controls{display:none!important}
@@ -1296,7 +1297,7 @@ body.m17:not([data-phase=idle]) #raceControlPanel .mPen{display:block;width:100%
 body.m17 #raceControlPanel .mTools{margin-top:12px;border-top:1px solid #283949}
 body.m17 #raceControlPanel .mTools summary{font:650 14px system-ui;color:#b5c6d8;padding:16px 0}
 body.m17 #raceControlPanel #runInfo{border:0;background:transparent;color:#a9bdd2;text-align:center;padding:6px!important;overflow-wrap:anywhere}
-body.m17 #araMini{z-index:85!important;top:env(safe-area-inset-top)!important;position:sticky!important;gap:6px!important;padding:6px!important;margin:0 0 12px!important}
+body.m17.araMobile.marshal-view[data-ara-tab] #araMini{z-index:85!important;top:calc(var(--brandHeight) + env(safe-area-inset-top))!important;position:sticky!important;gap:6px!important;padding:6px!important;margin:0 0 12px!important}
 body.m17 #araMini button{min-width:0;padding:8px;min-height:46px;font:700 13px system-ui}
 body.m17 #araMini strong{font-size:clamp(16px,5vw,23px)}
 body.m17 #araMini .mQuick{min-width:64px;flex:1}
