@@ -1831,6 +1831,46 @@ function sameRunLock(lock,driverId,stageIndex,runId){
   lock.stage==='SS'+(Number(stageIndex)+1)&&lock.driverId===String(driverId)&&
   lock.marshalSessionId===marshalSessionId&&!!auth?.currentUser?.uid&&lock.authUid===auth.currentUser.uid;
 }
+// A pre-v20 confirmed false start left a penalty deletion but no retry marker.
+// Recover only that exact local change, after checking the current reservation.
+async function recoverOldFalseStart(lock,visit,d,s){
+ const eid=activeEventId(),path='penalties/'+d+'/'+s,key=stageLockLocalKey(eid);
+ const items=pending.filter(x=>x.eventId===eid&&x.path===path);
+ const item=items[0],last=history.slice().reverse().find(h=>String(h.driver)===d&&h.stage===s+1);
+ if(!lock.offline||lock.resetRunId||!window.RaceOps?.modeB()||!sameRunLock(lock,d,s,lock.runId)||
+    !visit.reservationId||lock.reservationId!==visit.reservationId||items.length!==1||
+    item.value!==null||item.manualPair||last?.action!=='penalty taps cleared after confirmed faulty-start restart'||
+    !Array.isArray(last.before)||!last.before.length||last.after!==null||
+    !(Math.abs(Date.parse(item.updatedAt)-Date.parse(last.at))<=10000))return false;
+ const idle=()=>!running&&!pendingRun&&!savingResult&&!releasing&&!marshalAccessRevoked&&marshalSessionVerified&&
+   !expiredMarshal()&&activeEventId()===eid&&stage===s&&String(selected())===d&&!result(d,s)&&!appliedPenalties(d,s).length&&
+   localStageLock===lock&&sameRunLock(lock,d,s,lock.runId)&&!localStorage.getItem(activeRunKey)&&!localStorage.getItem(pendingRunKey)&&
+   localStorage.getItem(key)===JSON.stringify(lock)&&localStorage.getItem(queueKey)===JSON.stringify(pending)&&
+   pending.includes(item)&&item.value===null&&!pending.some(x=>queueEventId(x)===eid&&x.path==='results/'+d+'/'+s);
+ if(!idle())return false;
+ if(!online||!connectedToServer||!navigator.onLine){alert('Reconnect once to check this older false start.');return true}
+ const [status,remote,rows]=await Promise.all([RaceOps.request('status'),dbRef.get(),BSARA_OFFLINE_STORE.listAll(eid)]);
+ const event=remote.val(),held=status.held;
+ if(!idle()||!connectedToServer||!navigator.onLine||status.retired||status.state?.mode!=='B'||
+   held?.reservationId!==lock.reservationId||held.drivers?.[d]!==true||!event||
+   !BSARA_MARSHAL_RESERVATIONS.valid(held,eid,s,auth.currentUser.uid,marshalSessionId,d,event)||
+   event.results?.[d]?.[s]||event.penalties?.[d]?.[s]||rows.some(r=>r.stageIndex===s&&String(r.driverId)===d)){
+  alert('Cannot confirm the original false start. Keep the phone backup and check with Main.');return true;
+ }
+ const name=lock.stage+' · #'+data.drivers[d].num+' '+data.drivers[d].name;
+ if(!confirm('Recover False Start — '+name+'? Only the old penalty reset will be archived. No result will be saved. Press START again when ready.'))return true;
+ if(!idle())return true;
+ const restored={...lock,resetRunId:lock.runId};
+ localStorage.setItem('bsara-false-start-backup:'+eid+':'+lock.runId,JSON.stringify({lock,item,last}));
+ localStorage.setItem(key,JSON.stringify(restored));
+ const keep=pending.filter(x=>x!==item);
+ try{localStorage.setItem(queueKey,JSON.stringify(keep))}
+ catch(e){localStorage.setItem(key,JSON.stringify(lock));throw e}
+ pending=keep;localStageLock=restored;
+ updateSafetyStatus();render();outboxStatus().catch(console.warn);
+ alert('False start recovered. Timer stopped. Press START when ready.');
+ return true;
+}
 async function acquireStageLock(driverId,stageIndex,fromStart=false){
  if(releasing){setMsg('Release in progress. Wait for Main.',true);return false}
  if(marshalLinkMode){
@@ -1856,6 +1896,7 @@ async function acquireStageLock(driverId,stageIndex,fromStart=false){
  if(result(String(driverId),Number(stageIndex))){alert('This driver already has a saved result for this SS.');return false}
  const existingLock=localStageLock;
  if(existingLock?.runId){
+  if(fromStart&&await recoverOldFalseStart(existingLock,reservation,String(driverId),Number(stageIndex)))return false;
   // Only a confirmed false start may reuse a local lock. localVisit already
   // checked the assignment and the outbox was checked before reaching here.
   if(fromStart&&existingLock.offline&&existingLock.reservationId===reservation.reservationId&&
@@ -4212,7 +4253,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  who.type='button';who.onclick=()=>tab('Event');who.title='Marshal details';
  const badge=el('img','mBadge');badge.alt='';badge.src='logo.png';
  badge.onerror=()=>{badge.onerror=()=>badge.hidden=true;badge.src='mobile/marshal192.png'};
- logo.append(el('small','','RC CRAWLER · MARSHAL'));
+ logo.append(el('small','','RC CRAWLER · MARSHAL  v21'));
  head.append(badge,logo,who);dock.before(head);
  function measureDock(){
   body.style.setProperty('--dockHeight',dock.getBoundingClientRect().height+'px');
