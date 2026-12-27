@@ -1243,6 +1243,8 @@ body.marshal-view #raceControlPanel .driver-only{margin:0!important}
 body.marshal-view #raceControlPanel .driver-only>div{padding:0;border:0}
 #visitState{padding:8px 10px;text-align:center;color:#ffcf78;background:#302818;font-size:13px;font-weight:750;border-radius:9px}
 #visitState[data-ok=true]{background:#0d3027;color:#91f3cb}
+#refreshMarshal{width:100%;min-height:48px;background:#1d3451;color:#fff;border:1px solid #547397;border-radius:13px;font-weight:750;margin:10px 0}
+body:not(.marshal-view) #refreshMarshal,body.araMobile.marshal-view:not([data-ara-tab=Event]) #refreshMarshal{display:none!important}
 #verifyVisit{width:100%;margin-top:6px;background:#2456ce;color:white;font-weight:800;min-height:46px}
 #verifyVisit[hidden],#visitState[hidden]{display:none!important}
 @media(max-width:800px),(max-width:960px) and (pointer:coarse) and (max-height:540px){
@@ -1340,6 +1342,7 @@ body.marshal-view #raceControlPanel .driver-only>div{padding:0;border:0}
 
 
 
+<button type="button" id="refreshMarshal">↻ Refresh App</button>
 <div id="marshalDeadline" role="status"></div><details id="marshalConnectionPanel" class="marshal-connection">
   <summary>EVENT CONNECTION</summary>
   <div id="marshalConnectionFields"></div>
@@ -3916,6 +3919,44 @@ window.installRaceOps({phone:true,storageKey:key,
  get bs28GroupUserChosen(){return bs28GroupUserChosen},set bs28GroupUserChosen(v){bs28GroupUserChosen=v},
  get bs28RenderMarshal(){return bs28RenderMarshal}
 });
+// Refresh only this Marshal page, preserving its event link and local storage.
+$('refreshMarshal').onclick=async function(){
+ const label=this.textContent,id=activeEventId();
+ const guard=()=>{
+  if(!navigator.onLine)throw Error('Reconnect to the internet before refreshing.');
+  if(id!==activeEventId()||window.araSwitchBlocked()||connecting||bs28Starting||bs28Submitting||
+     bs28Switching||verifyingVisit||visitTarget&&!visitTarget.error||replaying||$('manualTime').value.trim())
+   throw Error('Finish timing, save or clear manual time, and complete verification and sync before refreshing.');
+ };
+ this.disabled=true;this.textContent='Checking for updates…';
+ try{
+  guard();
+  const reg=await navigator.serviceWorker?.getRegistration(location.href);
+  if(reg&&reg.scope===new URL('./marshal.html',location.href).href){
+   await reg.update();
+   const worker=reg.installing||reg.waiting||reg.active;
+   if(worker&&worker.state!=='activated')await new Promise((resolve,reject)=>{
+    const finish=ok=>{
+     clearTimeout(timeout);worker.removeEventListener('statechange',check);
+     if(ok)resolve();else reject(Error('Update incomplete. Reconnect and try again.'));
+    };
+    const check=()=>{
+     if(worker.state==='activated')finish(true);
+     else if(worker.state==='redundant')finish(false);
+    };
+    const timeout=setTimeout(()=>finish(false),30000);
+    worker.addEventListener('statechange',check);check();
+   });
+  }
+  if(id){
+   const rows=await BSARA_OFFLINE_STORE.listAll(id);
+   if(rows.some(row=>row.status!=='synced'))throw Error('Sync pending results or resolve conflicts before refreshing.');
+  }
+  guard();
+  location.reload();
+ }catch(e){alert(e.message||'Could not refresh. Check your connection.')}
+ finally{this.disabled=false;this.textContent=label}
+};
 window.BS28_MARSHAL_READY=true;window.BS28_MARSHAL_VERSION="28.7.15";
 setInterval(()=>{if(bs28IsActive()){
   bs28ReconcileCompletedStages().catch(e=>console.warn('Stage release check:',e));
