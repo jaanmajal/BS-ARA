@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 src=Path('marshal.html').read_text()
 assert "window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false" in src
-names=['localVisit','acquireStageLock','bs28ValidateStart','bs28RecordFirstStart','bs28ConfirmedFirstStarter']
+names=['sameRunLock','restartFaultedAttempt','recoverOldFalseStart','localVisit','acquireStageLock','bs28ValidateStart','bs28RecordFirstStart','bs28ConfirmedFirstStarter']
 code='\n'.join(re.search(r'^(?:async )?function '+n+r'\(.*?^}',src,re.S|re.M)[0] for n in names)
 with sync_playwright() as w:
  b=w.chromium.launch(executable_path=os.getenv('CHROME'),args=['--no-sandbox'])
@@ -14,7 +14,7 @@ with sync_playwright() as w:
  for f in ['bs28-core.js','mobile/marshal-flow.js','mobile/marshal-replay.js','mobile/marshal-reservations.js','mobile/marshal-offline-store.js']:t.add_script_tag(path=f)
  t.evaluate("""()=>{window.BSARA_MARSHAL_RESERVATIONS_ENABLED=true}""")
  result=t.evaluate("""async()=>{
- let localStageLock=null,bs28FirstStartError='',connectedToServer=false,online=false;
+ let releasing=false,localStageLock=null,bs28FirstStartError='',connectedToServer=false,online=false;
  const marshalLinkMode=true,marshalSessionVerified=true,marshalAccessRevoked=false,
  auth={currentUser:{uid:'u'}},marshalSessionId='S',activeEventId=()=> 'E',expiredMarshal=()=>false,
  flushing=true,replaying='previous',result=()=>null,stageLockLocalKey=()=> 'test-lock',
@@ -24,6 +24,10 @@ with sync_playwright() as w:
  groups:{G:{members:order,currentStage:'SS1',status:'READY'}},stages:{SS1:{included:true,open:true}},
  orders:{G:{SS1:{drawId:'draw',order}}}}};
  """+code+"""
+ let savingResult=false,bs28Starting=false,bs28Submitting=false,running=null,pendingRun=null,stage=0
+ const pending=[],history=[],activeRunKey='active',pendingRunKey='pending',selectedDriverKey='sel',lastClockKey='clock',
+ $=()=>({}),render=()=>{},recordHistory=()=>{},confirm=()=>true
+ data.drivers={a:{name:'A'}};data.penalties={a:{0:[{points:15}]}}
  const store=BSARA_OFFLINE_STORE;
  const visit={...BSARA_REPLAY.assignment(data,0),drivers:{a:true,b:true,c:true},authUid:'u',sessionId:'S',eventId:'E',reservationId:'visit',stageIndex:0};
  await store.saveReservation(visit);
@@ -32,6 +36,14 @@ with sync_playwright() as w:
   online=connectedToServer=i>0;
   if(!await bs28ValidateStart(d,0)||!await acquireStageLock(d,0)||!await bs28RecordFirstStart(d,0))throw Error('blocked '+d+bs28FirstStartError);
   const runId=localStageLock.runId;
+  if(i===0){
+   pendingRun={id:d,s:0,source:'timer',restartEligible:true,restartExpiresAt:Date.now()+60000,stageLockRunId:runId}
+   localStorage.setItem(pendingRunKey,JSON.stringify(pendingRun))
+   await restartFaultedAttempt()
+   if(pendingRun||data.penalties.a[0]||pending.length||(await store.listAll('E')).length)throw Error('reset failed')
+   if(!(await acquireStageLock(d,0,true))||localStageLock.runId!==runId)throw Error('restart lock')
+   if(await acquireStageLock('b',0,true))throw Error('stolen lock')
+  }
   await store.putPending({...visit,driverId:d,runId,result:{runId,status:['finish','dnf','dns'][i],at:Date.now()},penalties:i===0?[{count:2}]:[]});
   localStageLock=null;
   if(await acquireStageLock(d,0))throw Error('duplicate');

@@ -17,9 +17,20 @@ function validResult(e,i,r,pen){
  check(typeof r.marshalName==='string'&&r.marshalName.length<=100&&['timer','manual','point-out','dns'].includes(r.source),'Invalid source');
  if(r.gatesCleared!=null||r.totalGates!=null)check(r.totalGates===e.gateTotals[i]&&Number.isInteger(r.gatesCleared)&&r.gatesCleared>=0&&r.gatesCleared<=r.totalGates,'Check gate count');
  check(Array.isArray(pen)&&pen.length<=200,'Invalid penalties');
+ const rules=Object.values(e.penaltyRules||{});
+ const scoring=global.BS28_SCORING;
  for(const p of pen){
   check(Object.keys(p).every(k=>['ruleId','name','points','count','at','unit','id'].includes(k))&&Number.isSafeInteger(p.at)&&(!p.unit||p.unit==='minutes'),'Invalid penalty');
-  const rule=Object.values(e.penaltyRules||{}).find(x=>x.id===p.ruleId);
+  let rule=rules.find(x=>x?.id===p.ruleId);
+  // Marshal adds this button separately from the event penalty list.
+  if(p.ruleId==='sorrcca-bonus-gate'){
+   check(scoring?.isSorrca(e.scoringFormat),'Invalid penalty format');
+   const preset=rules.some(x=>x?.id==='sorrcca-progress');
+   rule=preset?{name:'Bonuses',points:Number(e.sorrCaBonusPoints??-5)}:{name:'Bonus Gate',points:10};
+   check(Number.isFinite(rule.points)&&(!preset||rule.points<=0)&&!p.unit,'Invalid penalty value');
+  }else if(rule&&p.unit==='minutes'&&scoring?.isPureTimeAttack(e.scoringFormat)&&String(e.penaltyTimeUnit||'').toLowerCase()!=='minutes'){
+   rule={...rule,points:Math.max(0,Number(rule.points))/60};
+  }
   check(rule&&rule.name===p.name&&Number(rule.points)===p.points&&Number.isSafeInteger(p.count)&&p.count>0&&p.count<=999,'Unknown penalty or count');
  }
 }
