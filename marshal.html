@@ -1401,7 +1401,7 @@ body:not(.marshal-view) #refreshMarshal,body.araMobile.marshal-view:not([data-ar
   if(syncMsg)host.appendChild(syncMsg);
 })();
 </script>
-<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=release1"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=3"></script><script src="mobile/marshal-reservations.js?v=4"></script><script src="mobile/spark-engine.js?v=release1"></script><script src="mobile/spark-db.js?v=release1"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
+<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=resume16"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=3"></script><script src="mobile/marshal-reservations.js?v=4"></script><script src="mobile/spark-engine.js?v=release1"></script><script src="mobile/spark-db.js?v=release1"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
 (()=>{'use strict';
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
 function hideConnectionToast(){if(connectionToastTimer){clearTimeout(connectionToastTimer);connectionToastTimer=null}if(connectionToastNode){connectionToastNode.classList.remove('visible');const old=connectionToastNode;setTimeout(()=>old.remove(),220);connectionToastNode=null}}
@@ -1409,6 +1409,20 @@ function showConnectionToast(type,title,message,duration=0){hideConnectionToast(
 function notifyFirebaseConnected(){hadFirebaseConnection=true;showConnectionToast('success','Connected successfully','Firebase is online and syncing this event.',2000)}
 function notifyFirebaseDisconnected(){showConnectionToast('offline','Disconnected / offline','Local timing remains available. Online sync will resume when connected.',2500)}
 // Shared run/queue keys must remain intact for recovery and the Android Back guard.
+// The installed app starts at bare marshal.html. Restore only the last signed-in
+// event before selecting the storage namespace or mounting the mobile controls.
+if(!location.search){
+ try{
+  const id=localStorage.getItem('bs28-test-event-id');
+  const saved=JSON.parse(localStorage.getItem('bs28-test-marshal-session-verified:'+id)||'null');
+  if(id&&/^[a-zA-Z0-9-]{1,80}$/.test(id)&&localStorage.getItem('bs28-test-auto-online')==='1'&&
+     localStorage.getItem('bs28-test-marshal-device-session')&&localStorage.getItem('bs28-test-marshal-name')?.trim()&&
+     typeof saved?.token==='string'&&saved.token&&saved.verifiedAt>0){
+   const query=new URLSearchParams({event:id,marshal:'1',token:saved.token});
+   window.history.replaceState(null,'',location.pathname+'?'+query+location.hash);
+  }
+ }catch(e){/* Leave the event picker available. */}
+}
 const targetQuery=new URLSearchParams(location.search),targetId=targetQuery.get('event');
 const linked=targetQuery.get('marshal')==='1'&&/^[a-zA-Z0-9-]{1,80}$/.test(targetId||'');
 const previousId=localStorage.getItem('bs28-test-event-id');
@@ -1958,7 +1972,19 @@ function planBReady(){
  return !!(checkedVisit&&marshalSessionVerified&&!marshalAccessRevoked&&!expiredMarshal()&&
   BSARA_MARSHAL_RESERVATIONS.valid(checkedVisit,activeEventId(),Number(stage),auth?.currentUser?.uid,marshalSessionId,String(selected()),data));
 }
-let verifyingVisit=false,visitTarget=null,releasing=false;
+let verifyingVisit=false,visitTarget=null,releasing=false,disconnecting=false;
+function marshalStatus(){
+ if(marshalAccessRevoked||expiredMarshal())return 'Access closed · Check with Main';
+ if(!marshalLinkMode||!marshalLinkToken||disconnecting)return 'Open Event → Join your event';
+ if(!marshalName)return 'Save your marshal name';
+ if(!navigator.onLine)return 'Offline · Reconnect to verify';
+ if(connecting||directChecking)return 'Verifying Marshal session…';
+ if(directHint)return directHint;
+ if(!marshalSessionVerified)return 'Waiting for session · Retrying automatically…';
+ if(!online||!connectedToServer)return 'Reconnecting to Firebase…';
+ if(RaceOps.modeLoaded?.()===false||bs28IsActive()&&!bs28IsFirebaseLive())return 'Syncing official race data…';
+ return '';
+}
 async function handleRelease(req,gate,id){
  if(releasing||req.session!==marshalSessionId||gate!==marshalGateRef||!online||!connectedToServer)return;
  const ref=gate.child('releaseRequest');
@@ -1988,8 +2014,8 @@ async function handleRelease(req,gate,id){
    {...q,status:ready&&!busy()?'ready':'busy'}:undefined,undefined,false);
  }finally{releasing=false}
 }
-function visitKey(){
- return JSON.stringify([activeEventId(),Number(stage),marshalSessionId,auth?.currentUser?.uid,String(data.raceResetId||'')]);
+function visitKey(uid=auth?.currentUser?.uid){
+ return JSON.stringify([activeEventId(),Number(stage),marshalSessionId,uid,String(data.raceResetId||'')]);
 }
 function visitAssignment(){
  return BSARA_REPLAY.assignment({...data,groupRotationV28:bs28Plan()},Number(stage));
@@ -1999,6 +2025,9 @@ function showVisit(){
  if(!box||!verify)return;
  const mode=window.RaceOps?.modeB(),idle=mode&&!running&&!pendingRun;
  const ok=planBReady(),live=navigator.onLine&&online&&connectedToServer&&marshalSessionVerified&&!marshalAccessRevoked;
+ if(visitTarget&&!visitTarget.uid&&auth?.currentUser?.uid&&visitTarget.key===visitKey(null)){
+  visitTarget.uid=auth.currentUser.uid;visitTarget.key=visitKey();
+ }
  if(visitTarget&&(!mode||ok||visitTarget.key!==visitKey()))visitTarget=null;
  // Never reserve the default SS on every phone just because the page opened.
  if(idle&&!ok&&!visitTarget&&!verifyingVisit){
@@ -2014,8 +2043,8 @@ function showVisit(){
  verify.disabled=!live;verify.textContent='Retry '+ss;
  if(!idle)return;
  box.textContent='PLAN B · '+(ok?ss+(live?' · READY FOR OFFLINE':' · OFFLINE · READY'):
-  !visitTarget?'Select SS below or complete the group draw':
-  ss+' · '+(error||(!live?'Waiting for connection at base':verifyingVisit?'Checking assignment…':'Waiting for official order and driver')));
+  marshalStatus()||(!visitTarget?'Select SS below or complete the group draw':
+  ss+' · '+(error||(verifyingVisit?'Verifying '+ss+'…':visitTarget.tries?'Retrying verification…':'Waiting for official order and driver'))));
  if(!ok){
   for(const k of ['start','markDns','prepareManual'])$(k).disabled=true;
   if($('runInfo').textContent.endsWith(' · READY'))$('runInfo').textContent=ss+' · WAITING FOR SS';
@@ -2024,14 +2053,14 @@ function showVisit(){
 function verifySelectedVisit(){
  if(running||pendingRun||!window.RaceOps?.modeB())return;
  const a=visitAssignment();
- visitTarget={key:visitKey(),order:a.order.length?JSON.stringify(a):null,after:Date.now()+200,tries:0};
+ visitTarget={key:visitKey(),uid:auth?.currentUser?.uid,order:a.order.length?JSON.stringify(a):null,after:Date.now()+200,tries:0};
  showVisit();
 }
 async function processVisit(){
  const t=visitTarget;
  if(!t||releasing||verifyingVisit||t.error||Date.now()<t.after)return;
  showVisit();
- if(t!==visitTarget||running||pendingRun||savingResult||bs28Submitting||bs28Starting||
+ if(t!==visitTarget||!t.uid||RaceOps.modeLoaded?.()===false||expiredMarshal()||disconnecting||running||pendingRun||savingResult||bs28Submitting||bs28Starting||
     !navigator.onLine||!online||!connectedToServer||!marshalSessionVerified||marshalAccessRevoked||
     (bs28IsActive()&&!bs28IsFirebaseLive())||!selected()||result(selected(),stage))return;
  const a=visitAssignment();
@@ -2671,11 +2700,13 @@ const appName='bs28-test-marshal-auth';if(!app){try{app=firebase.app(appName)}ca
  serverOffset=Number(off.val())||0;
  setFinishTime(finish.val());
  if(expiredMarshal())throw Error('Marshal access expired. Ask Main to reopen access.');
- if(!marshalLinkToken){showMarshalAccessBlocked('This marshal link is missing its event token. Copy the current event-specific link from the organiser page.');throw Error('Marshal link token missing.')}if(!auth.currentUser||!auth.currentUser.isAnonymous)throw Error('Marshal links require anonymous Firebase sign-in.');marshalGateRef=app.database().ref('marshalSessions/'+eventId+'/'+auth.currentUser.uid);try{await marshalGateRef.update({token:marshalLinkToken,enabled:true,marshalName:String(marshalName||localStorage.getItem(marshalNameKey)||'').trim(),marshalSessionId,updatedAt:Date.now()});const session=(await marshalGateRef.once('value')).val();if(!session||session.enabled!==true||session.token!==marshalLinkToken||session.marshalSessionId!==marshalSessionId)throw Error('Firebase did not confirm this marshal session.')}catch(e){dbRef=null;showMarshalAccessBlocked('Marshal access is closed or this link is invalid for Event ID '+eventId+'. Ask the organiser to reopen access and copy the current link.');throw Error('Marshal access closed or invalid for Event ID '+eventId+': '+e.message)}marshalAccessRevoked=false;marshalSessionVerified=true;try{localStorage.setItem(marshalSessionVerifiedKey(eventId),JSON.stringify({token:marshalLinkToken,verifiedAt:Date.now()}))}catch(e){}if(marshalGateSub)marshalGateRef.off('value',marshalGateSub);marshalGateSub=snap=>{const current=snap.val();
+ if(!marshalLinkToken){showMarshalAccessBlocked('This marshal link is missing its event token. Copy the current event-specific link from the organiser page.');throw Error('Marshal link token missing.')}if(!auth.currentUser||!auth.currentUser.isAnonymous)throw Error('Marshal links require anonymous Firebase sign-in.');marshalGateRef=app.database().ref('marshalSessions/'+eventId+'/'+auth.currentUser.uid);try{await marshalGateRef.update({token:marshalLinkToken,enabled:true,marshalName:String(marshalName||localStorage.getItem(marshalNameKey)||'').trim(),marshalSessionId,updatedAt:Date.now()});const session=(await marshalGateRef.once('value')).val();if(!session||session.enabled!==true||session.token!==marshalLinkToken||session.marshalSessionId!==marshalSessionId)throw Error('Firebase did not confirm this marshal session.')}catch(e){dbRef=null;
+ if(!navigator.onLine||/network|timeout|offline|disconnect|unavailable/i.test(e.code+' '+e.message))throw e;
+ showMarshalAccessBlocked('Marshal access is closed or this link is invalid for Event ID '+eventId+'. Ask the organiser to reopen access and copy the current link.');throw Error('Marshal access closed or invalid for Event ID '+eventId+': '+e.message)}marshalAccessRevoked=false;marshalSessionVerified=true;try{localStorage.setItem(marshalSessionVerifiedKey(eventId),JSON.stringify({token:marshalLinkToken,verifiedAt:Date.now()}))}catch(e){}if(marshalGateSub)marshalGateRef.off('value',marshalGateSub);marshalGateSub=snap=>{const current=snap.val();
  if(current?.releaseRequest?.status==='waiting'&&current.enabled&&current.token===marshalLinkToken&&current.marshalSessionId===marshalSessionId)
   handleRelease(current.releaseRequest,marshalGateRef,eventId).catch(console.warn);
  if(!current||current.enabled!==true||current.token!==marshalLinkToken)showMarshalAccessBlocked('The organiser closed marshal access for Event ID '+eventId+'. This link is now disabled.')};marshalGateRef.on('value',marshalGateSub)}dbRef=app.database().ref('events/'+eventId);const snap=await dbRef.once('value');if(!snap.exists()){if(passwordless){dbRef=null;throw Error('This Event ID has not been initialized in Firebase yet. Ask the organiser to connect the main page first.')}if(automatic){dbRef=null;showConnectionToast('error','Connection failed','This Event ID has no Firebase data yet. Check the Event ID or connect manually.',4000);setMsg('Automatic sign-in restored, but this Event ID has no Firebase data yet. Check the Event ID or connect manually to initialize it.',true);connecting=false;return}const localHasRecords=Object.keys(data.drivers||{}).length>0||Object.values(data.results||{}).some(byStage=>byStage&&Object.keys(byStage).length>0)||Object.keys(data.penalties||{}).length>0||Object.keys(data.drawOrders||{}).length>0||Object.keys(data.drawLocks||{}).length>0||Object.keys(data.lateEntries||{}).length>0;if(hasPendingForEvent(eventId)){dbRef=null;hideConnectionToast();connecting=false;setMsg('This Event ID has pending local uploads. Reconnect to the same event that owns those changes before creating or switching events.',true);return}const createMessage=localHasRecords?'No Firebase event exists for '+eventId+', and this device contains local race data. OK = save a safety snapshot and create an EMPTY event; Cancel = stop and check the Event ID. Local drivers/results will NOT be copied into the new event.':'No Firebase event exists for '+eventId+'. Create a new EMPTY event?';if(!confirm(createMessage)){dbRef=null;hideConnectionToast();connecting=false;return}if(localHasRecords){safetySnapshot('before initializing empty Firebase event '+eventId+'; local race data preserved in safety snapshot');const previous=data;data=window.RC_DRY_RUN_MODE?fresh():{...fresh(),cutoffs:clone(previous.cutoffs),gateTotals:clone(previous.gateTotals),penaltyRules:clone(previous.penaltyRules),penaltySetupInitialized:true};try{localStorage.setItem(key,JSON.stringify(data))}catch(e){data=previous;dbRef=null;throw new Error('Could not safely prepare empty local event. No Firebase event was written. Export a backup and check browser storage. '+e.message)}render()}await BS28_SYNC.create(dbRef,data,()=>false)}else{const remoteData=normalizeData(snap.val());if(hasPendingForEvent(eventId)){safetySnapshot('local data preserved while queued changes upload');setMsg('Preserving local data because this Event ID has queued changes. They will be uploaded and verified before the online copy is reloaded.')}else{const localHasRecords=Object.keys(data.drivers||{}).length>0||Object.values(data.results||{}).some(byStage=>byStage&&Object.keys(byStage).length>0);if(localHasRecords&&stableStringify(normalizeData(data))!==stableStringify(remoteData)){safetySnapshot('before Firebase connection - local and online data differ');if(!automatic&&!passwordless){const useRemote=confirm('This device has local data that differs from Firebase, but no pending upload queue exists for this event. A local safety snapshot will be kept. OK = load Firebase data. Cancel = stop connecting so you can export/compare the local backup first.');if(!useRemote){dbRef=null;hideConnectionToast();connecting=false;setMsg('Connection cancelled. Export the local JSON backup before connecting again.',true);return}}else{setMsg(passwordless?'Connected from the event-specific marshal link. A local safety snapshot was kept and the live Firebase data was loaded.':'Auto-connected to Firebase. Local data differed, so a safety snapshot was kept and the live Firebase data was loaded.',true)}}data=remoteData;try{localStorage.setItem(key,JSON.stringify(data))}catch(e){setMsg('Firebase data loaded, but local cache storage failed: '+e.message,true)}render()}}online=true;connectedToServer=false;const blockedOverlay=document.getElementById('marshalAccessBlocked');if(blockedOverlay)blockedOverlay.remove();marshalAccessRevoked=false;const connRef=app.database().ref('.info/connected');connRef.on('value',snap=>{const wasConnected=connectedToServer;connectedToServer=snap.val()===true;updateConnectionIndicator();if(connectedToServer){notifyFirebaseConnected();flushPending();if(window.BS28_MARSHAL_READY===true)bs28StartListeners()}else if(wasConnected&&hadFirebaseConnection){notifyFirebaseDisconnected();if(window.BS28_MARSHAL_READY===true)bs28RenderMarshal()}});sub=watchEvent(dbRef,eventId);dbRef.on('value',sub,e=>setMsg('Database permission error: '+e.message,true));if(window.BS28_MARSHAL_READY===true)bs28StartListeners();updateConnectionIndicator();localStorage.setItem('bs28-test-auto-online','1');setMsg(passwordless?'Marshal '+(marshalName||localStorage.getItem(marshalNameKey)||'')+' connected to Event ID '+eventId+'. Firebase will reconnect automatically when the network returns.':(automatic?'Automatically reconnected as ':'Signed in as ')+(credential.user?.email||auth.currentUser?.email||'authorized marshal')+'. Firebase will reconnect automatically when the network returns.');$('password').value='';render()}catch(e){online=false;connectedToServer=false;dbRef=null;updateConnectionIndicator();if(marshalLinkMode&&(/marshal access closed|marshal link has no event access token|does not belong to Event ID/i.test(String(e.message||''))))showMarshalAccessBlocked(e.message);showConnectionToast('error','Connection failed',e.message||'Please check your credentials and network.',4000);setMsg(e.message,true)}finally{connecting=false}};$('connect').onclick=()=>connectFirebase({automatic:false});// Stable app identity allows Firebase Auth to restore the saved browser session after reload. Passwords are never stored.
-async function setupAutoOnline(){try{if(typeof firebase==='undefined')return;const cfg=window.RC_FIREBASE_CONFIG||{};if(!cfg.apiKey||!cfg.authDomain||!cfg.databaseURL||!cfg.projectId){setMsg('RC CRAWLER Firebase setup is incomplete. Ask the organiser to add the Realtime Database URL to firebase-config.js in the new RC CRAWLER GitHub repository before using marshal links.',true);return}const appName='bs28-test-marshal-auth';if(!app){try{app=firebase.app(appName)}catch(_){app=firebase.initializeApp(cfg,appName)}}auth=app.auth();await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);auth.onAuthStateChanged(user=>{if(marshalQuery.has('choose')||!user||(marshalLinkMode&&!String(marshalName||localStorage.getItem(marshalNameKey)||'').trim())||localStorage.getItem('bs28-test-auto-online')!=='1'||online||connecting)return;const savedEvent=localStorage.getItem('bs28-test-event-id');if(savedEvent&&$('eventId').value.trim()!==savedEvent){setMsg('Automatic sign-in is available, but this link selects a different Event ID. Connect manually to confirm the event before syncing.',true);return}connectFirebase({automatic:true,user}).catch(err=>setMsg('Automatic Firebase reconnect failed: '+err.message,true))})}catch(e){setMsg('Automatic online setup unavailable: '+e.message,true)}}
+async function setupAutoOnline(){try{if(typeof firebase==='undefined')return;const cfg=window.RC_FIREBASE_CONFIG||{};if(!cfg.apiKey||!cfg.authDomain||!cfg.databaseURL||!cfg.projectId){setMsg('RC CRAWLER Firebase setup is incomplete. Ask the organiser to add the Realtime Database URL to firebase-config.js in the new RC CRAWLER GitHub repository before using marshal links.',true);return}const appName='bs28-test-marshal-auth';if(!app){try{app=firebase.app(appName)}catch(_){app=firebase.initializeApp(cfg,appName)}}auth=app.auth();await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);auth.onAuthStateChanged(user=>{if(disconnecting||marshalAccessRevoked||!marshalLinkMode||marshalQuery.has('choose')||!user||(marshalLinkMode&&!String(marshalName||localStorage.getItem(marshalNameKey)||'').trim())||localStorage.getItem('bs28-test-auto-online')!=='1'||online||connecting)return;const savedEvent=localStorage.getItem('bs28-test-event-id');if(savedEvent&&$('eventId').value.trim()!==savedEvent){setMsg('Automatic sign-in is available, but this link selects a different Event ID. Connect manually to confirm the event before syncing.',true);return}connectFirebase({automatic:true,user}).catch(err=>setMsg('Automatic Firebase reconnect failed: '+err.message,true))})}catch(e){setMsg('Automatic online setup unavailable: '+e.message,true)}}
 // Keyboard race control: Space toggles START / STOP & SAVE using existing handlers.
 // Ignore typing, modifier keys, repeated keydown events, and disabled buttons.
 document.addEventListener('keydown',e=>{
@@ -2696,10 +2727,10 @@ $('exportPendingBackup').onclick=()=>{
  setMsg('Backup export requested. Keep this browser data and any pending changes until Firebase confirms sync.');
 };
 $('retrySync').onclick=()=>{if(!online||!connectedToServer){setMsg('Connect to Firebase and wait for ONLINE before retrying pending uploads.',true);return}flushPending()};$('disconnect').onclick=async()=>{
- if(window.araSwitchBlocked()||connecting)return alert('Finish your run, sync all results and clear the stage lock before disconnecting.');
+ if(window.araSwitchBlocked()||connecting||directChecking||verifyingVisit)return alert('Finish your run, sync all results and clear the stage lock before disconnecting.');
  if(marshalGateRef&&marshalGateSub)marshalGateRef.off('value',marshalGateSub);
  clearTimeout(expireTimer);
- const count=eventPendingCount(activeEventId());if(count&&!confirm('There are '+count+' unsynchronized change(s). They will remain in this browser and upload only after reconnecting to Event ID '+activeEventId()+'. Disconnect anyway?'))return;localStorage.removeItem('bs28-test-auto-online');if(dbRef&&sub)dbRef.off('value',sub);online=false;connectedToServer=false;dbRef=null;sub=null;if(auth)await auth.signOut();
+ const count=eventPendingCount(activeEventId());if(count&&!confirm('There are '+count+' unsynchronized change(s). They will remain in this browser and upload only after reconnecting to Event ID '+activeEventId()+'. Disconnect anyway?'))return;disconnecting=true;localStorage.removeItem('bs28-test-auto-online');if(dbRef&&sub)dbRef.off('value',sub);online=false;connectedToServer=false;dbRef=null;sub=null;if(auth)await auth.signOut();
  if(!/; wv\)/.test(navigator.userAgent)){location.replace(location.pathname+'?choose=1');return}
  alert('Disconnected. Press Android Back and select Event menu to join another event.');
  updateConnectionIndicator();showConnectionToast('offline','Disconnected','You are now offline. Local data is retained.',2500);setMsg(count?'Disconnected. '+count+' change(s) remain queued locally for Event ID '+activeEventId()+'.':'Disconnected; local copy retained.');updateSyncHealth()};window.addEventListener('online',()=>{updateConnectionIndicator();if(online)flushPending()});window.addEventListener('offline',()=>{updateConnectionIndicator();if(hadFirebaseConnection)notifyFirebaseDisconnected();updateSyncHealth()});window.addEventListener('beforeunload',e=>{if(hasPendingForEvent(activeEventId())||pendingRun||running){e.preventDefault();e.returnValue='';}});updateSafetyStatus();clearCorrectionInputs();$('manualTime').value='';render();updateSyncHealth();if(running){acquireWake();tick=setInterval(updateClock,40);updateClock()}if(pendingRun)syncManualOverrideInputs();function ensureMarshalNameForAction(){if(!marshalLinkMode)return true;let name=String(marshalName||localStorage.getItem(marshalNameKey)||'').trim().toLocaleUpperCase('en-US');const input=$('marshalNameInput');if(!name&&input)name=String(input.value||'').trim().toLocaleUpperCase('en-US');if(!name){const status=$('marshalIdentityStatus');if(status)status.textContent='Marshal name is required before starting the timer or recording penalties.';if(input){window.dispatchEvent(new Event('ara-show-timer'));input.focus();try{input.scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}}return false}if(name.length>60){const status=$('marshalIdentityStatus');if(status)status.textContent='Marshal name must be 60 characters or fewer.';if(input)input.focus();return false}try{localStorage.setItem(marshalNameKey,name)}catch(e){const status=$('marshalIdentityStatus');if(status)status.textContent='Could not save marshal name on this device. Please try again.';return false}marshalName=name;if(input)input.value=name;const status=$('marshalIdentityStatus');if(status)status.textContent='Saved on this device as '+name+'.';if(saveMarshalNameBtn)saveMarshalNameBtn.textContent='Save / update name';return true}document.addEventListener('click',function(e){const action=e.target&&e.target.closest?e.target.closest('#start, #dnf, #penaltyCounters button[data-add-penalty], #penaltyCounters button[data-remove-penalty]'):null;if(action&&!ensureMarshalNameForAction()){e.preventDefault();e.stopImmediatePropagation()}},true);const marshalNameInput=$('marshalNameInput'),marshalNameStatus=$('marshalIdentityStatus'),saveMarshalNameBtn=$('saveMarshalName'),marshalIdentityBadge=$('marshalIdentityBadge'),marshalIdentitySavedView=$('marshalIdentitySavedView'),marshalIdentityDisplayName=$('marshalIdentityDisplayName'),marshalIdentityEditor=$('marshalIdentityEditor'),editMarshalNameBtn=$('editMarshalName');let marshalNameEditing=!String(localStorage.getItem(marshalNameKey)||'').trim();if(marshalNameInput){marshalNameInput.value=marshalName;const refreshMarshalIdentity=()=>{marshalName=String(localStorage.getItem(marshalNameKey)||'').trim().toLocaleUpperCase('en-US');marshalNameInput.value=marshalName;if(marshalIdentityDisplayName)marshalIdentityDisplayName.textContent=marshalName||'MARSHAL NAME';if(marshalNameStatus)marshalNameStatus.textContent=marshalName?'SAVED':'NAME REQUIRED';if(marshalIdentityBadge){marshalIdentityBadge.textContent=marshalName?'SAVED':'NOT SAVED';marshalIdentityBadge.classList.toggle('saved',!!marshalName);marshalIdentityBadge.classList.toggle('unsaved',!marshalName)}if(marshalIdentitySavedView)marshalIdentitySavedView.classList.toggle('hidden',!marshalName||marshalNameEditing);if(marshalIdentityEditor)marshalIdentityEditor.classList.toggle('hidden',!!marshalName&&!marshalNameEditing);if(editMarshalNameBtn)editMarshalNameBtn.textContent=marshalNameEditing?'CANCEL':'EDIT';if(saveMarshalNameBtn)saveMarshalNameBtn.textContent='SAVE'};refreshMarshalIdentity();if(editMarshalNameBtn)editMarshalNameBtn.onclick=()=>{if(marshalNameEditing){marshalNameEditing=false;refreshMarshalIdentity();return}marshalNameEditing=true;refreshMarshalIdentity();marshalNameInput.focus()};saveMarshalNameBtn.onclick=async()=>{const nextName=String(marshalNameInput.value||'').trim().toLocaleUpperCase('en-US');if(!nextName){if(marshalNameStatus)marshalNameStatus.textContent='Please enter your marshal name.';marshalNameInput.focus();return}if(nextName.length>60){if(marshalNameStatus)marshalNameStatus.textContent='Name must be 60 characters or fewer.';return}try{localStorage.setItem(marshalNameKey,nextName)}catch(e){if(marshalNameStatus)marshalNameStatus.textContent='Could not save your marshal name on this device: '+e.message;return}marshalName=nextName;marshalNameEditing=false;refreshMarshalIdentity();if(marshalLinkMode&&!online)await connectFirebase({automatic:false,passwordless:true});else if(online)setMsg('Marshal name updated on this device. It will be attached to the next saved result.')}}if(marshalLinkMode){connectFirebase({automatic:false,passwordless:true})}setupAutoOnline()
@@ -3833,11 +3864,11 @@ $('bs28SwitchButton')?.addEventListener('click',bs28SelectSS);
 // The marshal connects to Firebase independently of the organiser's browser.
 let directChecking=false,directHint='',directRetryAt=0;
 function directProblem(){
- if(!marshalLinkMode||!marshalLinkToken)return 'Open the full Marshal link copied from Main Control.';
+ if(disconnecting||!marshalLinkMode||!marshalLinkToken)return 'Open Event → Join your event or paste the Marshal link.';
  if(marshalAccessRevoked)return 'Marshal access is closed or the link is invalid. Ask the organiser for the current link.';
  if(navigator.onLine===false)return 'This phone is offline. Restore mobile data or Wi-Fi.';
  if(!String(marshalName||localStorage.getItem(marshalNameKey)||'').trim())return 'Enter and save your marshal name.';
- if(connecting)return 'Connecting this phone to Firebase…';
+ if(connecting)return 'Verifying Marshal session…';
  if(!app||!auth?.currentUser)return 'This phone needs a Firebase sign-in.';
  if(!online||!dbRef||!connectedToServer)return 'This phone is waiting for Firebase. Check mobile data or Wi-Fi.';
  if(!marshalSessionVerified||!marshalGateRef)return 'Waiting for Marshal access verification.';
@@ -3847,15 +3878,15 @@ function directProblem(){
 function directStatus(){
  const info=$('directStatus'),retry=$('directRetry');
  const problem=directProblem();
- const msg=window.RaceOps?.modeB()&&planBReady()&&problem&&!navigator.onLine?'SS verified. Continue offline and reconnect to sync.':directChecking?'Checking Firebase…':directHint||problem||'Connected to Firebase • Main Control may be offline.';
+ const msg=window.RaceOps?.modeB()&&planBReady()&&problem&&(!navigator.onLine||!connectedToServer)?'SS verified. Continue offline and reconnect to sync.':directChecking?'Checking Firebase…':directHint||problem||'Connected to Firebase • Main Control may be offline.';
  if(info.textContent!==msg)info.textContent=msg;
  info.style.color=directHint||problem?'#ffcf88':'#86efbc';
  retry.disabled=!!(directChecking||connecting||!marshalLinkMode||!marshalLinkToken||marshalAccessRevoked||navigator.onLine===false||savingResult);
  retry.textContent=online&&connectedToServer?'Check Marshal Connection':'Reconnect Marshal';
 }
 async function directRetry(auto=false){
- if(directChecking||connecting||!marshalLinkMode||!marshalLinkToken||marshalAccessRevoked||navigator.onLine===false||savingResult)return;
- if(auto&&(Date.now()<directRetryAt||!directProblem()||running||pendingRun))return;
+ if(disconnecting||expiredMarshal()||directChecking||connecting||!marshalLinkMode||!marshalLinkToken||marshalAccessRevoked||navigator.onLine===false||savingResult)return;
+ if(auto&&(Date.now()<directRetryAt||!directProblem()||running||pendingRun||!marshalName))return;
  if(!String(marshalName||localStorage.getItem(marshalNameKey)||'').trim())return directStatus();
  directRetryAt=Date.now()+12000;
  directChecking=true;directHint='';directStatus();
@@ -3873,8 +3904,11 @@ async function directRetry(auto=false){
   const eid=activeEventId(),bound=dbRef,gate=marshalGateRef;
   const [access,session]=await Promise.all([app.database().ref('marshalAccessControl/'+eid+'/enabled').get(),gate.get()]);
   if(!sameEvent(eid,bound)||gate!==marshalGateRef||!connectedToServer||marshalAccessRevoked)return;
-  if(access.val()!==true||session.val()?.enabled!==true||session.val()?.token!==marshalLinkToken)
+  if(access.val()!==true||session.val()?.enabled!==true||session.val()?.token!==marshalLinkToken||
+     session.val()?.marshalSessionId!==marshalSessionId){
+    marshalSessionVerified=false;
     throw Error('Access not confirmed. Check the current Marshal link with the organiser.');
+  }
   marshalSessionVerified=true;
   if(!running&&!pendingRun&&!savingResult){
     bs28StartListeners();
@@ -3887,7 +3921,9 @@ async function directRetry(auto=false){
 $('directRetry').onclick=()=>directRetry();
 function directResume(){
  directHint='';directStatus();
- if(!document.hidden&&navigator.onLine!==false&&(!online||!connectedToServer))void directRetry(true);
+ if(!document.hidden&&navigator.onLine!==false&&!disconnecting&&!releasing&&!verifyingVisit&&
+    !bs28Starting&&!bs28Submitting&&!flushing&&!replaying&&!localStageLock&&
+    (!online||!connectedToServer||!marshalSessionVerified))void directRetry(true);
 }
 let pausedMarshalDb=null;
 window.addEventListener('online',()=>{
@@ -3914,7 +3950,11 @@ window.addEventListener('offline',()=>{
  }
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)directResume()});
-directStatus();setInterval(directStatus,2500);
+directStatus();setInterval(()=>{
+ if(!document.hidden&&!disconnecting&&marshalLinkMode&&marshalName&&navigator.onLine&&!marshalAccessRevoked&&
+    (!online||!connectedToServer||!marshalSessionVerified)&&!connecting&&!directChecking&&Date.now()>=directRetryAt)directResume();
+ else directStatus();
+},2500);
 
 window.installRaceOps({phone:true,storageKey:key,
  get activeEventId(){return activeEventId},

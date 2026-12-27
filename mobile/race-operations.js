@@ -274,7 +274,7 @@ function manual(card,v,check){
   info.textContent=res.verified?'Recorded and verified':res.conflict;await inspect();
  });
 }
-window.RaceOps={pilot,ready,modeB,reconcileClosed,send,rotate,backup,observe,downloadVisit,request};
+window.RaceOps={pilot,ready,modeB,modeLoaded:()=>loaded&&event===host.activeEventId(),reconcileClosed,send,rotate,backup,observe,downloadVisit,request};
 if(phone){
  Object.defineProperty(window,'BSARA_MARSHAL_RESERVATIONS_ENABLED',{get:()=>pilot()||modeB(),configurable:true});
 
