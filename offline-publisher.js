@@ -5,10 +5,59 @@ const S=root.BS28_SCORING, check=(ok,msg)=>{if(!ok)throw Error(msg)};
 const epoch=x=>String(x?.raceResetId||''),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const includes=(e,s)=>{const p=e.groupRotationV28,t=p?.stages?.['SS'+(s+1)];return !p?.enabled||!!(t?.included&&!t.cancelled)};
 const validKey=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,120}$/.test(k)&&!(k in Object.prototype);
+// 4.3 projects an isolated scoreboard. The underlying Main race is read-only.
+function setup43(e,live){
+ const m=e.planC43;
+ check(m&&Number.isSafeInteger(m.revision)&&m.revision>0&&validKey(m.source)&&typeof m.native==='boolean','Invalid station revision.');
+ check(Array.isArray(e.cutoffs)&&e.cutoffs.length>0&&e.cutoffs.length<=100&&Array.isArray(e.gateTotals)&&e.gateTotals.length===e.cutoffs.length&&e.cutoffs.some((_,s)=>includes(e,s)),'Check stage list.');
+ check(typeof m.eventName==='string'&&m.eventName.trim()&&m.eventName.length<=120&&typeof m.eventDate==='string'&&m.eventDate.length<=32&&typeof m.venue==='string'&&m.venue.length<=160,'Check event details.');
+ check(Array.isArray(m.withdrawn)&&m.withdrawn.length<=1000&&m.withdrawn.every(d=>validKey(d)&&!Object.hasOwn(e.drivers,d)),'Invalid withdrawals.');
+ const ids=Object.keys(e.drivers),nums=new Set();
+ check(ids.length&&ids.length<=1000,'Invalid roster.');
+ for(const d of ids){
+  const a=e.drivers[d];
+  check(validKey(d)&&typeof a.name==='string'&&a.name.trim()&&a.name.length<=120&&typeof a.num==='string'&&a.num.trim()&&a.num.length<=32&&!nums.has(a.num.toLowerCase()),'Invalid driver or repeated number.');
+  nums.add(a.num.toLowerCase());
+ }
+ const old=live.offlinePublication,prior=old&&JSON.parse(old.payload),previous=prior?.planC43;
+ check(!previous||previous.source===m.source&&previous.revision<=m.revision,'Older revision or different station. Check your backup.');
+ check(!m.native||(!Object.keys(live.drivers||{}).length&&!Object.keys(live.results||{}).length&&(!old||previous?.native)),'Use an empty Main event reserved for this Plan C race.');
+ for(const base of [live,prior].filter(Boolean)){
+  check(base.cutoffs.length<=e.cutoffs.length&&Object.keys(base.drivers||{}).every(d=>ids.includes(d)||m.withdrawn.includes(d)),'Missing SS or driver. Use Cancel or Withdraw in Plan C.');
+ }
+ check(e.registration?.mode!=='team'||Number.isInteger(e.registration.size)&&e.registration.size>=2&&e.registration.size<=99,'Invalid team size.');
+ return {revision:m.revision,source:m.source,native:m.native,eventName:m.eventName,eventDate:m.eventDate,venue:m.venue,withdrawn:m.withdrawn};
+}
+function review43(v,live){
+ if(!v.planC43)return '';
+ const m=v.planC43,old=live.offlinePublication,base=old?JSON.parse(old.payload):live;
+ const changes=[m.eventName+' · '+m.eventDate+' · '+m.venue,'Plan C revision '+m.revision+' · Public Results only'];
+ for(const [d,a] of Object.entries(v.drivers)){
+  const b=base.drivers?.[d];
+  if(!b||String(b.num)!==a.num||b.name!==a.name||!same(base.registration?.members?.[d]||{},v.registration.members[d]||{}))
+   changes.push((b?'Edit #'+b.num+' '+b.name+' → ':'Add ')+'#'+a.num+' '+a.name+' '+Object.values(v.registration.members[d]||{}).join(', '));
+ }
+ for(const d of m.withdrawn){const a=base.drivers?.[d]||live.drivers?.[d];if(a)changes.push('Withdraw #'+a.num+' '+a.name)}
+ v.cutoffs.forEach((ms,s)=>{
+  if(!includes(v,s)||!includes(base,s)||base.cutoffs[s]!==ms||base.gateTotals?.[s]!==v.gateTotals[s])
+   changes.push('SS'+(s+1)+(!includes(v,s)?' · excluded':' · '+v.gateTotals[s]+' gates · '+ms/60000+' min'));
+ });
+ return changes.join('\n');
+}
+function checkRuns43(v,live){
+ if(!v.planC43)return;
+ for(const [d,ss] of Object.entries(live.results||{}))for(const [s,r] of Object.entries(ss||{})){
+  if(!r||!includes(v,+s)||v.planC43.withdrawn.includes(d))continue;
+  const row=v.results[d]?.[s];
+  check(row&&r.status===row.status&&Number(r.ms??0)===row.ms,'Missing or different A/B result. Review takeover.');
+ }
+}
 function project(file,id,live){
  const e=file?.event;
  check(e?.eventId===id&&Array.isArray(file.runs)&&file.id&&e.recovery,'Use Save Results from Plan C/D for '+id+'.');
  check(epoch(e)===epoch(live),'Different race reset. Check the backup.');
+ const original=live,meta=e.planC43?setup43(e,live):null;
+ if(meta)live={...live,cutoffs:e.cutoffs,gateTotals:e.gateTotals,drivers:e.drivers,registration:{...live.registration,members:e.registration.members}};
  const format=S.normalizeFormat(e.scoringFormat);
  check(format&&format===S.normalizeFormat(live.scoringFormat)&&same(e.cutoffs,live.cutoffs)&&same(e.gateTotals,live.cutoffs.map((_,s)=>Number(live.gateTotals?.[s])||10)),'Stage configuration or scoring format differs from Main.');
  const ids=Object.keys(e.drivers||{}).sort();
@@ -66,6 +115,7 @@ function project(file,id,live){
   if(S.isSorrca(format)&&S.pointOutReached(S.pointsAgainst(items)))r.pointOut=true;
   (v.results[d]??={})[s]=r;(v.penalties[d]??={})[s]=items;
  }
+ if(meta){v.planC43=meta;checkRuns43(v,original)}
  return v;
 }
 function install(h){
@@ -102,7 +152,7 @@ function install(h){
  if(request&&window.opener)pair(request[1],window.opener);
  function pair(nonce,source){
   const origin='http://127.0.0.1:8765';
-  let bound=null,last=null,high=0,working=false,stopped=false,revision,attempt;
+  let approved43,blocked43,bound=null,last=null,high=0,working=false,stopped=false,revision,attempt;
   const panel=document.createElement('div');
   panel.style.cssText='position:fixed;right:12px;bottom:84px;z-index:2147483600;background:#101c2e;color:#edf5ff;border:1px solid #57728f;border-radius:14px;box-shadow:0 8px 24px #0005;width:min(365px,92vw);padding:14px;font:15px/1.45 system-ui';
   panel.innerHTML='<b>Plan C Hybrid · Provisional only</b><p role="status">Waiting for local station…</p><button type="button" disabled>Enable publishing</button> <button type="button">Disconnect</button>';
@@ -123,7 +173,7 @@ function install(h){
    if(!c.ready||c.id!==m.id){statusOf(m,'Connect Main as active organiser for '+m.id+' first.');return}
    if(!confirm('Publish provisional Day '+m.day+' results for '+m.id+' from this laptop automatically? Stop all A/B race entries first. This replaces the public view only.'))return;
    bound={id:m.id,ref:c.ref,epoch:epoch(c.data),station:m.station,day:m.day};
-   accept.hidden=true;publish(m);
+   blocked43=null;accept.hidden=true;publish(m);
   };
   function valid(m){
    const c=h.context();
@@ -148,12 +198,21 @@ function install(h){
     if(old){
      const prior=JSON.parse(old.payload);
      for(const [d,ss] of Object.entries(prior.results||{}))for(const s of Object.keys(ss))
-      check(view.results[d]?.[s],'Previously published result missing.');
+      check(view.planC43&&(!includes(view,+s)||view.planC43.withdrawn.includes(d))||view.results[d]?.[s],'Previously published result missing.');
     }
     for(const [d,ss] of Object.entries(live.results||{}))for(const [s,r] of Object.entries(ss||{})){
-     if(!r||!includes(view,+s))continue;
+     if(!r||!includes(view,+s)||view.planC43?.withdrawn.includes(d))continue;
      const row=view.results[d]?.[s];
      check(row&&r.status===row.status&&Number(r.ms)===row.ms,'A/B result missing or different. Review takeover.');
+    }
+    if(view.planC43){
+     const setup=JSON.stringify({...view,results:null,penalties:null});
+     if(approved43!==setup){
+      if(blocked43===setup||!confirm(review43(view,live)+'\nApprove this setup for automatic public results?')){
+       blocked43=setup;accept.hidden=false;accept.textContent='Review setup';throw Error('Review setup in Main before publishing.');
+      }
+      approved43=setup;
+     }
     }
     if(old?.payload===payload&&old.day===m.day){
      revision=old.revision;statusOf(m,'Cloud verified · '+count+' records',true,count);return;
@@ -205,7 +264,10 @@ function install(h){
     const payload=JSON.stringify(view);
     check(new Blob([payload]).size<3500000,'Publication too large. No data sent.');
     preview={id:c.id,ref:c.ref,file,old:old?.revision,payload,final:report.recorded===report.slots&&!report.checkUnits};
-    draw(view,report,c.id);note('Preview only. Check all phones have synced and paper sheets are entered.'+(preview.final?'':' Final requires complete results and verified units.'));return;
+    preview.review=review43(view,live);
+    draw(view,report,c.id);
+    if(preview.review){const box=document.createElement('p');box.style.whiteSpace='pre-wrap';box.textContent=preview.review;$('View').prepend(box)}
+    note('Preview only. Check all phones have synced and paper sheets are entered.'+(preview.final?'':' Final requires complete results and verified units.'));return;
    }
    let next=null;
    if(mode==='Live')check(has,'No offline publication.');
@@ -216,13 +278,14 @@ function install(h){
     }else{
      const p=preview,day=Number($('Day').value);
      check(p&&p.id===c.id&&p.ref===c.ref&&p.old===old?.revision&&p.payload===JSON.stringify(project(p.file,c.id,live)),'Event or publication changed. Preview again.');
+     check(p.review===review43(JSON.parse(p.payload),live),'Setup changed. Preview again.');
      check(mode==='Provisional'||p.final,'Final requires a complete report.');
      check(Number.isInteger(day)&&day>0&&day<=99,'Enter day 1–99.');
      if(has){
       check(old.kind!=='final'||mode==='Final','Use Restore Previous before reverting a final publication.');
       const before=JSON.parse(old.payload),after=JSON.parse(p.payload);
       for(const [d,stages] of Object.entries(before.results))for(const s of Object.keys(stages))
-       check(!includes(after,+s)||after.results[d]?.[s],'File is missing previously published results. Review the export.');
+       check(!includes(after,+s)||after.planC43?.withdrawn.includes(d)||after.results[d]?.[s],'File is missing previously published results. Review the export.');
      }
      item={kind:mode.toLowerCase(),day,payload:p.payload};
     }
@@ -230,7 +293,7 @@ function install(h){
     if(has)next.previous={kind:old.kind,day:old.day,payload:old.payload,at:old.at};
    }
    const action=next?(mode==='Restore'?'Restore ':'Publish ')+label(next):'Return to live A/B results and remove the publication and its previous copy';
-   if(!confirm(action+' for '+c.id+'? '+(has?'Current public view: '+label(old)+'. ':'')+(live.publicResultsEnabled===false?'Results visibility remains closed. ':'')+'Race records stay unchanged.'))return;
+   if(!confirm((['Final','Provisional'].includes(mode)&&preview?.review?preview.review+'\n':'')+action+' for '+c.id+'? '+(has?'Current public view: '+label(old)+'. ':'')+(live.publicResultsEnabled===false?'Results visibility remains closed. ':'')+'Race records stay unchanged.'))return;
    await h.verify(c.id);
    const child=c.ref.child('offlinePublication');
    const tx=await child.transaction(current=>{

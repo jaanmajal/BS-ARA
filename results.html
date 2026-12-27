@@ -692,14 +692,14 @@ $('board').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return
 let eventSetup={},publishedAd=null;
 function renderEventHeader(){
  const hero=document.querySelector('.hero'),ad=publishedAd||{};
- const name=ad.name||eventSetup.eventName, date=ad.date||eventSetup.eventDate;
+ const name=eventSetup.local?.eventName||ad.name||eventSetup.eventName, date=eventSetup.local?.eventDate||ad.date||eventSetup.eventDate;
  hero.querySelector('.event-kicker').textContent=publication?'RC CRAWLER • PUBLISHED RESULTS':'RC CRAWLER • LIVE RESULTS';
  if(!name)return;
  hero.querySelector('h1').textContent=name;
  document.title=name+' | Results';
  const when=hero.querySelector('.hero-sub');
  when.classList.add('event-when');
- when.textContent=[date,ad.venue].filter(Boolean).join(' · ');
+ when.textContent=[date,eventSetup.local?.venue||ad.venue].filter(Boolean).join(' · ');
  when.hidden=!when.textContent;
 }
 const posterKey='bsara-public-header-1:'+eventId;
@@ -772,6 +772,7 @@ function receiveEvent(snap){
  const value=snap.val();
  eventSetup={eventName:value?.eventName,eventDate:value?.eventDate};
  const view=publicView(value);
+ if(publication&&view.planC43)eventSetup.local=view.planC43;
  data=normalizeData(view);lastDataAt=snap.exists()?new Date(publication?.at??Date.now()):null;
  if(snap.exists())$('message').classList.add('hidden');
  else showMessage('No event data for '+eventId+'.');

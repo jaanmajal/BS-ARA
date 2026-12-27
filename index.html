@@ -596,7 +596,7 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
 <details id="pubPanel" style="background:#101e30;border:1px solid #40566e;border-radius:12px;padding:14px;margin:12px 0">
 <summary style="color:#ffd16b">Offline Results Publisher · Plan C / D</summary>
 <p><strong id="pubCurrent"></strong> · <a style="color:#8ccaff" id="pubLink" target="_blank" rel="noopener">Open Results ↗</a></p>
-<p class="muted">On the station laptop, sync all phones and enter paper results, then choose Save Results. Select that JSON here. Publishing changes only the public standings.</p>
+<p class="muted">On the station laptop, sync all phones and enter paper results, then choose Export for Public Results. Check driver and SS changes in Preview. For a laptop-created race, first create an empty Main event using the same ID, format and team size. Select that JSON here. Publishing changes only the public standings.</p>
 <label for="pubFile">Import Plan C/D Results</label><input type="file" id="pubFile" accept=".json,application/json">
 <div class="flex" style="flex-wrap:wrap;margin:10px 0"><button type="button" id="pubPreview">Preview Results</button><button type="button" id="pubCheck">Refresh status</button></div>
 <p id="pubNote" role="status"></p><div id="pubView" class="scroll" style="max-height:380px"></div>
@@ -788,7 +788,7 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
 
 
 
-<footer>© TEC-ARTS CRAWLER • RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · V30.3 beta · HH:MM:SS</footer><link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=release1"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="v30/config.js"></script><script src="v30/qr.js"></script><script src="v30/ui.js?v=316"></script><script src="v30/device.js?v=315"></script><script src="v30/bridge.js?v=314"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-reservations.js?v=4"></script><script src="mobile/spark-engine.js?v=release1"></script><script src="mobile/spark-db.js?v=release1"></script><script src="bs28-sync.js?v=repair1"></script><script src="offline-publisher.js?v=1"></script><script>
+<footer>© TEC-ARTS CRAWLER • RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · V30.3 beta · HH:MM:SS</footer><link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=release1"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="v30/config.js"></script><script src="v30/qr.js"></script><script src="v30/ui.js?v=316"></script><script src="v30/device.js?v=315"></script><script src="v30/bridge.js?v=314"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-reservations.js?v=4"></script><script src="mobile/spark-engine.js?v=release1"></script><script src="mobile/spark-db.js?v=release1"></script><script src="bs28-sync.js?v=repair1"></script><script src="offline-publisher.js?v=43"></script><script>
 (()=>{'use strict';
 let resultsAccessSaving=false;
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
@@ -4257,7 +4257,8 @@ setInterval(()=>{bs28WatchInbox();bs28RenderMain()},1800);bs28WatchInbox();bs28R
  <div id="nwBody">
  <p class="muted" id="nwStep">Check your settings, then tap Review event.</p>
  <div id="nwEditor"><div class="row"><div><label>Event name</label><input id="nwName" maxlength="100"></div><div><label>Date</label><input id="nwDate" type="date"></div></div>
- <label>Event ID (suggested automatically; editable)</label><input id="nwId" maxlength="80">
+ <details><summary>Set up a new Plan C 4.3 Results link</summary><p>Only for races created on a laptop. Choose the public export to fill the event setup. The race stays on the laptop. After creation, preview this file in Offline Results Publisher.</p><input type=file accept=".json" id="nwC43"></details>
+<label>Event ID (suggested automatically; editable)</label><input id="nwId" maxlength="80">
  <div class="row"><div><label>Setup mode</label><select id="nwMode"><option value="empty">Empty event (default)</option><option value="copy">Copy selected settings</option></select></div><div><label>Scoring format</label><select id="nwFormat"></select></div></div>
  <div class="row"><div><label for="nwReg">Registration format</label><select id="nwReg"><option value="solo">Solo driver</option><option value="team">Team</option></select></div><div id="nwSizeBox" hidden><label for="nwSize">Drivers per team (2–99)</label><input type="number" id="nwSize" value="3" min="2" max="99" inputmode="numeric"></div></div>
  <label for="nwChannel">Registration method</label><select id="nwChannel"><option value="Manual">Manual</option><option value="Hybrid">Hybrid · online and walk-in</option><option value="Online">Online</option></select><small>After creation, publish online settings in Registration Centre.</small>
@@ -4306,6 +4307,21 @@ setInterval(()=>{bs28WatchInbox();bs28RenderMain()},1800);bs28WatchInbox();bs28R
 el('nwReg').onchange=()=>setRegistration({mode:el('nwReg').value,size:el('nwSize').value});
 function reset(){el('nwChannel').value='Manual';setRegistration();el('nwGate').value=8;el('nwGateBox').hidden=true;el('nwName').value='';el('nwDate').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuching',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());el('nwId').value='';el('nwId').dataset.manual='';el('nwMode').value='empty';el('nwFormat').value='';el('nwCopy').hidden=true;source=null;sourceId='';drivers={};provenance={};stages();penalties([]);el('nwPenaltyInfo').textContent='Choose a scoring format.';el('nwDrivers').textContent='Participants: empty';['nwCopySS','nwCopyPenalty','nwCopyDrivers'].forEach(id=>el(id).checked=false);el('nwSource').value=loadedLocalEventId();el('nwSourceInfo').textContent='Select an event source explicitly.';edit()}
  function suggest(){if(!el('nwId').dataset.manual)el('nwId').value=(el('nwName').value.trim().replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+el('nwDate').value).slice(0,80)}
+ el('nwC43').onchange=async()=>{
+  const input=el('nwC43'),file=input.files[0];if(!file)return;
+  try{
+   if(file.size>16*1024*1024)throw Error('File too large.');
+   const x=JSON.parse(await file.text()),v=x.event,m=v?.planC43;
+   if(!m?.native||!x.publication||!/^[a-zA-Z0-9-]{1,80}$/.test(v.eventId))throw Error('Choose a public export from a laptop-created race.');
+   const clean=OfflinePublisher.project(x,v.eventId,{...v,drivers:{},results:{},offlinePublication:null});
+   if(input.files[0]!==file||busy||!confirm('Replace the unsaved setup with '+v.eventId+'? Results will be reviewed separately.'))return;
+   reset();setRegistration(clean.registration);
+   el('nwName').value=m.eventName;el('nwDate').value=m.eventDate;el('nwId').value=v.eventId;el('nwId').dataset.manual='1';
+   el('nwFormat').value=clean.scoringFormat;el('nwGateBox').hidden=!BS28_SCORING.isPureTimeAttack(clean.scoringFormat);
+   el('nwGate').value=clean.dnfUnclearedGateMinutes;stages(clean.cutoffs,clean.gateTotals);penalties(clean.penaltyRules);
+   el('nwPenaltyInfo').textContent='Plan C · review settings before creating this Results link.';
+  }catch(e){error(e)}finally{input.value=''}
+ };
  el('nwName').oninput=suggest;el('nwDate').oninput=suggest;el('nwId').oninput=()=>el('nwId').dataset.manual='1';
  function open(){if(busy)return;active();reset();resetDraftLabel();const saved=localStorage.getItem(draftKey);if(saved){try{const d=JSON.parse(saved);setRegistration(d.event.registration);el('nwChannel').value=d.event.entryChannel||'Manual';el('nwName').value=d.name;el('nwDate').value=d.date;el('nwId').value=d.id;el('nwId').dataset.manual='1';el('nwFormat').value=d.event.scoringFormat;
  el('nwGateBox').hidden=!BS28_SCORING.isPureTimeAttack(d.event.scoringFormat);
