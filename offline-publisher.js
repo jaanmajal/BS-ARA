@@ -97,6 +97,99 @@ function install(h){
   for(const row of r.rows)line([row.place??'—','#'+row.number+' '+row.d.name,...row.cells,row.combined[2]]);
   $('View').replaceChildren(title,table);
  }
+ // Only an explicit, loopback-initiated Plan C window can request publication.
+ const request=/^#hybrid=([0-9a-f]{32})$/.exec(location.hash);
+ if(request&&window.opener)pair(request[1],window.opener);
+ function pair(nonce,source){
+  const origin='http://127.0.0.1:8765';
+  let bound=null,last=null,high=0,working=false,stopped=false,revision,attempt;
+  const panel=document.createElement('div');
+  panel.style.cssText='position:fixed;right:12px;bottom:84px;z-index:2147483600;background:#101c2e;color:#edf5ff;border:1px solid #57728f;border-radius:14px;box-shadow:0 8px 24px #0005;width:min(365px,92vw);padding:14px;font:15px/1.45 system-ui';
+  panel.innerHTML='<b>Plan C Hybrid · Provisional only</b><p role="status">Waiting for local station…</p><button type="button" disabled>Enable publishing</button> <button type="button">Disconnect</button>';
+  const msg=panel.querySelector('p'),[accept,cancel]=panel.querySelectorAll('button');
+  const send=o=>{if(!source.closed)source.postMessage({...o,nonce},origin)};
+  function statusOf(m,message,ok=false,count=0){
+   msg.textContent=message;
+   send({type:'c4-status',seq:m.seq,message,ok,count});
+  }
+  function stop(){
+   send({type:'c4-stop'});
+   stopped=true;bound=null;panel.remove();window.removeEventListener('message',receive);
+  }
+  cancel.onclick=stop;
+  accept.onclick=()=>{
+   if(!last||working||busy||stopped)return;
+   const c=h.context(),m=last;
+   if(!c.ready||c.id!==m.id){statusOf(m,'Connect Main as active organiser for '+m.id+' first.');return}
+   if(!confirm('Publish provisional Day '+m.day+' results for '+m.id+' from this laptop automatically? Stop all A/B race entries first. This replaces the public view only.'))return;
+   bound={id:m.id,ref:c.ref,epoch:epoch(c.data),station:m.station,day:m.day};
+   accept.hidden=true;publish(m);
+  };
+  function valid(m){
+   const c=h.context();
+   return !stopped&&bound&&bound.id===m.id&&bound.station===m.station&&bound.day===m.day&&c.ready&&c.ref===bound.ref&&c.id===bound.id&&epoch(c.data)===bound.epoch;
+  }
+  async function publish(m){
+   if(working||busy||!valid(m)){statusOf(m,'Pending cloud · check matching Main session and connection');return}
+   if(!m.file){statusOf(m,'Paired · waiting for first result');return}
+   working=true;
+   try{
+    const c=context();
+    await h.verify(c.id);
+    const live=await read(c),old=live.offlinePublication||null;
+    check(valid(m)&&epoch(live)===bound.epoch,'Event or session changed.');
+    check(live.publicResultsEnabled!==false,'Public Results is closed. Enable it in Main.');
+    check(!old||active(old,live,c.id)&&old.kind==='provisional'&&Number(old.day)<=m.day,'Final, newer day or different publication. Review in Main.');
+    if(revision===undefined)revision=old?.revision||null;
+    check((old?.revision||null)===revision||!!attempt&&old?.revision===attempt,'Another publisher changed Results. Review in Main.');
+    const view=project(m.file,c.id,live),payload=JSON.stringify(view);
+    const count=Object.values(view.results).reduce((n,row)=>n+Object.values(row).filter(Boolean).length,0);
+    check(count&&new Blob([payload]).size<3500000,'No results or publication too large.');
+    if(old){
+     const prior=JSON.parse(old.payload);
+     for(const [d,ss] of Object.entries(prior.results||{}))for(const s of Object.keys(ss))
+      check(view.results[d]?.[s],'Previously published result missing.');
+    }
+    for(const [d,ss] of Object.entries(live.results||{}))for(const [s,r] of Object.entries(ss||{})){
+     if(!r||!includes(view,+s))continue;
+     const row=view.results[d]?.[s];
+     check(row&&r.status===row.status&&Number(r.ms)===row.ms,'A/B result missing or different. Review takeover.');
+    }
+    if(old?.payload===payload&&old.day===m.day){
+     revision=old.revision;statusOf(m,'Cloud verified · '+count+' records',true,count);return;
+    }
+    if(old?.revision===attempt&&old)revision=old.revision;
+    await h.verify(c.id);
+    check(valid(m)&&!busy&&last===m,'Waiting for latest station results.');
+    const next={schema:1,id:c.id,epoch:epoch(live),revision:crypto.randomUUID(),at:firebase.database.ServerValue.TIMESTAMP,kind:'provisional',day:m.day,payload};
+    if(old)next.previous={kind:old.kind,day:old.day,payload:old.payload,at:old.at};
+    attempt=next.revision;
+    const tx=await c.ref.child('offlinePublication').transaction(current=>{
+     if(!valid(m)||busy||last!==m||!h.equal(current,old))return;
+     return next;
+    },undefined,false);
+    check(tx.committed,'Publication changed. Check Main.');
+    const verified=await read(c);
+    check(verified.offlinePublication?.revision===attempt,'Waiting for Firebase confirmation.');
+    revision=attempt;statusOf(m,'Cloud verified · '+count+' records',true,count);status(c,verified);
+   }catch(err){statusOf(m,'Cloud pending · '+String(err.message).slice(0,150))}
+   finally{working=false}
+  }
+  function receive(ev){
+   const m=ev.data;
+   if(stopped||ev.origin!==origin||ev.source!==source||m?.nonce!==nonce)return;
+   if(m.type==='c4-stop')return stop();
+   if(m.type!=='c4-results'||!Number.isSafeInteger(m.seq)||m.seq<=high||!Number.isInteger(m.day)||m.day<1||m.day>99||typeof m.id!=='string'||!/^[a-z0-9-]{1,80}$/i.test(m.id)||!(/^[a-f0-9]{20}$/).test(m.station))return;
+   high=m.seq;last=m;
+   if(!bound){
+    if(!panel.isConnected)document.body.append(panel);
+    accept.disabled=false;statusOf(m,'Confirm '+m.id+' · Day '+m.day+' in Main');
+   }else if(!working)publish(m);
+  }
+  window.addEventListener('message',receive);
+  window.addEventListener('pagehide',stop,{once:true});
+  send({type:'c4-ready'});
+ }
  async function act(mode){
   if(busy)return;
   busy=true;$('Panel').querySelectorAll('button').forEach(b=>b.disabled=true);
