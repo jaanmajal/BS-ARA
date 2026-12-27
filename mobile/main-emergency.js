@@ -82,6 +82,12 @@ function collect(){
  previousSource=x;previousMeta=signal;
  for(const k of ['eventName','scoringFormat','cutoffs','gateTotals','penaltyRules','penaltyTimeUnit','dnfUnclearedGateMinutes','sorrCaBonusPoints','dnfRosterCount','results','penalties','drawOrders','drawLocks','drawFairness','groupRotationV28','raceResetId','lateEntries','firstDriverHistory','firstDriverCounts'])if(x[k]!=null)copy[k]=x[k];
  copy.drivers=Object.fromEntries(Object.entries(x.drivers).map(([id,d])=>[id,{num:d.num,name:d.name}]));
+ if(x.registration?.mode==='team'){
+  const {size,members}=x.registration;
+  copy.registration={mode:'team',size,members:Object.fromEntries(Object.keys(copy.drivers).map(id=>[id,
+   Object.fromEntries(Object.entries(members?.[id]||{}).filter(([key,value])=>/^m[1-9]\d?$/.test(key)&&typeof value==='string'))
+  ]))};
+ }
  const meta={eventId:c.id,format:'BS-ARA-C3',mode:c.mode,source:'Main event listener',pendingPaths:c.pending,activeStages:c.locks,mainBusy:c.busy};
  const stamp=JSON.stringify([copy,meta]);if(last===stamp)return;
  const at=Date.now(),count=Object.values(copy.results||{}).reduce((n,v)=>n+Object.values(v||{}).filter(Boolean).length,0);
