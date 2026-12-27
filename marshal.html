@@ -1483,7 +1483,7 @@ body.m17 #raceControlPanel .mSave #saveResult:disabled{color:#9aaec3;background:
   if(syncMsg)host.appendChild(syncMsg);
 })();
 </script>
-<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=resume16"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=3"></script><script src="mobile/marshal-reservations.js?v=4"></script><script src="mobile/spark-engine.js?v=release1"></script><script src="mobile/spark-db.js?v=release1"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
+<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=director45"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=director45"></script><script src="mobile/marshal-reservations.js?v=director45"></script><script src="mobile/spark-engine.js?v=director45"></script><script src="mobile/spark-db.js?v=release1"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
 (()=>{'use strict';
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
 function hideConnectionToast(){if(connectionToastTimer){clearTimeout(connectionToastTimer);connectionToastTimer=null}if(connectionToastNode){connectionToastNode.classList.remove('visible');const old=connectionToastNode;setTimeout(()=>old.remove(),220);connectionToastNode=null}}
@@ -2282,7 +2282,7 @@ async function outboxStatus(){
  }
  const legacy=pending.filter(x=>queueEventId(x)===eid&&/^(results|penalties)\//.test(x.path)&&!rows.some(r=>x.path.endsWith('/'+r.driverId+'/'+r.stageIndex)));
  const count=s=>rows.filter(x=>x.status===s&&x.id!==replaying).length;
- retryWanted=rows.some(x=>x.status==='pending');
+ retryWanted=rows.some(x=>x.status==='pending'||x.status==='conflict');
  bar.textContent='Pending '+count('pending')+' · Syncing '+Number(!!replaying)+' · Synced '+count('synced')+' · Conflict '+count('conflict')+(legacy.length?' · '+legacy.length+' legacy (review)':'')+' · Export';
 }
 async function reconcileRuns(owner,bound){
@@ -2294,10 +2294,30 @@ async function reconcileRuns(owner,bound){
    if(r.receipt?.verified&&pending.some(x=>x.path==='results/'+r.driverId+'/'+r.stageIndex&&queueEventId(x)===owner))removePendingIfMatches('results/'+r.driverId+'/'+r.stageIndex,r.result,owner);
    continue;
   }
-  if(r.status!=='pending')continue;
+  if(!['pending','conflict'].includes(r.status))continue;
   const path='results/'+r.driverId+'/'+r.stageIndex,pen=path.replace('results/','penalties/');
   const mirror=pending.find(x=>queueEventId(x)===owner&&x.path===path);
   const prior=pending.find(x=>queueEventId(x)===owner&&x.path===pen);
+  if((r.status==='conflict'||data?.results?.[r.driverId]?.[r.stageIndex]?.corrected)&&r.authUid===auth.currentUser.uid&&r.sessionId===marshalSessionId){
+   const remote=(await bound.get()).val(),R=BSARA_MARSHAL_RESERVATIONS
+   const digest=await R.digest45(owner,String(r.epoch||''),r.driverId,r.stageIndex,R.proof(r.result,r.penalties))
+   const ticket=remote?.decisions45?.[digest],stamp=remote?.director45?.[ticket]
+   if(ready()&&String(remote?.raceResetId||'')===String(r.epoch||'')&&stamp?.d===r.driverId&&stamp.s===r.stageIndex&&remote.results?.[r.driverId]?.[r.stageIndex]?.corrected){
+    if(!r.reservationId){
+     await R.releaseRun(app.database().ref('stageLocks/'+owner+'/SS'+(r.stageIndex+1)),r)
+     await R.releaseRun(marshalGateRef.child('activeLock'),r)
+     if(localStageLock?.runId===r.runId)localStageLock=null
+     if(JSON.parse(localStorage.getItem(stageLockLocalKey(owner))||'null')?.runId===r.runId)localStorage.removeItem(stageLockLocalKey(owner))
+    }
+    if(!ready())break
+    await BSARA_OFFLINE_STORE.markAcknowledged(r.id,{verified:true,serverPath:path,serverAt:stamp.at,director45:ticket})
+    removePendingIfMatches(path,r.result,owner)
+    if(prior&&sameValue(normalizePenaltyList(prior.value),normalizePenaltyList(r.penalties)))removePendingIfMatches(pen,prior.value,owner)
+    setMsg('Main decision confirmed. Official score retained.')
+    continue
+   }
+  }
+  if(r.status==='conflict')continue
   if((mirror&&!sameValue(mirror.value,r.result))||(prior&&!sameValue(normalizePenaltyList(prior.value),r.penalties?.length?r.penalties:null))){
    await BSARA_OFFLINE_STORE.markConflict(r.id,'Legacy queue differs');continue;
   }

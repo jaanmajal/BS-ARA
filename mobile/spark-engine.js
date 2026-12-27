@@ -251,5 +251,5 @@ function apply(root,auth,p,now=Date.now()){
  return done;
  }
 }
-global.BSARA_SPARK_APPLY=apply;
+global.BSARA_VALIDATE45=validResult;global.BSARA_SPARK_APPLY=apply;
 })(globalThis);

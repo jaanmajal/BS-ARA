@@ -225,7 +225,10 @@ async function inspect(){
   const card=el('article','',details);
   el('strong',x.stage+' • '+x.row.driverId+' • '+x.reason,card);
   el('pre',JSON.stringify({incoming:x.row.result,penalties:x.row.penalties,official:host.data.results?.[x.row.driverId]?.[x.row.stageIndex]||null},null,2),card);
-  button(card,'Keep official record & archive submission',async()=>{
+  if(window.review45)window.review45(x.row,card,async()=>{
+   check();await request('resolve',{key:x.key,reason:'Main reviewed both submissions and verified the official decision'});await inspect()
+  })
+  button(card,'Archive alert only · no result change',async()=>{
    check();const reason=prompt('Reason for retaining the official record or rejecting this submission');
    if(reason?.trim()){await request('resolve',{key:x.key,reason});await inspect()}
   });

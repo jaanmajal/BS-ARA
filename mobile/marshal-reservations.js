@@ -101,5 +101,8 @@
   await transact(ref,x=>match(x)?null:undefined);
   if(match((await ref.get()).val()))throw Error('Lock release pending');
  }
- root.BSARA_MARSHAL_RESERVATIONS=Object.freeze({valid,refresh,issue,book,release,complete,firstState,approveFirst,proof,pathFor,transact,releaseRun});
+ root.BSARA_MARSHAL_RESERVATIONS=Object.freeze({async digest45(event,epoch,d,s,proof){
+  const bytes=new TextEncoder().encode(JSON.stringify([event,epoch,d,s,proof]))
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
+ },valid,refresh,issue,book,release,complete,firstState,approveFirst,proof,pathFor,transact,releaseRun});
 })(globalThis);

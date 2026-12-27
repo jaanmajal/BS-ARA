@@ -107,8 +107,8 @@
   const db=await open(),tx=db.transaction(RESULT_STORE,'readwrite'),done=transactionDone(tx),store=tx.objectStore(RESULT_STORE);
   const row=await requestResult(store.get(String(id)));
   if(!row){await done;throw new Error('Pending result was not found.');}
-  if(row.status==='conflict'){await done;throw new Error('A conflicted result cannot be acknowledged automatically.');}
-  row.status='synced';row.updatedAt=Date.now();row.receipt={serverPath:String(receipt.serverPath),serverAt:Number(receipt.serverAt),verified:true};
+  if(row.status==='conflict'&&!receipt.director45){await done;throw new Error('A conflicted result cannot be acknowledged automatically.');}
+  row.status='synced';row.updatedAt=Date.now();row.receipt={director45:receipt.director45||null,serverPath:String(receipt.serverPath),serverAt:Number(receipt.serverAt),verified:true};
   store.put(row);await done;return row;
  }
  async function markConflict(id,reason){
