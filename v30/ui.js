@@ -4,7 +4,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,k=>'&#'+k.charCodeAt(0)+';');
 const demo=typeof window.demoAPI==='function', params=new URLSearchParams(location.search);
 const safeUrl=u=>/^https:\/\//.test(u)?esc(u):'';
 const button=(a,t,primary=false)=>'<button type="button" data-do="'+a+'" class="'+(primary?'go':'')+'">'+esc(t)+'</button>';
-const field=(n,t,v='',attrs='required')=>'<label>'+esc(t)+'<input name="'+n+'" value="'+esc(v)+'" '+attrs+'></label>';
+const field=(n,t,v='',attrs='required')=>'<label>'+esc(t)+(attrs.includes('maxlength="80"')?' · max 80 characters':'')+'<input name="'+n+'" value="'+esc(v)+'" '+attrs+'></label>';
 const select=(n,t,options,v)=>'<label>'+t+'<select name="'+n+'">'+options.map(([k,l])=>'<option value="'+k+'" '+(v===k?'selected':'')+'>'+l+'</option>').join('')+'</select></label>';
 const box=(n,t,v)=>'<label><input type="checkbox" name="'+n+'" '+(v?'checked':'')+'>'+t+'</label>';
 function start(root,event,control){
@@ -90,16 +90,19 @@ function start(root,event,control){
      const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
      const w=img.naturalWidth,h=img.naturalHeight;
      if(!w||!h)throw Error('Invalid photo.');
-     for(const limit of (qr?[1440,1200,1000,840]:[1440,1200,1040,860,640])){
+     for(const limit of (qr?[1440,1200,1000,840]:[1440,1200,1040,860,720,640,512,400,320])){
        const scale=Math.min(1,limit/Math.max(w,h));
        canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
        ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
        ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,canvas.width,canvas.height);
        if(qr){const png=canvas.toDataURL('image/png');if(png.length<260000)return png}
-       const jpg=canvas.toDataURL('image/jpeg',qr ? .94 : .78);
-       if(jpg.length<(qr?280000:210000))return jpg;
+       // Keep QR quality unchanged. Check the encoded size, including the data URI.
+       for(const quality of (qr?[.94]:limit>=1040?[.82,.75]:[.82,.73,.64,.54,.44])){
+         const jpg=canvas.toDataURL('image/jpeg',quality);
+         if(jpg.startsWith('data:image/jpeg;base64,')&&jpg.length<(qr?280000:210000))return jpg;
+       }
      }
-     throw Error(qr?'Crop the screenshot around the full QR and try again.':'Choose a smaller photo.');
+     throw Error(qr?'Crop the screenshot around the full QR and try again.':'Could not prepare the banner. Try a JPG or PNG screenshot.');
    }finally{URL.revokeObjectURL(url)}
  }
  function photoField(id,title){
@@ -129,7 +132,7 @@ function start(root,event,control){
      if(!pick.files.length)return;
      loading=pick.disabled=link.disabled=remove.disabled=true;msg.textContent='Preparing photo…';
      try{data=await compress(pick.files[0],id==='qr');link.value='';draw()}
-     catch(e){failed=true;msg.textContent=e.message}
+     catch(e){failed=!current();msg.textContent=e.message+(current()?' Previous image kept.':'');remove.hidden=false}
      finally{loading=pick.disabled=link.disabled=remove.disabled=false;pick.value=''}
    };
    draw();
