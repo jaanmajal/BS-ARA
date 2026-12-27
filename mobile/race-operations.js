@@ -81,15 +81,16 @@ async function reconcileClosed(id){
   for(const v of cached)if(status.closed.includes(v.reservationId))await store.clearReservation(id,v.stageIndex,v.reservationId,true);
  }
 }
-async function downloadVisit(){
+async function downloadVisit(current=()=>true){
  const id=host.activeEventId(),s=Number(host.stage),d=String(host.selected());
  if(!modeB()||!loaded||!d||host.running||host.savingResult||host.pendingRun||!await host.verifyMarshalSessionOnline())throw Error('Select the assigned SS and driver while connected.');
  const rows=await store.listAll(id);
  if(rows.some(x=>x.status==='conflict'||x.status==='pending'&&x.stageIndex!==s))throw Error('Finish syncing or review conflicts first.');
  await reconcileClosed(id);
  const a=BSARA_REPLAY.assignment({...host.data,groupRotationV28:host.bs28Plan()},s);
+ if(!current()||!modeB()||host.running||host.pendingRun||host.savingResult||String(host.selected())!==d||!a.order.includes(d))throw Error('Selection changed. Select SS again.');
  const {visit}=await request('reserve',{...a,stage:'SS'+(s+1)});
- if(id!==host.activeEventId()||s!==Number(host.stage)||!BSARA_MARSHAL_RESERVATIONS.valid(visit,id,s,host.auth.currentUser.uid,host.marshalSessionId,d,{...host.data,groupRotationV28:host.bs28Plan()}))throw Error('Verify the assignment in Main before leaving.');
+ if(!current()||!modeB()||id!==host.activeEventId()||s!==Number(host.stage)||!BSARA_MARSHAL_RESERVATIONS.valid(visit,id,s,host.auth.currentUser.uid,host.marshalSessionId,d,{...host.data,groupRotationV28:host.bs28Plan()}))throw Error('Verify the assignment in Main before leaving.');
  await store.saveReservation(visit);
  if(host.bs28IsActive())host.data.groupRotationV28=clone(host.bs28Plan());
  host.persist();
@@ -124,8 +125,7 @@ async function rotate(gid,dest){
   localStorage.setItem(host.bs28RequestKey(),JSON.stringify({direct:true,sessionId:host.marshalSessionId,epoch:String(host.data.raceResetId||''),groupId:gid,destination:dest,requestId,savedAt:Date.now()}));
   host.bs28NextGroupChoice='';host.bs28NextSSChoice='';host.bs28GroupUserChosen=false;
   host.bs28RenderMarshal();host.render();
-  if(Number(host.stage)===BS28.stageIndex(dest)&&host.selected())await downloadVisit();
-  else info.textContent='Draw saved. Select the next driver and verify before leaving.';
+  // The confirmed draw handler queues verification once the official order is applied.
  }finally{host.bs28Submitting=false;host.bs28RenderMarshal()}
 }
 async function backup(){
@@ -232,7 +232,7 @@ function manual(card,v,check){
 window.RaceOps={pilot,ready,modeB,reconcileClosed,send,rotate,backup,observe,downloadVisit,request};
 if(phone){
  Object.defineProperty(window,'BSARA_MARSHAL_RESERVATIONS_ENABLED',{get:()=>pilot()||modeB(),configurable:true});
- button(controls,'Verify SS before leaving base',downloadVisit);
+
  button(panel,'Export emergency backup',backup);
  if(navigator.getBattery)navigator.getBattery().then(b=>{
   const warn=el('p','',panel),update=()=>warn.textContent=!b.charging&&b.level<=.2?'Low battery • export your backup before continuing.':'';
@@ -267,11 +267,10 @@ if(phone){
 window.addEventListener('load',()=>{
  if(phone){
   $('retrySync').before(panel);
-  const verify=button(null,'Verify SS',()=>host.verifySelectedVisit());
+  const verify=button(null,'Retry SS',()=>host.verifySelectedVisit());
   verify.id='verifyVisit';verify.hidden=true;$('visitState').after(verify);
   $('stageSelect').addEventListener('change',()=>{
-   if(modeB()&&loaded&&host.connectedToServer&&navigator.onLine&&host.selected()&&!host.running&&!host.pendingRun&&
-      confirm('Reserve SS'+(Number(host.stage)+1)+' for this phone and save the driver order for offline timing?'))host.verifySelectedVisit();
+   if(modeB())host.verifySelectedVisit();
   });
 
  }
