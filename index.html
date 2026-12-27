@@ -1359,6 +1359,27 @@ async function commit45(item,eventId,ref){
    for(const key of receipts)(next.decisions45??={})[key]=item.ticket45
    return next
   },undefined,false)
+ }catch(err){
+  // An active Plan B reservation blocks whole-event transactions. Retry only
+  // the reviewed paths and bind them to a private server-checked version.
+  if(!valid()||!item.previousResult||!(/permission.denied/i.test(String(err.code||err.message))))throw err
+  const snap=await ref.get(),live=snap.val(),reviewed=normalizeData(clone(live||{}))
+  if(!valid())throw err
+  if(!live?.drivers?.[d]||live.director45?.[item.ticket45]||context45(reviewed,d,s)!==item.context45||current45(reviewed,d,s)!==item.proofs45[0]){
+   tx={snapshot:snap}
+  }else{
+   const base='events/'+eventId+'/',slot=d+'/'+s
+   const old=live.results?.[d]?.[s]
+   if(!old||!connectedToServer||!navigator.onLine)throw err
+   const patch={
+    ['directorChecks45/'+eventId+'/'+slot]:{session:controlSessionId,ticket:item.ticket45,priorAt:old.at??null,priorRun:old.runId??null,reset:live.raceResetId??null},
+    [base+'results/'+slot]:value,[base+'director45/'+item.ticket45]:{at:value.at,d,s}
+   }
+   if(!item.preserve45)patch[base+'penalties/'+slot]=items45
+   for(const key of receipts)patch[base+'decisions45/'+key]=item.ticket45
+   await ref.root.update(patch)
+   tx={snapshot:await ref.get()}
+  }
  }finally{ref.off('value',keep)}
  if(!valid())throw Error('Session changed. Verify in Main.')
  const ev=tx.snapshot.val()
