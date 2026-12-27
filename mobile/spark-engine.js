@@ -8,19 +8,21 @@ function key(v){
  check(typeof v==='string'&&/^[a-zA-Z0-9:_-]{1,160}$/.test(v)&&!(v in Object.prototype),'Invalid identifier');
  return v;
 }
-function validResult(e,i,r,pen){
- key(r.runId);
- check(Object.keys(r).every(k=>['runId','ms','status','at','source','marshalName','totalGates','gatesCleared','pointOut','pointOutPenaltyPoints'].includes(k)),'Unexpected result field');
+function validResult(e,i,r,pen,official=false){
+ const legacyMain=official&&!r.runId&&(r.source==='manual-main'||(!r.marshalName&&['timer','manual','point-out'].includes(r.source)));
+ if(!legacyMain)key(r.runId);
+ check(Object.keys(r).every(k=>['runId','ms','status','at','source','marshalName','totalGates','gatesCleared','pointOut','pointOutPenaltyPoints'].includes(k)||(official&&k==='corrected'&&r.corrected===true)),'Unexpected result field');
  if(r.pointOut!=null||r.pointOutPenaltyPoints!=null)check(r.pointOut===true&&r.status==='dnf'&&Number.isFinite(r.pointOutPenaltyPoints)&&r.pointOutPenaltyPoints>=0,'Invalid point out');
  check(['finish','dnf','dns'].includes(r.status)&&Number.isSafeInteger(r.ms)&&r.ms>=0&&r.ms<=e.cutoffs[i]&&
  (r.status!=='dns'||r.ms===0)&&(r.status!=='dnf'||r.ms===e.cutoffs[i])&&Number.isSafeInteger(r.at)&&r.at>0,'Invalid time or status');
- check(typeof r.marshalName==='string'&&r.marshalName.length<=100&&['timer','manual','point-out','dns'].includes(r.source),'Invalid source');
+ check((legacyMain&&!r.marshalName||typeof r.marshalName==='string'&&r.marshalName.length<=100)&&(['timer','manual','point-out','dns'].includes(r.source)||(official&&r.source==='manual-main')),'Invalid source');
  if(r.gatesCleared!=null||r.totalGates!=null)check(r.totalGates===e.gateTotals[i]&&Number.isInteger(r.gatesCleared)&&r.gatesCleared>=0&&r.gatesCleared<=r.totalGates,'Check gate count');
  check(Array.isArray(pen)&&pen.length<=200,'Invalid penalties');
  const rules=Object.values(e.penaltyRules||{});
  const scoring=global.BS28_SCORING;
  for(const p of pen){
-  check(Object.keys(p).every(k=>['ruleId','name','points','count','at','unit','id'].includes(k))&&Number.isSafeInteger(p.at)&&(!p.unit||p.unit==='minutes'),'Invalid penalty');
+  check(Object.keys(p).every(k=>['ruleId','name','points','count','at','unit','id'].includes(k))&&Number.isSafeInteger(p.at)&&(!p.unit||p.unit==='minutes'||official&&p.unit==='seconds'),'Invalid penalty');
+  if(official){check(typeof p.name==='string'&&Number.isFinite(p.points)&&Number.isSafeInteger(p.count)&&p.count>0&&p.count<=999,'Invalid recorded penalty');continue;}
   let rule=rules.find(x=>x?.id===p.ruleId);
   // Marshal adds this button separately from the event penalty list.
   if(p.ruleId==='sorrcca-bonus-gate'){
@@ -32,6 +34,11 @@ function validResult(e,i,r,pen){
    rule={...rule,points:Math.max(0,Number(rule.points))/60};
   }
   check(rule&&rule.name===p.name&&Number(rule.points)===p.points&&Number.isSafeInteger(p.count)&&p.count>0&&p.count<=999,'Unknown penalty or count');
+ }
+ if(!official){
+  check(r.status!=='finish'||(r.ms>0&&r.ms<e.cutoffs[i]),'Finish time must be above zero and below cutoff');
+  check(r.status!=='dns'||pen.length===0,'DNS cannot have penalties');
+  if(scoring?.manualResultError){const issue=scoring.manualResultError(e.scoringFormat,r.status,r.ms,e.cutoffs[i],pen);check(!issue,issue);}
  }
 }
 function apply(root,auth,p,now=Date.now()){
@@ -144,8 +151,8 @@ function apply(root,auth,p,now=Date.now()){
  if(p.action==='finish'){
   check(admin&&v&&state.mode==='B'&&v.reservationId===p.reservationId&&v.epoch===epoch&&!ctl.runActive&&!blocked(ss)&&!remaining(v).length,'Review all results and conflicts first');
   for(const d of Object.keys(v.drivers)){
-   check(Q.sameVisit({...v,driverId:d},e)&&result(d)?.runId,'Check the official results');
-   validResult(e,i,result(d),Object.values(penalties(d)||{}));
+   check(Q.sameVisit({...v,driverId:d},e)&&result(d),'Check the official results');
+   validResult(e,i,result(d),Object.values(penalties(d)||{}),true);
    (v.receipts??={})[d]=R.proof(result(d),penalties(d));
   }
   check(finish(),'Stage still locked');
