@@ -1346,7 +1346,7 @@ body.m17 #raceControlPanel .mSave #saveResult:disabled{color:#9aaec3;background:
 <div class="row marshal-outcome-controls"><button class="warn" id="dnf" disabled title="DNF">DNF</button><button class="dns-tab" id="markDns" type="button" title="DNS">DNS</button></div>
 <div class="row resume-row hidden" id="resumeRow"><button class="resume-run" id="resumeRun" type="button">↩ RESUME RUN</button></div>
 <div class="row confirm-stop-row hidden" id="confirmStopRow"><button class="confirm-stop" id="confirmStop" type="button">✓ CONFIRM FINISH TIME</button></div>
-<div class="row fault-restart-row hidden" id="faultRestartRow"><button class="fault-restart-button" id="faultRestartButton" type="button">↻ RETRY SAME RUN (60s)</button><span class="fault-restart-note" id="faultRestartNote">Available for 60 seconds after an accidental early STOP.</span></div>
+<div class="row fault-restart-row hidden" id="faultRestartRow"><button class="fault-restart-button" id="faultRestartButton" type="button">↻ FALSE START · RESET TIMER (60s)</button><span class="fault-restart-note" id="faultRestartNote">Available for 60 seconds after an accidental early STOP.</span></div>
 <div id="dnfProgressPanel" class="dnf-progress hidden"><strong>DNF RESULT DETAILS</strong><span class="pill" id="dnfProgressTotal">Total gates: 10</span><div class="row" id="dnfGateInputRow"><div><label for="dnfGatesCleared">Gates cleared</label><input id="dnfGatesCleared" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="Gates cleared"></div></div><div id="dnfProgressInfo" class="dnf-progress-info" aria-live="polite">Enter the number of gates cleared before saving DNF.</div></div>
 <div class="row buttons"><button class="primary save-result" id="saveResult" disabled>SAVE RESULT</button><span id="pendingStatus" class="muted">After STOP, check the finish time and penalties with the driver. Confirm the finish time, then select SAVE RESULT.</span></div>
 <div class="row timer-selectors ss-only"><div class="ss-field"><label for="stageSelect">SS</label><select id="stageSelect"></select></div></div>
@@ -1826,7 +1826,12 @@ return false}const confirmedLock=tx.snapshot.val();if(!background)localStageLock
  await activeRef.get();
  const ownedTx=await activeRef.transaction(x=>!x||(x.runId===activeLock.runId&&x.marshalSessionId===marshalSessionId&&x.authUid===authUid&&x.driverId===String(driverId))?activeLock:undefined,undefined,false);
  if(!ownedTx.committed)throw Error('A different run is still active.');const verifiedActive=(await marshalGateRef.child('activeLock').once('value')).val();if(!verifiedActive||verifiedActive.runId!==confirmedLock.runId||verifiedActive.driverId!==String(driverId)||verifiedActive.stageKey!==String(stageIndex))throw new Error('Firebase did not confirm the active marshal stage lock.');try{if(!background)localStorage.setItem(stageLockLocalKey(eventId),JSON.stringify(localStageLock))}catch(e){setMsg('Stage lock is active, but local reservation backup failed: '+e.message,true)}return true}catch(e){try{await ref.transaction(current=>current&&current.runId===confirmedLock.runId&&current.authUid===authUid&&current.marshalSessionId===marshalSessionId&&current.driverId===String(driverId)?null:undefined,undefined,false)}catch(cleanupError){}if(background)return false;localStageLock=null;try{localStorage.removeItem(stageLockLocalKey(eventId))}catch(cleanupError){}alert('Could not register the active marshal stage lock. Timer was not started: '+e.message);return false}}catch(e){alert('Could not acquire the Firebase stage lock. Timer was not started: '+e.message);return false}}
-async function acquireStageLock(driverId,stageIndex){
+function sameRunLock(lock,driverId,stageIndex,runId){
+ return !!runId&&lock?.runId===runId&&lock.eventId===activeEventId()&&
+  lock.stage==='SS'+(Number(stageIndex)+1)&&lock.driverId===String(driverId)&&
+  lock.marshalSessionId===marshalSessionId&&!!auth?.currentUser?.uid&&lock.authUid===auth.currentUser.uid;
+}
+async function acquireStageLock(driverId,stageIndex,fromStart=false){
  if(releasing){setMsg('Release in progress. Wait for Main.',true);return false}
  if(marshalLinkMode){
   let approved;
@@ -1850,7 +1855,17 @@ async function acquireStageLock(driverId,stageIndex){
  if(!reservation||marshalAccessRevoked||!marshalSessionVerified||!auth?.currentUser?.uid){alert('Offline Marshal session is not verified. Reconnect at base before continuing.');return false}
  if(result(String(driverId),Number(stageIndex))){alert('This driver already has a saved result for this SS.');return false}
  const existingLock=localStageLock;
- if(existingLock&&existingLock.eventId===activeEventId()&&existingLock.stage==='SS'+(Number(stageIndex)+1)&&existingLock.runId){alert('Another run is still active on this phone. Finish and save it first.');return false}
+ if(existingLock?.runId){
+  // Only a confirmed false start may reuse a local lock. localVisit already
+  // checked the assignment and the outbox was checked before reaching here.
+  if(fromStart&&existingLock.offline&&existingLock.reservationId===reservation.reservationId&&
+     sameRunLock(existingLock,driverId,stageIndex,existingLock.resetRunId)&&!running&&!pendingRun&&!savingResult){
+   const saved=JSON.parse(localStorage.getItem(stageLockLocalKey(activeEventId()))||'null');
+   if(sameRunLock(saved,driverId,stageIndex,existingLock.runId)&&saved.resetRunId===existingLock.runId&&
+      saved.reservationId===reservation.reservationId&&!localStorage.getItem(activeRunKey)&&!localStorage.getItem(pendingRunKey))return true;
+  }
+  alert('Another run is still active on this phone. Finish and save it first.');return false;
+ }
  const runId='offline-'+(crypto?.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10));
  localStageLock={eventId:activeEventId(),stage:'SS'+(Number(stageIndex)+1),driverId:String(driverId),runId,marshalSessionId,authUid:String(auth.currentUser.uid),reservationId:reservation.reservationId,offline:true};
  try{localStorage.setItem(stageLockLocalKey(activeEventId()),JSON.stringify(localStageLock))}
@@ -2536,7 +2551,7 @@ function render(){
  else if(pendingRun){$('runInfo').textContent=`SS${pendingRun.s+1} · ${data.drivers[pendingRun.id]?.name||'DRIVER'} · PENDING RESULT`;}
  else if(!id){$('runInfo').textContent=drivers.length?`SS${stage+1} · ALL RESULTS SAVED`:'NO DRIVERS';}
  else{$('runInfo').textContent=`SS${stage+1} · ${data.drivers[id]?.name||'DRIVER'} · ${!r?(planBReady()?'READY':'WAITING FOR SS'):r.status==='finish'?'SAVED · '+fmt(r.ms):r.status.toUpperCase()}`;}
- $('start').disabled=blocked||!id||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('stop').disabled=!running||!!pendingRun;$('dnf').disabled=!running||!!pendingRun||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('markDns').disabled=blocked||!id||!!result(id,stage)||!BS28_SCORING.normalizeFormat(data.scoringFormat);const needsStopConfirm=!!(pendingRun&&(pendingRun.requiresStopConfirmation||pendingRun.source==='timer')&&!pendingRun.confirmed);$('resumeRow').classList.toggle('hidden',!(pendingRun&&pendingRun.source==='timer'&&pendingRun.status==='finish'&&!pendingRun.confirmed));$('resumeRun').disabled=!(pendingRun&&pendingRun.source==='timer'&&pendingRun.status==='finish'&&!pendingRun.confirmed);$('confirmStopRow').classList.toggle('hidden',!needsStopConfirm);$('confirmStop').disabled=!needsStopConfirm;const faultRestartVisible=!!(pendingRun&&pendingRun.source==='timer'&&pendingRun.restartEligible&&Number(pendingRun.restartExpiresAt)>Date.now());$('faultRestartRow').classList.toggle('hidden',!faultRestartVisible);$('faultRestartButton').disabled=!faultRestartVisible;if(faultRestartVisible){const seconds=Math.max(0,Math.ceil((pendingRun.restartExpiresAt-Date.now())/1000));$('faultRestartButton').textContent='↻ RETRY SAME RUN ('+seconds+'s)';} $('saveResult').disabled=!pendingRun||savingResult||!BS28_SCORING.normalizeFormat(data.scoringFormat)||((pendingRun.requiresStopConfirmation||pendingRun.source==='timer')&&!pendingRun.confirmed);$('prepareManual').disabled=!!running||!id||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('prepareManual').title=pendingRun?'Update pending finish time for review':'Prepare manual finish time for review';$('prepareManual').setAttribute('aria-label',pendingRun?'Update pending finish time for review':'Prepare manual finish time for review');$('add').disabled=blocked;
+ $('start').disabled=blocked||!id||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('stop').disabled=!running||!!pendingRun;$('dnf').disabled=!running||!!pendingRun||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('markDns').disabled=blocked||!id||!!result(id,stage)||!BS28_SCORING.normalizeFormat(data.scoringFormat);const needsStopConfirm=!!(pendingRun&&(pendingRun.requiresStopConfirmation||pendingRun.source==='timer')&&!pendingRun.confirmed);$('resumeRow').classList.toggle('hidden',!(pendingRun&&pendingRun.source==='timer'&&pendingRun.status==='finish'&&!pendingRun.confirmed));$('resumeRun').disabled=!(pendingRun&&pendingRun.source==='timer'&&pendingRun.status==='finish'&&!pendingRun.confirmed);$('confirmStopRow').classList.toggle('hidden',!needsStopConfirm);$('confirmStop').disabled=!needsStopConfirm;const faultRestartVisible=!!(pendingRun&&pendingRun.source==='timer'&&pendingRun.restartEligible&&Number(pendingRun.restartExpiresAt)>Date.now());$('faultRestartRow').classList.toggle('hidden',!faultRestartVisible);$('faultRestartButton').disabled=!faultRestartVisible;if(faultRestartVisible){const seconds=Math.max(0,Math.ceil((pendingRun.restartExpiresAt-Date.now())/1000));$('faultRestartButton').textContent='↻ FALSE START · RESET TIMER ('+seconds+'s)';} $('saveResult').disabled=!pendingRun||savingResult||!BS28_SCORING.normalizeFormat(data.scoringFormat)||((pendingRun.requiresStopConfirmation||pendingRun.source==='timer')&&!pendingRun.confirmed);$('prepareManual').disabled=!!running||!id||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('prepareManual').title=pendingRun?'Update pending finish time for review':'Prepare manual finish time for review';$('prepareManual').setAttribute('aria-label',pendingRun?'Update pending finish time for review':'Prepare manual finish time for review');$('add').disabled=blocked;
  $('pendingStatus').textContent='';
  $('manualStatusMessage').textContent=pendingRun?`PENDING · ${fmt(pendingRun.ms||0)}`:'';
  $('roster').innerHTML=drivers.map(([id,d])=>{const late=data.lateEntries?.[id];return `<tr><td>${escape(d.num)}</td><td>${escape(d.name)}${late?` <span class="late-entry-badge">LATE ENTRY · SS${Number(late.targetStage)+1}</span>`:''}</td><td><button type="button" class="primary" data-edit-driver="${escape(id)}" data-admin-control>Edit name</button> <button type="button" data-remove="${escape(id)}">Remove</button></td></tr>`}).join('');
@@ -2598,8 +2613,22 @@ function clearPreviousPenaltiesForNewAttempt(id,s){const previous=clone(data.pen
 function syncManualOverrideInputs(){if(!pendingRun)return;$('manualTime').value='';$('manualTime').disabled=false;$('prepareManual').title='Update pending finish time for review';$('prepareManual').setAttribute('aria-label','Update pending finish time for review');}
 async function restartFaultedAttempt(){
  const p=pendingRun;
- if(!p||p.source!=='timer'||!p.restartEligible||!p.restartExpiresAt||Date.now()>p.restartExpiresAt)return alert('The fault-start restart window has expired.');
- if(!confirm('Restart this faulty start for '+(data.drivers[p.id]?.name||'the selected driver')+' on SS'+(Number(p.s)+1)+'? The unsaved attempt and its penalty taps will be cleared. The current stage lock will remain reserved by this marshal. You must press START again.'))return;
+ if(!p||p.source!=='timer'||!p.restartEligible||!p.restartExpiresAt||Date.now()>p.restartExpiresAt)return alert('The false-start reset window has expired.');
+ if(savingResult||bs28Starting||bs28Submitting)return;
+ if(marshalLinkMode&&(!sameRunLock(localStageLock,p.id,p.s,p.stageLockRunId)||marshalAccessRevoked||expiredMarshal()||result(p.id,p.s)))
+  return alert('Run or marshal changed. Review the current run before resetting.');
+ if(!confirm('Reset the timer for '+(data.drivers[p.id]?.name||'the selected driver')+' on SS'+(Number(p.s)+1)+'? The unsaved attempt and its penalty taps will be cleared. The current stage lock will remain reserved by this marshal. You must press START again.'))return;
+ if(pendingRun!==p||Date.now()>p.restartExpiresAt)return alert('The false-start reset window has expired.');
+ if(marshalLinkMode&&localStageLock?.offline){
+  try{
+   const key=stageLockLocalKey(activeEventId()),saved=JSON.parse(localStorage.getItem(key)||'null');
+   if(!sameRunLock(saved,p.id,p.s,p.stageLockRunId)||!saved.reservationId||saved.reservationId!==localStageLock.reservationId)
+    return alert('The SS reservation changed. Keep this run for review.');
+   const reset={...localStageLock,resetRunId:p.stageLockRunId};
+   localStorage.setItem(key,JSON.stringify(reset));
+   localStageLock=reset;
+  }catch(e){return alert('Cannot store the reset. Keep this run for review.')}
+ }
  // Fault restart is a local timer operation only. Do not read, acquire, update,
  // or release the Firebase stage lock here. The original marshal keeps the lock.
  if(running){clearInterval(tick);tick=null;running=null;releaseWake()}
@@ -2611,13 +2640,15 @@ async function restartFaultedAttempt(){
   delete data.penalties[id][st];
   recordHistory('penalty taps cleared after confirmed faulty-start restart',id,st,before,null);
   persist();
-  sendOrQueue('penalties/'+id+'/'+st,null);
+  // Marshal taps are local until the result is committed. Never enqueue
+  // a standalone deletion for an abandoned attempt or clear older uploads.
+  if(!marshalLinkMode)sendOrQueue('penalties/'+id+'/'+st,null);
  }
  $('clock').textContent='00:00:00';
  $('manualTime').value='';
  render();
- $('quickPenaltyStatus').textContent='Same-run retry prepared. Stage lock retained. Press START to begin the run again.';
- setMsg('Same-run retry prepared. The stage lock remains reserved by this marshal. The timer has NOT started; press START when ready.');
+ $('quickPenaltyStatus').textContent='False start reset. Stage lock retained. Press START to begin the run again.';
+ setMsg('False start reset. The stage lock remains reserved by this marshal. The timer has NOT started; press START when ready.');
 }
 function setPendingRun(record){if(record.status==='dnf')soundAlarm();const keepActiveTimer=record.source==='timer'&&record.status==='finish'&&!!running;const activeStartAt=running?.startAt;const stoppedAt=Number(record.stoppedAt)||Date.now();const runStartAt=Number(record.startAt)||Number(activeStartAt)||0;if(!keepActiveTimer){try{localStorage.removeItem(activeRunKey)}catch(e){}}if(running&&!keepActiveTimer){clearInterval(tick);tick=null;running=null;releaseWake()}const next={...record,at:record.at||Date.now(),...(runStartAt?{startAt:runStartAt}:{}),...(record.source==='timer'?{stoppedAt,restartEligible:record.restartEligible===true&&runStartAt>0&&stoppedAt-runStartAt<=60000,restartExpiresAt:record.restartEligible===true?stoppedAt+60000:0,requiresStopConfirmation:true,confirmed:false}: {})};if(next.status==='dnf'&&!usesSorrca2024Preset()){next.totalGates=gateTotalForStage(next.s);if(next.gatesCleared===undefined)delete next.gatesCleared}else if(usesSorrca2024Preset()){delete next.gatesCleared;delete next.totalGates}else{delete next.gatesCleared;delete next.totalGates}applySingleGateDnf(next);pendingRun=next;if(pendingRun.restartEligible&&pendingRun.restartExpiresAt>Date.now())setTimeout(()=>{if(pendingRun&&pendingRun.restartExpiresAt&&Date.now()>=pendingRun.restartExpiresAt)render()},Math.max(0,pendingRun.restartExpiresAt-Date.now()+50));localStorage.setItem(pendingRunKey,JSON.stringify(pendingRun));localStorage.setItem(lastClockKey,String(pendingRun.ms||0));$('clock').textContent=fmt(pendingRun.ms||0);render();syncManualOverrideInputs();$('quickPenaltyStatus').textContent=pendingRun.status==='dnf'?'DNF PENDING':'TIME CAPTURED'}
 function prepareRunResult(status,ms){if(!running)return;const active=running,stoppedAt=Date.now(),elapsedBeforeStop=stoppedAt-Number(active.startAt||stoppedAt);setPendingRun({id:active.id,s:active.s,status,ms:status==='dnf'?data.cutoffs[active.s]:ms,source:'timer',startAt:active.startAt,stoppedAt,restartEligible:status==='finish'&&elapsedBeforeStop>=0&&elapsedBeforeStop<=60000,restartExpiresAt:status==='finish'&&elapsedBeforeStop>=0&&elapsedBeforeStop<=60000?stoppedAt+60000:0,stageLockRunId:active.stageLockRunId||localStageLock?.runId||null,overwriteAuthorized:!!active.overwriteAuthorized,...(status==='dnf'&&!usesSorrca2024Preset()?{totalGates:gateTotalForStage(active.s)}:{})})}
@@ -2751,7 +2782,7 @@ $('start').onclick=async()=>{
    if(!requireAdmin())return;
    overwriteAuthorized=true;clearPreviousPenaltiesForNewAttempt(id,runStage);
   }
-  if(marshalLinkMode){if(!await acquireStageLock(id,runStage))return;lockAcquired=true;}
+  if(marshalLinkMode){if(!await acquireStageLock(id,runStage,true))return;lockAcquired=!localStageLock?.resetRunId;}
   if(!unchanged())throw Error('Driver, stage or event changed while obtaining the stage lock. Check the selection and press START again.');
   if(usesGroupRotation&&!localStageLock?.offline){
    // Second check after acquiring our stage lock catches competing STARTs on
@@ -2767,6 +2798,12 @@ $('start').onclick=async()=>{
   if(!unchanged())throw Error('Driver, stage or event changed during verification. Check the selection and press START again.');
   $('manualTime').value='';
   localStorage.setItem(selectedDriverKey,id);localStorage.setItem(lastClockKey,'0');
+  if(localStageLock?.resetRunId){
+   if(!sameRunLock(localStageLock,id,runStage,localStageLock.resetRunId))throw Error('False-start lock changed.');
+   const resumed={...localStageLock};delete resumed.resetRunId;
+   localStorage.setItem(stageLockLocalKey(eventId),JSON.stringify(resumed));
+   localStageLock=resumed;
+  }
   running={id,s:runStage,startAt:Date.now(),overwriteAuthorized,stageLockRunId:localStageLock?.runId||null};soundActionCue('start');
   try{localStorage.setItem(activeRunKey,JSON.stringify({...running,eventId:runEventId()}))}catch(e){alert('WARNING: active run could not be saved in browser storage. Refresh/reopen recovery may not be available. '+e.message)}
   acquireWake();$('clock').textContent='00:00:00';tick=setInterval(updateClock,40);render();
