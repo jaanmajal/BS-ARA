@@ -1333,7 +1333,7 @@ body.m17 #raceControlPanel .mTools[open] summary{color:#ffda82}
 body.m17 #raceControlPanel .mSave #saveResult{min-height:58px!important}
 body.m17 #raceControlPanel .mSave #saveResult:disabled{color:#9aaec3;background:#243446}
 }
-</style></head><body class="marshal-view">
+</style><style>body.araMobile:not([data-ara-tab=Timer]) #paperTimer,#paperTimer[hidden],#paperEvent[hidden]{display:none!important}</style></head><body class="marshal-view">
 <header><div class="brand"><img src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER" class="brand-logo"><div><h1>RC CRAWLER</h1><small>MARSHAL RACE CONTROL · POINT &amp; TIME ATTACK SYSTEM · TEC-ARTS CRAWLER</small></div></div><span class="pill" id="status">Local mode</span></header>
 <div id="marshalScoringFormatBanner" class="sync-health" role="status" style="margin:8px 0 12px">FORMAT: NOT SELECTED</div>
 <div id="syncHealth" class="sync-health offline" role="status" aria-live="polite">OFFLINE</div>
@@ -1349,6 +1349,7 @@ body.m17 #raceControlPanel .mSave #saveResult:disabled{color:#9aaec3;background:
 <div class="row fault-restart-row hidden" id="faultRestartRow"><button class="fault-restart-button" id="faultRestartButton" type="button">↻ FALSE START · RESET TIMER (60s)</button><span class="fault-restart-note" id="faultRestartNote">Available for 60 seconds after an accidental early STOP.</span></div>
 <div id="dnfProgressPanel" class="dnf-progress hidden"><strong>DNF RESULT DETAILS</strong><span class="pill" id="dnfProgressTotal">Total gates: 10</span><div class="row" id="dnfGateInputRow"><div><label for="dnfGatesCleared">Gates cleared</label><input id="dnfGatesCleared" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="Gates cleared"></div></div><div id="dnfProgressInfo" class="dnf-progress-info" aria-live="polite">Enter the number of gates cleared before saving DNF.</div></div>
 <div class="row buttons"><button class="primary save-result" id="saveResult" disabled>SAVE RESULT</button><span id="pendingStatus" class="muted">After STOP, check the finish time and penalties with the driver. Confirm the finish time, then select SAVE RESULT.</span></div>
+<div id="paperTimer" hidden></div>
 <div class="row timer-selectors ss-only"><div class="ss-field"><label for="stageSelect">SS</label><select id="stageSelect"></select></div></div>
 <div class="marshal-identity" id="marshalIdentityPanel">
   <div class="marshal-identity-head">
@@ -1369,7 +1370,7 @@ body.m17 #raceControlPanel .mSave #saveResult:disabled{color:#9aaec3;background:
 </div>
 <div class="marshal-control-head"><h2>MARSHAL RACE CONTROL</h2><span class="pill connection-indicator offline" id="connectionIndicator" role="status" title="Not connected to Firebase. Results may remain only on this device.">OFFLINE</span></div>
 
-<div id="araStatus"></div><div style="padding:8px 0"><div role="status" id="directStatus" style="font-size:14px;margin-bottom:6px"></div><button id="directRetry" type="button" style="width:100%;min-height:44px">Reconnect Marshal</button></div>
+<div id="araStatus"></div><div id="paperEvent" hidden></div><div style="padding:8px 0"><div role="status" id="directStatus" style="font-size:14px;margin-bottom:6px"></div><button id="directRetry" type="button" style="width:100%;min-height:44px">Reconnect Marshal</button></div>
 <div id="runInfo" class="muted">Ready</div>
 <div id="bs28CatchupAssignments" class="bs28-catchup-banner" style="display:none" role="status" aria-live="polite"></div>
 <div id="bs28AssignmentNotice" role="status" aria-live="polite" style="display:none;padding:10px 12px;margin:9px 0;border:1px solid #3cbb83;border-radius:10px;background:#113426;color:#d1ffe5;font-weight:700"></div>
@@ -1921,7 +1922,7 @@ async function acknowledgeDurableMarshalResult(driverId,stageIndex,result,server
  if(!marshalLinkMode||!window.BSARA_OFFLINE_STORE||!result)return false;
  const runId=String(result.runId||'');if(!runId)return false;
  const id=[activeEventId(),Number(stageIndex),String(driverId),runId].join('|');
- try{await window.BSARA_OFFLINE_STORE.markAcknowledged(id,{verified:true,serverPath:String(serverPath),serverAt:Date.now()});return true}
+ try{await window.BSARA_OFFLINE_STORE.markAcknowledged(id,{verified:true,serverPath:String(serverPath),serverAt:Date.now()});outboxStatus().catch(console.warn);return true}
  catch(e){setMsg('Firebase has the result, but the IndexedDB receipt could not be updated. The local copy is retained: '+e.message,true);return false}
 }
 function stableStringify(value){if(value===undefined)return 'null';if(value===null||typeof value!=='object')return JSON.stringify(value);if(Array.isArray(value))return '['+value.map(stableStringify).join(',')+']';return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+stableStringify(value[k])).join(',')+'}'}
@@ -2216,6 +2217,49 @@ async function processVisit(){
  }finally{verifyingVisit=false;render();showVisit()}
 }
 setInterval(()=>{if(visitTarget)processVisit().catch(console.warn)},400);
+// Read-only paper fallback. Never derive acknowledgements from network status.
+function paperPending(event,si,rows,quote,duration,open){
+ if(!rows.length)return ''
+ const cards=rows.map(({driver,group,marshal,status,ms,gates,total,taps,conflict,order})=>{
+  const dns=status==='dns'
+  const time=dns?'—':duration(ms)+(status==='dnf'?' cutoff':'')
+  const gateText=dns?'—':(gates==null?'N/A':gates+' / '+total)
+  return '<div style="padding:13px 0;border-top:1px solid #40516a">'+
+   '<div style="color:'+(conflict?'#ffa29f':'#ffcf71')+';font-size:13px;font-weight:750">'+(conflict?'CONFLICT · CHECK WITH MAIN':'PENDING SYNC')+(order>0?' · ORDER '+order:'')+'</div>'+
+   '<div style="font-weight:800;font-size:18px;margin:5px 0">'+quote(driver)+'</div>'+
+   '<div>'+quote([group?'Group '+group:'',marshal].filter(Boolean).join(' · '))+'</div>'+
+   '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px;padding:9px 0;font-variant-numeric:tabular-nums;color:#fff"><b>'+quote(status.toUpperCase())+'</b><b>'+quote(time)+'</b></div>'+
+   '<div>Gates &nbsp; '+quote(gateText)+'</div>'+
+   (dns?'':taps.length?taps.map(t=>'<div style="display:flex;justify-content:space-between;gap:8px;margin-top:5px"><span>'+quote(t.name)+'</span><b>×'+quote(t.n)+'</b></div>').join(''):'<div>Penalties &nbsp; 0</div>')+'</div>'
+ }).join('')
+ return '<details class="paperPending" '+(open?'open':'')+' style="display:block;margin:12px 0;padding:12px 14px;border:1px solid #926d31;border-radius:14px;background:#111d2d;color:#deebfc;text-align:left;font-size:15px;line-height:1.4;overflow-wrap:anywhere"><summary style="cursor:pointer;color:#ffcf71;font-weight:750;padding:5px 0">Current Stage Results · SS'+(si+1)+' ('+rows.length+')</summary><div style="margin:8px 0 12px">'+quote(event)+'<br>Copy raw time and counts to paper. Check with Main before manual entry.</div>'+cards+'</details>'
+}
+
+function updatePaperB(eid,si,rows,visit){
+ const visible=window.RaceOps?.modeB()||window.RaceOps?.pilot()
+ const selectedRows=visible?rows.filter(x=>x.sessionId===marshalSessionId&&x.reservationId&&
+  !(x.status==='synced'&&x.receipt?.verified===true)):[]
+ const list=selectedRows.map(x=>{
+  const r=x.result,d=data.drivers?.[x.driverId],total=r.totalGates??gateTotalForStage(si)
+  const counts=new Map(),rules=Object.values(data.penaltyRules||{})
+  for(const t of x.penalties||[]){
+   const i=rules.findIndex(rule=>rule&&(t.ruleId?rule.id===t.ruleId:rule.name===t.name))
+   const name=(i>=0?'P'+(i+1)+' · ':'')+(t.name||rules[i]?.name||t.ruleId||'Penalty')
+   counts.set(name,(counts.get(name)||0)+Number(t.count??1))
+  }
+  return {driver:d?'#'+d.num+' '+d.name:x.driverId,group:x.groupId||visit?.groupId,marshal:x.marshalName,
+   status:r.status,ms:r.ms,gates:r.status==='finish'?total:r.gatesCleared,total,
+   taps:Array.from(counts,([name,n])=>({name,n})),conflict:x.status==='conflict',order:(x.order||[]).indexOf(x.driverId)+1}
+ })
+ for(const id of ['paperTimer','paperEvent']){
+  const node=$(id)
+  if(!node)continue
+  const tag=JSON.stringify([eid,si,list])
+  if(node._paper===tag)continue
+  node.innerHTML=paperPending(eid,si,list,escape,formatManualDuration,node.querySelector('details')?.open)
+  node.hidden=!list.length;node._paper=tag
+ }
+}
 async function outboxStatus(){
  if(!marshalLinkMode||!window.BSARA_OFFLINE_STORE)return;
  const serial=++visitRead,eid=activeEventId(),rows=await BSARA_OFFLINE_STORE.listAll(eid);
@@ -2223,6 +2267,7 @@ async function outboxStatus(){
  if(eid!==activeEventId()||si!==Number(stage))return;
  const shown=rows.filter(x=>x.stageIndex===si&&(v?x.reservationId===v.reservationId:x.epoch===String(data.raceResetId||'')));
  if(serial!==visitRead)return;
+ updatePaperB(eid,si,shown,v);
  const prior=checkedVisit;
  checkedVisit=v;
  if((prior?.reservationId!==v?.reservationId)&&!running&&!pendingRun)render();
@@ -4258,7 +4303,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const tools=el('details','mTools');tools.append(el('summary','','Manual time & alarm'),race.querySelector('.marshal-manual-row'),$('manualStatusMessage'),$('wakeState'));
  race.append(tools);
  const hub=el('section','mHub'),panel=$('marshalConnectionPanel'),link=$('marshalPublicResultsPanel');
- panel.before(hub);hub.append(el('h2','','Event & sync'),$('araStatus'),$('directStatus').parentElement);
+ panel.before(hub);hub.append(el('h2','','Event & sync'),$('araStatus'),$('paperEvent'),$('directStatus').parentElement);
  const edit=el('div','mEdit');hub.prepend(edit);
  const help=el('p','mHelp','Open the event link, save your name, then choose a stage in Timer or draw a group in Groups.');
  hub.prepend(help);
