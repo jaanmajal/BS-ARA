@@ -36,6 +36,15 @@ async function spark(db,actor,p,valid){
   if((await get(desk+'/seq')||0)!==seq)continue;
   const out=BSARA_SPARK_APPLY(state,actor,p);
   if(action==='status'||out.needsCheck)return out;
+  if(action==='releaseMarshal'&&out.unlock){
+   // Plan A uses a per-run lock outside the Plan B registry. Never delete a newer run.
+   const ref=db.ref('stageLocks/'+id+'/'+ss);
+   const tx=await ref.transaction(l=>valid()&&same(l,out.unlock)?null:undefined,undefined,false);
+   if(!tx.committed)fail('Run changed. Refresh before retrying.');
+   await db.ref('marshalSessions/'+id+'/'+p.owner+'/activeLock').transaction(l=>
+    l?.runId===p.assignment&&l.stageName===ss&&l.marshalSessionId===p.ownerSession?null:undefined,undefined,false);
+   return {released:true};
+  }
   const patch={},reg=state.marshalStageReservations[id],old=before.marshalStageReservations[id],prior=before.raceOperations[id];
   if(out.conflict&&!prior.review[p.conflictKey])patch[desk+'/alerts/'+ss+'/'+p.conflictKey]=true;
   if(action==='resolve')patch[desk+'/alerts/'+prior.review[p.key].stage+'/'+p.key]=null;
@@ -55,7 +64,7 @@ async function spark(db,actor,p,valid){
     patch[prefix+'/lastSync']=v.lastSync;
    }else{
     patch[prefix]=v?{...v,roster:v.order.map((driver,index)=>({driver,index})),stageKey:String(v.stageIndex),ss,positions:Object.fromEntries(v.order.map((d,index)=>[d,String(index)]))}:null;
-    if(prev&&!v){
+    if(prev&&!v&&action!=='releaseMarshal'){
      patch[desk+'/completed/'+prev.reservationId]={ss,proof:prev.order.map((driver,index)=>({index,driver,run:e.results[driver][prev.stageIndex].runId}))};
     }
    }

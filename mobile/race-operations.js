@@ -12,7 +12,7 @@ panel.setAttribute('aria-label','Race operation mode');
 const title=el('strong','RACE OPERATION MODE',panel),msg=el('p','Connect to Firebase to verify mode.',panel);
 const controls=el('div','',panel),info=el('p','',panel),details=el('div','',panel);
 info.setAttribute('role','status');
-let busy=false;
+let busy=false,releases;
 function button(parent,label,fn){
  const b=el('button',label,parent);b.type='button';
  b.onclick=async()=>{
@@ -55,6 +55,7 @@ function observe(){
  if(event!==id||watch&&(!host.app||!host.auth?.currentUser||watch.root.toString()!==host.app.database().ref().toString())){
   if(watch)watch.off('value',sub);
   event=id;watch=null;loaded=false;details.replaceChildren();info.textContent='';
+  if(!phone)releases.replaceChildren();
   state=JSON.parse(localStorage.getItem(cache(id))||'null')||{mode:'A',version:0};
  }
  if(host.app&&host.online&&host.auth?.currentUser&&host.dbRef?.key===id&&!watch){
@@ -133,6 +134,50 @@ async function backup(){
  for(const v of runs)if(v.reservationId)audits[v.reservationId]=await auditFor(v);
  const a=el('a','');a.href=URL.createObjectURL(new Blob([JSON.stringify({event:id,runs,audits})],{type:'application/json'}));
  a.download=id+'-marshal-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+async function releaseMarshal(id,ss,item,mode,check,notice){
+ const owner=item.authUid,ownerSession=item.sessionId||item.marshalSessionId;
+ const assignment=mode==='B'?item.reservationId:item.runId;
+ check();
+ if(!owner||!ownerSession||!assignment||!host.controlSessionOwner)throw Error('Refresh Main first.');
+ if(!confirm('Release '+(item.name||item.marshalName||'marshal')+' from '+ss+'? Keep the original order, results and links. Keep the phone online and idle.'))return false;
+ const nonce=crypto.randomUUID(),db=host.app.database();
+ const ref=db.ref('marshalSessions/'+id+'/'+owner+'/releaseRequest');
+ const epoch=String(host.data.raceResetId||'');
+ const started=Date.now();
+ notice.textContent='Checking '+ss+' with the original phone…';
+ try{
+  check();await ref.set({ss,nonce,assignment,session:ownerSession,mode,epoch,status:'waiting',at:{'.sv':'timestamp'}});
+  const status=await new Promise((resolve,reject)=>{
+   const stop=()=>{clearTimeout(timer);ref.off('value',read)};
+   const read=s=>{const q=s.val();if(q?.nonce!==nonce||q.status!=='waiting'){stop();resolve(q?.nonce===nonce?q.status:'changed')}};
+   const timer=setTimeout(()=>{stop();resolve('timeout')},20000);
+   ref.on('value',read,e=>{stop();reject(e)});
+  });
+  check();
+  if(status!=='ready'||Date.now()-started>22000)throw Error(status==='busy'?'Finish timing and sync on the original phone first.':'No confirmation. Open the updated Marshal app online and retry.');
+  await request('releaseMarshal',{stage:ss,owner,ownerSession,assignment,nonce});
+  notice.textContent=ss+' released. Links, results and draw kept.';return true;
+ }finally{
+  ref.transaction(q=>q?.nonce===nonce?null:undefined,undefined,false).catch(console.warn);
+ }
+}
+async function listReleases(box){
+ const id=host.activeEventId(),out=await request('status');
+ if(id!==host.activeEventId())return;
+ box.replaceChildren();
+ const mode=out.state.mode,items=mode==='B'?out.visits.map(v=>[v.ss,v]):Object.entries(out.locks);
+ if(!items.length)el('p',mode==='A'?'Plan A · No run locked. Marshals can switch freely.':'Plan B · No active reservations.',box);
+ for(const [ss,v] of items){
+  const card=el('div','',box),notice=el('p','',card);
+  const check=()=>{if(id!==host.activeEventId()||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave||!host.connectedToServer)throw Error('Check event and connection first.')};
+  notice.textContent=[ss,v.groupId,v.name||v.marshalName].filter(Boolean).join(' · ');
+  if(mode==='B'&&!v.remaining.length){el('p','Verify completed results in Recovery.',card);continue}
+  const btn=button(card,'Release Marshal · '+ss,async()=>{
+   try{if(await releaseMarshal(id,ss,v,mode,check,notice))btn.hidden=true}
+   catch(e){notice.textContent=ss+' · '+e.message}
+  });
+ }
 }
 async function inspect(){
  const id=host.activeEventId(),out=await request('status');
@@ -262,6 +307,10 @@ if(phone){
    state=out.state;paint();await inspect();
   }).dataset.mode=mode;
  }
+ releases=el('div','',panel);
+ button(controls,'Release Marshal',async()=>{
+  releases.replaceChildren();await listReleases(releases);
+ });
  button(controls,'Emergency Marshal Recovery',inspect);
 }
 window.addEventListener('load',()=>{

@@ -100,6 +100,24 @@ function apply(root,auth,p,now=Date.now()){
   const next=R.release(reg,v);check(next,'Reservation changed');
   root.marshalStageReservations[id]=next;archive[v.reservationId]={...v,closedAt:now,reason};
  }
+ if(p.action==='releaseMarshal'){
+  const owner=key(p.owner),ack=sessions[owner]?.releaseRequest;
+  check(admin&&!ctl.runActive&&!blocked(ss)&&valid(owner,p.ownerSession)&&ack?.nonce===key(p.nonce)&&
+    ack.status==='ready'&&ack.ss===ss&&ack.session===p.ownerSession&&ack.assignment===p.assignment&&
+    ack.mode===state.mode&&ack.epoch===epoch,'Phone unavailable or assignment changed');
+  if(state.mode==='A'){
+   const l=locks[ss],marker=sessions[owner].activeLock;
+   check(!v&&l?.eventId===id&&l.stage===ss&&l.authUid===owner&&l.marshalSessionId===p.ownerSession&&l.runId===key(p.assignment)&&
+    (!marker||marker.runId===l.runId)&&(!result(l.driverId)||result(l.driverId).runId===l.runId)&&
+    (result(l.driverId)||!penalties(l.driverId)),'Check run and penalties before release');
+   return {unlock:l};
+  }
+  check(state.mode==='B'&&v?.authUid===owner&&v.sessionId===p.ownerSession&&v.reservationId===p.assignment&&
+   v.epoch===epoch&&!locks[ss]&&!sessionBusy(owner)&&remaining(v).length,'Refresh assignment');
+  close('marshal released');
+  note('release marshal',{ss,owner,reservationId:v.reservationId});
+  return {released:true};
+ }
  if(p.action==='recoverLock'){
   const l=locks[ss],session=sessions[l?.authUid],active=session?.activeLock;
   check(admin&&state.mode==='A'&&!ctl.runActive&&!v&&l?.eventId===id&&l.stage===ss&&l.runId===key(p.runId)&&l.authUid===p.owner&&l.marshalSessionId===p.ownerSession&&p.reason?.trim(),'Refresh the run lock');
