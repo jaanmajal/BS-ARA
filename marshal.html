@@ -4106,6 +4106,7 @@ directStatus();setInterval(()=>{
  else directStatus();
 },2500);
 
+window.bsaraHandoverState=()=>({event:activeEventId(),idle:!running&&!pendingRun&&!savingResult&&!bs28Starting&&!bs28Submitting});
 window.installRaceOps({phone:true,storageKey:key,
  get activeEventId(){return activeEventId},
  get app(){return app},
@@ -4316,4 +4317,4 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('saveMarshalName').addEventListener('click',()=>{if(eventId&&saved()&&phone.matches)tab('Timer')});
  body.classList.add('m17');show();
 });
-</script></body></html>
+</script><script defer src="mobile/plan-c-switch.js"></script></body></html>
