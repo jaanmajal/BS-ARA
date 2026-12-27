@@ -284,6 +284,9 @@ if(phone){
   b.addEventListener('levelchange',update);b.addEventListener('chargingchange',update);update();
  }).catch(()=>{});
 }else{
+ const loadBackup=()=>import('./main-emergency.js?v=300').then(m=>m.installBackup(host)).catch(e=>console.warn('Main backup unavailable',e));
+ if(document.readyState==='complete')loadBackup();
+ else window.addEventListener('load',loadBackup,{once:true});
  for(const mode of ['A','B']){
   button(controls,mode==='A'?'Plan A · Online':'Plan B · Smart Sync',async()=>{
    if(pilot()&&mode==='B'){
