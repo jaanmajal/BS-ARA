@@ -18,6 +18,18 @@ function doPost(e){
     if(review)check(reviewEvents_(props).includes(p.event),'Event access denied');
     const key='event:'+p.event,id=props.getProperty(key);
     check(id||admin&&p.action==='publish','Event not published');
+    if(p.action==='reviewAccess'){
+      check(admin,'Organiser only');
+      check(typeof p.enabled==='boolean' && typeof p.previous==='boolean','Invalid access request');
+      check(!p.enabled || props.getProperty('ACCOUNTANT_UID'),'Accountant setup required');
+      const events=reviewEvents_(props);
+      check(events.includes(p.event)===p.previous,'Access changed. Refresh the registration centre.');
+      const next=events.filter(x=>x!==p.event);
+      if(p.enabled)next.push(p.event);
+      check(next.join(',').length<=9000,'Event access list is full.');
+      props.setProperty('ACCOUNTANT_EVENTS',next.join(','));
+      return out({result:{reviewEnabled:p.enabled}});
+    }
     const file=id&&DriveApp.getFileById(id);
     const state=file?JSON.parse(file.getBlob().getDataAsString()):{entries:[]};
     if(review){
@@ -51,6 +63,7 @@ function doPost(e){
       const {banner,qrPhoto,manual,...summary}=result.c;
       result.c=summary;
       result.summaryOnly=true;
+      if(admin)result.reviewEnabled=reviewEvents_(props).includes(p.event);
     }
     if(p.action==='view' && p.bannerVersion && p.bannerVersion===state.version){
       delete result.c.banner;

@@ -14,7 +14,7 @@ const claims={aud:'bs-ara-v28',iss:'https://securetoken.google.com/bs-ara-v28',e
  firebase:{sign_in_provider:'password'},exp:Date.now()/1000+900,auth_time:1};
 const token='a.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.b';
 const ctx=vm.createContext({
-  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]})},
+  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],setProperty:(k,v)=>props.setProperty(k,v)})},
   ContentService:{MimeType:{},createTextOutput:s=>({setMimeType:()=>JSON.parse(s)})},
   LockService:{getScriptLock:()=>({tryLock:()=>true,hasLock:()=>false})},
   UrlFetchApp:{fetch:(_,x)=>({getResponseCode:()=>JSON.parse(x.payload).idToken===token?200:401,
@@ -65,3 +65,23 @@ for(const scoringFormat of ['classic_bs','modified_bs','gate_bs','pure_time_atta
   }
 }
 console.log('Syntax, review permissions, receipts, payment, roster retry, expiry, rules and 7 live format simulations passed.');
+props['event:other']='private2';
+props.setProperty=(key,value)=>{props[key]=value};
+const access=(enabled,extra={})=>call('',{...admin,action:'reviewAccess',enabled,previous:!enabled,...extra});
+const desk=()=>call('',{...admin,action:'desk',part:'list'}).result;
+const snapshot=JSON.stringify(state);
+assert.equal(desk().reviewEnabled,true);
+assert.ok(access(false,{key:''}).error);
+assert.ok(access('false').error);
+assert.ok(access(true,{event:'other'}).result.reviewEnabled);
+assert.equal(access(false).result.reviewEnabled,false);
+assert.equal(desk().reviewEnabled,false);
+assert.deepEqual(call('events').result,['other']);
+for(const op of ['list','receipt','approve','reject','cash'])deny(op);
+assert.ok(access(false).error);
+assert.equal(access(true).result.reviewEnabled,true);
+assert.equal(desk().reviewEnabled,true);
+assert.equal(call('list').result.name,'Test');
+assert.equal(JSON.stringify(state),snapshot);
+assert.equal(call('',{action:'view'}).result.reviewEnabled,undefined);
+console.log('Organiser-only switch, stale request, revocation, event isolation and public registration checks passed.');

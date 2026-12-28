@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const login=$('login'),desk=$('desk'),events=$('events'),notice=$('notice');
-let token='',timer,rows=[],busy=false,generation=0;
+let token='',timer,accessCheck,rows=[],busy=false,generation=0;
 const previews=new Set();
 function clearRows(){
   for(const url of previews)URL.revokeObjectURL(url);
@@ -10,8 +10,8 @@ function clearRows(){
   $('rows').replaceChildren();
 }
 function logout(){
-  generation++;clearTimeout(timer);clearRows();rows=[];token='';
-  login.reset();events.replaceChildren();$('search').value=$('filter').value='';
+  generation++;clearTimeout(timer);clearInterval(accessCheck);clearRows();rows=[];token='';
+  document.onvisibilitychange=null;login.reset();events.replaceChildren();$('search').value=$('filter').value='';
   $('title').textContent=$('count').textContent=notice.textContent='';
   login.hidden=false;desk.hidden=$('logout').hidden=true;
 }
@@ -25,9 +25,15 @@ async function post(url,body){
   }finally{clearTimeout(timeout)}
 }
 async function request(op,r){
+  const session=token;
   const data=await post(window.BSARA_ENDPOINT,{action:'accountant',event:events.value,op,idToken:token,
     id:r?.id,rev:r?.rev,verified:op==='approve'&&r?.method==='QR'});
-  if(data.error)throw Error(data.error);
+  if(data.error){
+    if(token===session && ['Event access denied','Accountant access denied. Sign in again.'].includes(data.error)){
+      logout();notice.textContent=data.error==='Event access denied'?'Access closed for this event. Contact the organiser.':data.error;
+    }
+    throw Error(data.error);
+  }
   return data.result;
 }
 async function run(fn){
@@ -115,8 +121,24 @@ login.onsubmit=e=>{
     timer=setTimeout(()=>{logout();notice.textContent='Session ended. Sign in again.'},55*60*1000);
     const ids=await request('events');
     if(!active())return;
+    const target=new URLSearchParams(location.search).get('event');
+    if(target&&!ids.includes(target))throw Error('Access closed for this event. Contact the organiser.');
     if(!ids.length)throw Error('No events enabled. Contact the organiser.');
     events.replaceChildren(...ids.map(id=>new Option(id,id)));
+    if(target)events.value=target;
+    const session=generation;
+    async function recheck(){
+      if(busy||document.hidden||session!==generation||desk.hidden)return;
+      const event=events.value;
+      try{
+        const allowed=await request('events');
+        if(session===generation&&event===events.value&&!allowed.includes(event)){
+          logout();notice.textContent='Access closed for this event. Contact the organiser.';
+        }
+      }catch{ /* Each server action independently checks access. */ }
+    }
+    accessCheck=setInterval(recheck,60000);
+    document.onvisibilitychange=recheck;
     login.hidden=true;desk.hidden=$('logout').hidden=false;
     await refresh(active);
   });

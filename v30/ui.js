@@ -589,13 +589,20 @@ function start(root,event,control){
      const groups=control?.approvalGroups?.(r)||[];
      return groups.length?'<label>Late entry · Assign group<select data-late><option value="">Choose group</option>'+groups.map(id=>'<option value="'+esc(id)+'">Group '+esc(id)+'</option>').join('')+'</select></label><small>Joins the end of the current queue. Completed stages require catch-up.</small>':'';
    }
+   const enabled=response.reviewEnabled;
+   const access=demo||typeof enabled!=='boolean'?'':
+     '<section class="cardBox"><div class="space"><h2>Accountant access</h2><b style="color:'+(enabled?'#58e4ae':'#ffce65')+'">'+(enabled?'OPEN':'CLOSED')+'</b></div>'+
+     '<small>BS-ARA Registration · '+esc(event)+'<br>Review entries and payments only. Public registration stays unchanged.</small>'+
+     '<div class="grid"><button type="button" role="switch" aria-label="Accountant access" aria-checked="'+enabled+'" data-do="reviewAccess:'+(enabled?'close':'allow')+'">'+
+     '<span aria-hidden="true" style="display:inline-block;vertical-align:middle;width:34px;padding:3px;border-radius:15px;background:'+(enabled?'#32bb86':'#607083')+'"><span style="display:block;width:14px;height:14px;background:white;border-radius:50%;margin-left:'+(enabled?14:0)+'px"></span></span> '+
+     (enabled?'Close access':'Allow access')+'</button>'+button('copyReview','Copy link')+'</div><small id="accessNote" role="status"></small></section>';
    const entries=rows.filter(r=>r.status!=='held').sort((a,b)=>Number(needsReview(b))-Number(needsReview(a)));
    screen('<small class="eyebrow">'+esc(c.name)+'</small><h1>Registration centre</h1>'+(message?'<p role="status" class="flag">'+esc(message)+'</p>':'')+
    '<div class="stats">'+metric('Pending review',pendingCount)+metric('Approved',confirmed.length)+metric('Checked in',confirmed.filter(r=>r.arrived).length)+metric('Received',money(confirmed.filter(r=>r.paid).length*c.fee))+'</div><small>Online + walk-ins · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
    (demo?'':'<div class="cardBox"><div class="space"><b>Capacity</b><span>'+esc(c.max||'No custom limit')+' '+(c.size>1?'teams':'drivers')+'</span></div>'+button('editSettings','Edit settings')+'</div>')+
    '<div class="'+(walk?'grid':'')+'">'+walk+button('desk','Refresh')+'</div><details><summary>Registration controls & sharing</summary><small>Format & fee locked · '+esc(title())+' · '+fee()+'</small>'+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
    (demo?'':button('share','Share registration')+button('check','Share check-in'))+'<div id="share"></div></details>'+
-   noShowInfo+holdList+'<h2>Entries</h2><input id="entrySearch" type="search" aria-label="Search entries" placeholder="Name, race number or phone">'+
+   access+noShowInfo+holdList+'<h2>Entries</h2><input id="entrySearch" type="search" aria-label="Search entries" placeholder="Name, race number or phone">'+
    '<div class="filters">'+[['all','All'],['pending','Review'],['approved','Approved'],['due','Cash due']].map(([id,label])=>'<button type="button" data-filter="'+id+'">'+label+'</button>').join('')+'</div>'+
    entries.map(r=>'<section class="entryRow"><small>'+esc(r.id)+(r.walkIn&&r.status==='approved'?' · Walk-in':'')+' · '+status(r)+'</small><h2>'+esc(r.name||'Registration')+'</h2>'+
    (r.name?'<p>'+[r.phone,...(r.members||[])].filter(Boolean).map(esc).join(' · ')+'</p><p class="warn">'+payment(r)+'</p>':'')+
@@ -674,6 +681,29 @@ function start(root,event,control){
            return renderDesk(lastList.response,'Last loaded '+new Date(lastList.at).toLocaleTimeString()+' · Refresh for updates');
          }
          return desk();
+       case 'copyReview':{
+         control.assertAccess();
+         const url=new URL('registration.html',location.href);
+         url.searchParams.set('event',event);
+         const note=query('#accessNote');
+         try{
+           await navigator.clipboard.writeText(url.href);
+           note.textContent='Accountant link copied. Access settings unchanged.';
+         }catch{
+           note.textContent='Select and copy the accountant link';
+           const input=document.createElement('input');
+           input.readOnly=true;input.value=url.href;note.append(input);input.focus();input.select();
+         }
+         return;
+       }
+       case 'reviewAccess':{
+         control.assertAccess();
+         const enabled=id==='allow';
+         if(!confirm((enabled?'Allow bsreg@gmail.com to review entries, receipts and payments for ':'Close accountant access for ')+event+'? Public registration stays unchanged.'))return;
+         const result=await api('reviewAccess',{enabled,previous:!enabled});
+         if(result?.reviewEnabled!==enabled)throw Error('Refresh to verify accountant access.');
+         return desk(enabled?'Accountant access opened':'Accountant access closed');
+       }
        case 'desk':return desk();
        case 'gate':case 'open':await api('toggle',{field:action,value:!c[action]});return desk();
        case 'share':case 'check':{
