@@ -148,7 +148,9 @@ body.araMobile #mainDriverRegistration #openCentre{margin:10px 0}
 #race .regBrand b{font:950 italic 19px/1.12 system-ui;letter-spacing:-1px;color:#f5f8ff}
 #race .regBrand b:before{content:"";display:inline-block;width:5px;height:15px;transform:skew(-17deg);margin:0 8px 0 6px;background:#ffd169;box-shadow:-4px 0 #9c7530}
 #race .regBrand small{display:block;font:750 9px/1.4 system-ui;color:#b5c4d6;letter-spacing:.5px;margin:2px 0 0;white-space:nowrap}
-#race .regProgress{flex:0 0 100%;font:600 13px/1.4 system-ui;color:#ffda86;font-variant-numeric:tabular-nums}
-#race .regProgress:empty{display:none}
 #race[data-reading] header [data-do=close]{pointer-events:auto;opacity:1}
 @media(max-width:370px){#race .regBrand small{font-size:8px;letter-spacing:.2px}#race .regBrand{gap:5px}#race header.regTop button{padding:7px 9px;font-size:13px}}
+#race header.regTop .regProgress{display:none!important}
+#race header.regTop{display:grid!important;grid-template-columns:minmax(0,1fr) max-content;align-items:center}
+#race header.regTop button{position:static!important;white-space:nowrap;overflow-wrap:normal;width:auto!important;min-width:max-content;justify-self:end}
+#race header.regTop .regBrand small{white-space:normal;overflow-wrap:normal}

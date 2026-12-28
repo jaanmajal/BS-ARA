@@ -550,11 +550,10 @@ function start(root,event,control){
  async function desk(message=''){
    lastList=null;
    const indicator=query('[data-do="desk"]')||query('[data-do="unlock"]');
-   const label=indicator?.textContent;
-   if(indicator){indicator.disabled=true;indicator.textContent='Loading registrations…'}
+   if(indicator)indicator.disabled=true;
    let response;
    try{response=await api('desk',{part:'list'})}
-   finally{if(indicator){indicator.disabled=false;indicator.textContent=label}}
+   finally{if(indicator)indicator.disabled=false}
    if(!demo)await control.rememberKey(key);
    lastList={at:Date.now(),response};
    renderDesk(response,message);
