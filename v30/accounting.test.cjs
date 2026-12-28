@@ -65,7 +65,8 @@ const ctx=vm.createContext({window,URLSearchParams,URL,AbortController,Blob,atob
     const r=records.find(x=>x.id===p.id);
     let result;
     switch(p.op){
-      case 'events':result=['test','second'];break;
+      case 'events':
+        result=p.watch?{ids:['test','second'],list:{name:'Test race',fee:50,rows:records.map(x=>({...x})),deskVersion:'v2'}}:['test','second'];break;
       case 'list':
         if(failRefresh)throw Error('Offline');
         result={name:'Test race',fee:50,rows:p.event==='test'?records.map(x=>({...x})):[]};break;
@@ -84,6 +85,12 @@ const tap=async el=>{assert.ok(el);assert.ok(!el.disabled);el.onclick();await wa
 (async()=>{
   get('login').onsubmit({preventDefault(){}});await wait();
   assert.equal(get('totalValue').textContent,'RM 50.00');
+  const oldCount=Number(get('alertCount').textContent);
+  get('search').value='xyz';records.push({...entry(200,'Cash'),status:'pending'});
+  await ctx.document.onvisibilitychange();
+  assert.equal(Number(get('alertCount').textContent),oldCount+1);assert.equal(get('search').value,'xyz');
+  await tap(get('bell'));assert.equal(get('search').value,'');assert.match(get('count').textContent,/Review/);
+  records.pop();await tap(get('refresh'));
   await tap(get('due'));assert.equal(get('rows').children.length,1);
   await tap(find(get('rows'),'Record cash received'));assert.ok(get('confirmDialog').open);
   assert.match(get('confirmText').textContent,/50\.00/);

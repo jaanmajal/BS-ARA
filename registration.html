@@ -95,10 +95,16 @@ dialog h2{font-size:21px;margin-bottom:14px}dialog p{margin:8px 0;overflow-wrap:
  .money strong{font-size:16px}#search::placeholder{font-size:14px}
 }
 @media(max-width:365px){.metric strong{font-size:13px}.metric span{font-size:10px}#filters button{font-size:12px}#filters{gap:2px}#refresh span{display:none}#refresh{width:42px}.mark img{width:30px;height:30px}h1{font-size:15px}#logout svg{display:none}#sort{max-width:35%}}
+#bell{margin-left:auto;min-height:44px;color:var(--due);padding:6px;gap:4px}
+#bell span{font-weight:800}#alerts{margin-bottom:14px;display:flex;align-items:center;background:#182534;border-radius:14px;border:1px solid #35475c;gap:4px;padding:4px}
+#seeAlerts{flex:1;text-align:left;justify-content:flex-start;white-space:normal;color:var(--due)}
+#sound{font-size:13px;flex:none}#alerts button{min-height:44px}
+@media(max-width:440px){.top{gap:3px}.mark{gap:5px}.mark img{width:33px;height:33px}#logout{font-size:13px;padding:5px}#logout svg{display:none}}
 </style></head>
 <body>
 <header><div class="top">
 <div class="mark"><img src="logo.png" alt="" width="42" height="42"><h1>BS-ARA REGISTRATION</h1></div>
+<button id="bell" class="quiet" hidden aria-label="Registration alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3zM10 21h4"/></svg><span id="alertCount">0</span></button>
 <button id="logout" class="quiet" hidden>Sign out <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg></button>
 </div></header>
 <main>
@@ -109,6 +115,7 @@ dialog h2{font-size:21px;margin-bottom:14px}dialog p{margin:8px 0;overflow-wrap:
 <button class="primary" disabled>Sign in</button></form>
 <p role="status" id="notice"></p>
 <div id="desk" hidden>
+<div id="alerts"><button class="quiet" id="seeAlerts" aria-live="polite">Checking entries…</button><button class="quiet" id="sound" aria-pressed="false">Sound off</button></div>
 <div class="event">
 <select id="events" aria-label="Choose event"></select>
 <div class="line"><div><div id="eventCode" class="eyebrow"></div><h2 id="title"></h2>
@@ -147,5 +154,5 @@ dialog h2{font-size:21px;margin-bottom:14px}dialog p{margin:8px 0;overflow-wrap:
 <dialog id="summaryDialog" aria-labelledby="summaryTitle"><h2 id="summaryTitle">Payment summary</h2>
 <textarea id="report" readonly aria-label="Copy this summary"></textarea><div class="actions"><button id="closeReport">Close</button></div></dialog>
 </main>
-<script src="firebase-config.js"></script><script src="v30/config.js"></script><script src="v30/accounting.js?v=1"></script><script src="v30/review.js?v=4"></script>
+<script src="firebase-config.js"></script><script src="v30/config.js"></script><script src="v30/accounting.js?v=1"></script><script src="v30/review.js?v=5"></script>
 </body></html>

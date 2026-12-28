@@ -31,3 +31,9 @@ Tap QR received, Cash collected, Cash due or Total received to see the matching 
 Totals use one full event fee per confirmed, chargeable registration, including a team as one entry. Received includes paid QR and collected cash. A submitted receipt alone contributes nothing. Accountant-verified QR awaiting roster sync appears separately until Main confirms the entry. Cash due counts confirmed, unpaid cash entries only. There is no bank feed or partial payment reconciliation. If a write succeeds but the list cannot reload, the portal clears the stale view. Refresh before repeating any action.
 
 Run node v30/accounting.test.cjs for dashboard and payment tests with simulated data.
+
+## Review alerts
+
+Set ORGANISER_ALERT_EMAIL privately in Script Properties. The accountant login is never a mail recipient. Install one time-driven trigger for registrationNotifications every minute. NOTIFY_EVENTS is a comma-separated list of additional event IDs for the organiser summary. Events with portal access enabled are included automatically. The first run at or after 21:00 Malaysia time sends the current event totals once for that date. The queue combines unresolved submissions in a single message per event, retries mail errors and allows 90 seconds for an approval to sync before reporting it. No receipts, contact details or entry tokens are mailed. The portal uses its existing visibility and access checks for updates. Sound is opt-in per session.
+
+Run node v30/alerts.test.cjs for offline queue and summary checks.

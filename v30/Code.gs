@@ -13,6 +13,11 @@ function doPost(e){
       p.initial=false;
       if(p.op==='events'){
         const ids=reviewEvents_(props);
+        if(p.watch===true&&ids.includes(p.event)){
+          const version=props.getProperty('deskVersion:'+p.event)||'';
+          if(p.since===version)return out({result:{ids,version}});
+          p.bundle=true;
+        }
         if(!p.bundle||!ids.length)return out({result:ids});
         p.event=p.event||ids[0];p.op='list';p.initial=true;
       }
@@ -36,6 +41,7 @@ function doPost(e){
       return out({result:{reviewEnabled:p.enabled}});
     }
     const file=id&&DriveApp.getFileById(id);
+    const version=review&&(p.op==='list')?props.getProperty('deskVersion:'+p.event)||'':'';
     const raw=file&&file.getBlob().getDataAsString();
     if(['view','desk','track'].includes(p.action)||review&&['list','receipt'].includes(p.op))lock.releaseLock();
     const state=file?JSON.parse(raw):{entries:[]};
@@ -43,6 +49,7 @@ function doPost(e){
     if(review){
       if(p.op==='sync')return out({result:completeReview_(state,file,p,reviewer,lock)});
       const result=reviewEntry_(state,p,Date.now(),reviewer);
+      if(p.op==='list')result.deskVersion=version;
       if(p.op==='list'&&p.initial){
         const ids=reviewEvents_(props);
         check(ids.includes(p.event),'Event access denied');
@@ -52,7 +59,9 @@ function doPost(e){
         if(!state.mediaFiles&&(state.config.banner||state.config.qrPhoto)){
           try{splitMedia_(state,folder)}catch(_){console.warn('Media separation deferred')}
         }
+        if(p.op==='approve')enqueueReview_(state,p.id,'Roster sync');
         file.setContent(JSON.stringify(state));
+        signalDesk_(props,p.event);
         if(p.op==='approve'){
           try{return out({result:completeReview_(state,file,p,reviewer,lock)})}
           catch(e){
@@ -115,21 +124,18 @@ function doPost(e){
       (before==='held'||before==='revise'||(p.method==='QR'&&!!p.file));
     if(!['view','desk','track'].includes(p.action)){
       if(p.action==='publish'||p.action==='editSettings')splitMedia_(state,folder,p.action==='editSettings'?p.changes:null);
+      if(notify)enqueueReview_(state,result.id,before==='held'?'New registration':'Resubmission');
       const json=JSON.stringify(state);
       if(file) file.setContent(json);
       else props.setProperty(key,folder().createFile('private.json',json,MimeType.PLAIN_TEXT).getId());
+      if(p.action==='submit')lock.releaseLock();
+      if(!['reserve','checkin'].includes(p.action))signalDesk_(props,p.event);
     }
     if(admin&&p.returnDesk&&['editSettings','finish','paid','decline','revise','toggle','walkFinish','absentFinish'].includes(p.action)){
       const desk=route(state,{action:'desk',part:'list'},true,Date.now());
       const {banner,qrPhoto,manual,...summary}=desk.c;
       desk.c=summary;desk.summaryOnly=true;desk.reviewEnabled=reviewEvents_(props).includes(p.event);
       return out({result,desk});
-    }
-    // Only notify after Drive confirms the write. No mail operation holds the event lock.
-    if(notify){
-      lock.releaseLock();
-      try{sendReviewNotice_(props)}
-      catch(_){console.warn('Review email failed for '+p.event+' / '+result.id+'. Check mail authorization and quota.')}
     }
     return out({result});
   }catch(err){return out({error:err.userMessage||'Request failed. Check setup or retry.'})}
@@ -319,24 +325,89 @@ function route(s,p,admin,now,upload){
 }
 
 
-// Run once from the private Apps Script editor to authorize MailApp without sending mail.
-function checkReviewEmail(){
-  const address=reviewRecipient_(PropertiesService.getScriptProperties());
-  if(!address)throw Error('Set REVIEW_EMAIL to one organiser email address in Script Properties.');
-  console.log('Review email configured. Remaining recipients today: '+MailApp.getRemainingDailyQuota());
+// The notification queue is committed in the same private JSON write as the entry.
+// No mail or Firebase calls here. Supersede earlier reviews of the same entry.
+function enqueueReview_(state,id,kind){
+  state.alerts=state.alerts||{};
+  state.alertSequence=(state.alertSequence||0)+1;
+  state.alerts[id]={kind,seq:state.alertSequence,at:Date.now()};
+}
+function signalDesk_(props,event){
+  try{props.setProperty('deskVersion:'+event,Utilities.getUuid())}
+  catch(_){console.warn('Dashboard refresh deferred')}
 }
 function reviewRecipient_(props){
-  const address=(props.getProperty('REVIEW_EMAIL')||'').trim();
-  return /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(address)?address:'';
+  const address=(props.getProperty('ORGANISER_ALERT_EMAIL')||'').trim();
+  return /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(address)&&address.toLowerCase()!=='bsreg@gmail.com'?address:'';
 }
-function sendReviewNotice_(props){
-  const to=reviewRecipient_(props);
-  if(!to)return;
-  MailApp.sendEmail({
-    to,
-    subject:'[BS-ARA] Registration needs review',
-    body:'A registration is ready for review. Open Main Control, select your event and go to Driver Registration > Registration Centre > Load dashboard.\n\nhttps://jaanmajal.github.io/BS-ARA/'
-  });
+function checkReviewEmail(){
+  check(reviewRecipient_(PropertiesService.getScriptProperties()),'Configure ORGANISER_ALERT_EMAIL.');
+  console.log('Organiser configured. Available recipients '+MailApp.getRemainingDailyQuota());
+}
+function moneyAlert_(sen){return 'RM '+(sen/100).toFixed(2)}
+function digest_(rows,fee){
+  const unit=Math.round(Number(fee||0)*100);
+  let qr=0,cash=0,due=0,confirmed=0,pending=0,sync=0;
+  for(const r of rows){
+    if(r.status==='pending')pending++;
+    if(['syncing','walkSync'].includes(r.status))sync++;
+    if(r.status!=='approved')continue;
+    confirmed++;
+    if(r.method==='QR'&&r.paid)qr+=unit;
+    if(r.method==='Cash'){if(r.paid)cash+=unit;else due+=unit}
+  }
+  return ['Current registrations · '+rows.length,'Confirmed · '+confirmed,'Pending review · '+pending,
+    'Awaiting roster sync · '+sync,'','QR received · '+moneyAlert_(qr),'Cash collected · '+moneyAlert_(cash),
+    'Cash due · '+moneyAlert_(due),'Total received · '+moneyAlert_(qr+cash)].join('\n');
+}
+// Install one minute timer in the Apps Script Triggers panel. Owner-only background job.
+function registrationNotifications(){
+  const mutex=LockService.getUserLock();
+  if(!mutex.tryLock(1))return;
+  try{
+    const props=PropertiesService.getScriptProperties(),to=reviewRecipient_(props);
+    if(!to)return;
+    const all=props.getProperties(),now=Date.now(),stamp=Utilities.formatDate(new Date(now),'Asia/Kuching','yyyy-MM-dd HH:mm');
+    const day=stamp.slice(0,10),night=stamp.slice(11)>='21:00';
+    const enabled=reviewEvents_(props);
+    const ids=new Set([...enabled,...(all.NOTIFY_EVENTS||'').split(','),...Object.keys(all).filter(k=>k.startsWith('deskVersion:')).map(k=>k.slice(12))]);
+    for(const event of ids){
+      if(!/^[A-Za-z0-9-]{1,80}$/.test(event)||!all['event:'+event])continue;
+      try{
+        const key='sentAlerts:'+event,version=all['deskVersion:'+event]||'';
+        const memo=JSON.parse(all[key]||'{}');
+        const daily=night&&memo.day!==day&&(enabled.includes(event)||(all.NOTIFY_EVENTS||'').split(',').includes(event));
+        if(!daily&&memo.version===version&&now-memo.checked<900000)continue;
+        const state=JSON.parse(DriveApp.getFileById(all['event:'+event]).getBlob().getDataAsString());
+        const list=reviewEntry_(state,{op:'list'},now);
+        const link='https://jaanmajal.github.io/BS-ARA/registration.html?event='+event;
+        const send=(subject,body)=>{
+          if(MailApp.getRemainingDailyQuota()<1)throw Error('Mail quota');
+          MailApp.sendEmail({to,name:'BS-ARA Registration',subject:'[BS-ARA] '+event+' | '+subject,
+            body:'BS-ARA REGISTRATION\n'+list.name+'\n'+stamp+' MYT\n\n'+body+'\n\n'+
+              (enabled.includes(event)?'Open registration\n'+link:'Registration portal access is closed.')});
+        };
+        if(daily){
+          send('Daily summary · '+day,digest_(list.rows,list.fee));
+          memo.day=day;props.setProperty(key,JSON.stringify(memo));
+        }
+        const lines=[];let waiting=false;
+        for(const r of list.rows){
+          const item=(state.alerts||{})[r.id];
+          if(!item||item.seq<=(memo.seq||0))continue;
+          if(r.status==='syncing'&&r.reviewed&&item.kind==='Roster sync'){
+            if(now-item.at<90000){waiting=true;continue}
+            lines.push(r.id+' · Roster sync incomplete. Check Sync before retrying.');
+          }else if(r.status==='pending'&&item.kind!=='Roster sync'){
+            lines.push(r.id+' · '+item.kind+' · '+r.method+' · '+moneyAlert_(Math.round(Number(list.fee||0)*100))+(r.hasReceipt?' · Receipt uploaded':''));
+          }
+        }
+        if(waiting)continue;
+        if(lines.length)send('Registration needs attention ('+lines.length+')',lines.join('\n')+'\n\nVerify QR payments against the bank record before approval.');
+        props.setProperty(key,JSON.stringify({seq:state.alertSequence||0,version,checked:now,day:memo.day}));
+      }catch(_){console.warn('Notification retry scheduled for '+event)}
+    }
+  }finally{mutex.releaseLock()}
 }
 
 // Registration-only API. No browser-provided role, Drive ID or organiser key.
@@ -443,6 +514,7 @@ function rosterRead_(event){
 }
 // Editor-only, read-only connection check. Never print event contents or tokens.
 function checkRosterConnection(){
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   const event=reviewEvents_(PropertiesService.getScriptProperties())[0];
   check(event,'Enable an event first.');
   rosterRead_(event);
@@ -496,6 +568,7 @@ function completeReview_(state,file,p,uid,lock){
   if(row.status!=='approved'){
     route(fresh,{action:'finish',id:r.id,num},true,Date.now());
     file.setContent(JSON.stringify(fresh));
+    signalDesk_(PropertiesService.getScriptProperties(),p.event);
   }
   check(String(row.num)===num,'Check race number.');
   check(reviewEvents_(PropertiesService.getScriptProperties()).includes(p.event),'Event access denied');

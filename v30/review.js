@@ -4,12 +4,44 @@ const $=id=>document.getElementById(id);
 const login=$('login'),desk=$('desk'),events=$('events'),notice=$('notice');
 let token='',timer,accessCheck,rows=[],busy=false,generation=0;
 const previews=new Set();
+let version=null,polling=false,audio=null,sound=false;
+function updateBell(){
+  const pending=totals?.count.pending||0,sync=totals?.count.sync||0;
+  $('bell').hidden=!totals;
+  $('alertCount').textContent=String(pending+sync);
+  $('bell').setAttribute('aria-label',(pending+sync)+' registration alerts');
+  $('seeAlerts').textContent=[pending?pending+' to review':'',sync?sync+' awaiting sync':''].filter(Boolean).join(' · ')||'All caught up';
+}
+$('seeAlerts').onclick=$('bell').onclick=()=>{
+  if(!totals||modal.open||report.open)return;
+  resetFilters();filter=totals.count.pending?'pending':totals.count.sync?'sync':'all';
+  render();$('filters').scrollIntoView?.({block:'start'});
+};
+function chime(){
+  if(!sound||!audio)return;
+  try{
+    const tone=audio.createOscillator(),volume=audio.createGain(),t=audio.currentTime;
+    tone.frequency.value=740;volume.gain.setValueAtTime(.06,t);
+    volume.gain.exponentialRampToValueAtTime(.001,t+.25);
+    tone.connect(volume);volume.connect(audio.destination);tone.start();tone.stop(t+.26);
+  }catch{}
+}
+$('sound').onclick=async()=>{
+  const session=generation;
+  try{
+    if(!sound){audio=audio||new (window.AudioContext||window.webkitAudioContext)();await audio.resume()}
+    if(session!==generation)return;
+    sound=!sound;$('sound').textContent=sound?'Sound on':'Sound off';
+    $('sound').setAttribute('aria-pressed',String(sound));chime();
+  }catch{showNotice('Sound unavailable on this device.')}
+};
 function clearRows(){
   for(const url of previews)URL.revokeObjectURL(url);
   previews.clear();
   $('rows').replaceChildren();
 }
 function logout(){
+  sound=false;audio?.close();audio=null;$('sound').textContent='Sound off';$('sound').setAttribute('aria-pressed','false');
   generation++;clearTimeout(timer);clearInterval(accessCheck);clearEvent();resetFilters();token='';
   document.onvisibilitychange=null;login.reset();events.replaceChildren();
   $('title').textContent=$('count').textContent=notice.textContent='';
@@ -26,7 +58,7 @@ async function post(url,body){
 }
 async function request(op,r,initial=false){
   const session=token;
-  const data=await post(window.BSARA_ENDPOINT,{action:'accountant',event:initial?new URLSearchParams(location.search).get('event'):events.value,op,idToken:token,bundle:initial||op!=='events',
+  const data=await post(window.BSARA_ENDPOINT,{action:'accountant',event:initial?new URLSearchParams(location.search).get('event'):events.value,op,idToken:token,watch:op==='events'&&!initial,since:version,bundle:initial||op!=='events',
     id:r?.id,rev:r?.rev,verified:op==='approve'&&r?.method==='QR'});
   if(data.error){
     if(token===session && ['Event access denied','Accountant access denied. Sign in again.'].includes(data.error)){
@@ -55,7 +87,7 @@ const P=RegistrationPayments;
 let autoNumber=false,filter='all',totals,eventName='',asOf='',pendingAction=null;
 const modal=$('confirmDialog'),report=$('summaryDialog');
 function clearEvent(){
-  clearRows();rows=[];totals=null;eventName=asOf='';
+  clearRows();rows=[];totals=null;version=null;updateBell();eventName=asOf='';
   $('results').hidden=true;
   for(const key of ['title','fee','updated','totalValue','expected','exceptions','eventCode','count','filters'])$(key).replaceChildren();
   for(const key of ['qr','cash','due']){
@@ -221,6 +253,7 @@ async function refresh(active,provided){
   const result=provided||await request('list');
   if(!active()||events.value!==event)return;
   const next=P.calculate(result.rows,result.fee);
+  version=result.deskVersion??null;
   autoNumber=result.autoNumber===true;rows=result.rows;totals=next;eventName=result.name;
   const now=new Date();
   const stamp=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kuala_Lumpur'})+' MYT';
@@ -229,7 +262,7 @@ async function refresh(active,provided){
   $('title').textContent=eventName;
   $('eventCode').textContent=events.hidden?event:'';
   $('fee').textContent=next.unit?P.money(next.unit)+' per entry':'Free entry';
-  paintSummary();render();$('results').hidden=false;
+  paintSummary();updateBell();render();$('results').hidden=false;
 }
 login.onsubmit=e=>{
   e.preventDefault();
@@ -254,14 +287,27 @@ login.onsubmit=e=>{
     events.hidden=ids.length===1;
     const session=generation;
     async function recheck(){
-      if(busy||document.hidden||session!==generation||desk.hidden)return;
+      if(polling||busy||document.hidden||session!==generation||desk.hidden)return;
+      polling=true;const previous=rows;
       const event=events.value;
       try{
-        const allowed=await request('events');
+        const delta=await request('events');
+        const allowed=delta.ids||delta;
         if(session===generation&&event===events.value&&!allowed.includes(event)){
           logout();notice.textContent='Access closed for this event. Contact the organiser.';
         }
-      }catch{ /* Each server action independently checks access. */ }
+        if(!delta.list&&session===generation&&!busy)updateBell();
+        if(session!==generation||event!==events.value||!delta.list||previous!==rows||busy||document.hidden)return;
+        if(modal.open||report.open||previews.size){
+          $('seeAlerts').textContent='Entries updated · Refresh after reviewing';return;
+        }
+        const actionable=r=>r.status==='pending'||r.status==='syncing'&&r.reviewed;
+        const seen=new Set(rows.filter(actionable).map(r=>r.id+'-'+r.rev+'-'+r.status));
+        const arrived=delta.list.rows.some(r=>actionable(r)&&!seen.has(r.id+'-'+r.rev+'-'+r.status));
+        await refresh(()=>generation===session,delta.list);
+        if(arrived&&generation===session)chime();
+      }catch{if(session===generation&&!desk.hidden)$('seeAlerts').textContent='Check connection · Alerts paused'}
+      finally{polling=false}
     }
     accessCheck=setInterval(recheck,60000);
     document.onvisibilitychange=recheck;
