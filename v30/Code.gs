@@ -289,24 +289,27 @@ function route(s,p,admin,now,upload){
     const pkg=p.package;
     check(pkg&&pkg.format==='BSARA-PLAN-C-RECONCILIATION'&&pkg.schema===1&&pkg.eventId===p.event,'Invalid or different-event reconciliation package.');
     check(typeof pkg.reconciliationId==='string'&&/^REC-[A-Za-z0-9_-]{16,80}$/.test(pkg.reconciliationId),'Invalid reconciliation ID.');
+    check(typeof pkg.contentHash==='string'&&/^[a-f0-9]{64}$/i.test(pkg.contentHash),'Invalid reconciliation checksum.');
     s.reconciliations=s.reconciliations||{};
     if(s.reconciliations[pkg.reconciliationId])return {alreadyImported:true,summary:s.reconciliations[pkg.reconciliationId]};
     const roster=pkg.roster||{},registrations=pkg.registrations||[],payments=pkg.payments||[],attendance=pkg.attendance||[];
-    check(Array.isArray(registrations)&&Array.isArray(payments)&&Array.isArray(attendance),'Incomplete reconciliation data.');
+    check(Array.isArray(registrations)&&Array.isArray(payments)&&Array.isArray(attendance)&&Array.isArray(pkg.localWalkins||[]),'Incomplete reconciliation data.');
     const byDriver=Object.fromEntries(registrations.map(r=>[r.driverId,r]));
+    check(Object.keys(byDriver).length===registrations.length,'Duplicate registration driver IDs.');
     const byRegistration=new Map(s.entries.map(r=>[r.id,r]));
     const added=[],updated=[];
     for(const r of (pkg.localWalkins||[])){
-      if(!r||!String(r.registrationId||'').startsWith('LOCAL-'))continue;
+      check(r&&String(r.registrationId||'').startsWith('LOCAL-')&&r.source==='Local','Invalid local walk-in record.');
       if(byRegistration.has(r.registrationId))continue;
       const d=roster[r.driverId];
-      check(d&&String(d.num||'')&&String(d.name||''),'Local walk-in is missing its roster details.');
+      check(d&&String(d.num||'')&&String(d.name||'')&&/^\d+$/.test(String(d.num)),'Local walk-in is missing valid roster details.');
       check(!s.entries.some(x=>String(x.num)===String(d.num)),'Race number conflict for local walk-in #'+d.num+'. Resolve manually.');
       const memberMap=d.members||{},members=Object.keys(memberMap).sort((a,b)=>Number(a.slice(1))-Number(b.slice(1))).map(k=>memberMap[k]).filter(Boolean);
       const memberAttendance=attendance.filter(a=>a.driverId===r.driverId).map(a=>({memberIndex:a.memberIndex,checkedInAt:a.checkedInAt}));
       const late=(pkg.lateEntries||{})[r.driverId],exhibition=(pkg.exhibition||{})[r.driverId];
       const entry={id:r.registrationId,token:Utilities.getUuid(),name:String(d.name),phone:String(r.phone||''),members,
         method:String(r.method||'Cash'),status:'approved',rev:1,num:String(d.num),paid:['paid','free'].includes(r.paymentStatus),
+        paymentPending:r.paymentStatus==='pending',paymentDue:r.paymentStatus==='due',
         arrived:memberAttendance.length>0,memberAttendance,walkIn:true,localPlanC:true,
         lateEntryMode:late?'catchup':exhibition?'exhibition':'standard',exhibition:!!exhibition};
       s.entries.push(entry);byRegistration.set(entry.id,entry);added.push(entry.id);
@@ -315,25 +318,39 @@ function route(s,p,admin,now,upload){
       const entry=r.registrationId?byRegistration.get(r.registrationId):null;
       if(!entry)continue;
       if(r.source==='LocalOverride'&&r.phone)entry.phone=String(r.phone);
+      entry.paymentPending=r.paymentStatus==='pending';
+      entry.paymentDue=r.paymentStatus==='due';
       const marks=attendance.filter(a=>a.driverId===r.driverId);
       if(marks.length){entry.arrived=true;entry.memberAttendance=marks.map(a=>({memberIndex:a.memberIndex,checkedInAt:a.checkedInAt}));}
       const late=(pkg.lateEntries||{})[r.driverId],exhibition=(pkg.exhibition||{})[r.driverId];
-      if(late)entry.lateEntryMode='catchup';
+      if(late){entry.lateEntryMode='catchup';entry.catchupRequiredStages=late.requiredStages||[];entry.catchupMissedStages=late.missedStages||[];entry.catchupOverallEligible=!!late.overallEligible;}
       if(exhibition){entry.lateEntryMode='exhibition';entry.exhibition=true;}
       updated.push(entry.id);
     }
-    const paymentIds=new Set();
+    const paymentIds=new Set(),seenPayments=new Set();
     for(const pay of payments){
-      if(!pay||pay.recordedBy==='Main Registration'||!['received','verified'].includes(pay.status))continue;
-      const r=byDriver[pay.driverId],entry=r?.registrationId?byRegistration.get(r.registrationId):null;
+      if(!pay||pay.recordedBy==='Main Registration')continue;
+      check(typeof pay.paymentId==='string'&&pay.paymentId.length>0&&!seenPayments.has(pay.paymentId),'Duplicate or invalid payment ID.');
+      seenPayments.add(pay.paymentId);
+      check(byDriver[pay.driverId]&&Number.isSafeInteger(pay.amountCents)&&pay.amountCents>0&&['Cash','QR'].includes(pay.method)&&['pending','received','verified','superseded'].includes(pay.status),'Invalid payment record.');
+      if(pay.method==='QR'&&pay.status==='verified')check(typeof pay.reference==='string'&&pay.reference.trim(),'Verified QR payment requires a bank reference.');
+      const r=byDriver[pay.driverId],entry=r.registrationId?byRegistration.get(r.registrationId):null;
       if(!entry)continue;
       entry.offlinePayments=entry.offlinePayments||[];
       if(entry.offlinePayments.some(x=>x.paymentId===pay.paymentId))continue;
       entry.offlinePayments.push({paymentId:pay.paymentId,amountCents:pay.amountCents,method:pay.method,status:pay.status,reference:pay.reference,recordedAt:pay.recordedAt,recordedBy:pay.recordedBy});
-      entry.paid=true;paymentIds.add(pay.paymentId);
+      if(['received','verified'].includes(pay.status)){entry.paid=true;entry.method=pay.method;entry.paymentPending=false;entry.paymentDue=false;paymentIds.add(pay.paymentId);}
+      else if(pay.status==='pending')entry.paymentPending=true;
+    }
+    const attendanceTickets=new Set();
+    for(const mark of attendance){
+      check(mark&&byDriver[mark.driverId]&&typeof mark.ticket==='string'&&!attendanceTickets.has(mark.ticket),'Invalid or duplicate attendance record.');
+      attendanceTickets.add(mark.ticket);
+      const row=byDriver[mark.driverId],team=Array.isArray(roster[mark.driverId]?.members)&&roster[mark.driverId].members.length>0;
+      check(team?Number.isInteger(mark.memberIndex)&&mark.memberIndex>=0&&mark.memberIndex<roster[mark.driverId].members.length:mark.memberIndex===-1,'Attendance member does not match registration.');
     }
     const summary={added:added.length,updated:updated.length,payments:paymentIds.size,attendance:attendance.length,importedAt:now};
-    s.reconciliations[pkg.reconciliationId]={...summary,contentHash:String(pkg.contentHash||'')};
+    s.reconciliations[pkg.reconciliationId]={...summary,contentHash:pkg.contentHash};
     s.version=(s.version||0)+1;
     return {alreadyImported:false,summary};
   }
