@@ -230,6 +230,7 @@ function route(s,p,admin,now,upload){
   // On-site entries use the same serial, capacity and roster sync as online entries.
   if(a==='walkStart'){
     check(admin,'Organiser only');
+    check(!c.handoverClosed,'Online walk-ins are closed after final laptop handover. Use the laptop Event Day Centre.');
     const name=clean(p.name,80),phone=clean(p.phone,20),method=p.method;
     check(/^\+?[\d -]+$/.test(phone)&&/^\d{8,15}$/.test(phone.replace(/\D/g,'')),'Check WhatsApp number');
     check((c.pay==='Both'?['Cash','QR']:[c.pay]).includes(method),'Check the payment method');
@@ -336,7 +337,7 @@ function route(s,p,admin,now,upload){
     s.version=(s.version||0)+1;
     return {alreadyImported:false,summary};
   }
-  if(a==='toggle'){check(admin,'Organiser only');if(p.field==='open'&&p.value===true)check(!c.handoverClosed,'Online registration is permanently closed after laptop handover.');c[p.field==='gate'?'gate':'open']=!!p.value;return true}
+  if(a==='toggle'){check(admin,'Organiser only');if(c.handoverClosed&&p.value===true)check(false,'Main registration and check-in are closed after final laptop handover.');c[p.field==='gate'?'gate':'open']=!!p.value;return true}
   if(a==='reserve'){
     check(open&&p.version===s.version,'Reload event details');
     check(used<1000,'Online entry limit reached');
