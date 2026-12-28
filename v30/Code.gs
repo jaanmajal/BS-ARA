@@ -361,8 +361,8 @@ function route(s,p,admin,now,upload){
     for(const mark of attendance){
       check(mark&&byDriver[mark.driverId]&&typeof mark.ticket==='string'&&!attendanceTickets.has(mark.ticket),'Invalid or duplicate attendance record.');
       attendanceTickets.add(mark.ticket);
-      const row=byDriver[mark.driverId],team=Array.isArray(roster[mark.driverId]?.members)&&roster[mark.driverId].members.length>0;
-      check(team?Number.isInteger(mark.memberIndex)&&mark.memberIndex>=0&&mark.memberIndex<roster[mark.driverId].members.length:mark.memberIndex===-1,'Attendance member does not match registration.');
+      const row=byDriver[mark.driverId],memberMap=roster[mark.driverId]?.members||{},memberCount=Array.isArray(memberMap)?memberMap.length:Object.keys(memberMap).length,team=memberCount>0;
+      check(team?Number.isInteger(mark.memberIndex)&&mark.memberIndex>=0&&mark.memberIndex<memberCount:mark.memberIndex===-1,'Attendance member does not match registration.');
     }
     const summary={added:added.length,updated:updated.length,payments:paymentIds.size,attendance:attendance.length,importedAt:now};
     s.reconciliations[pkg.reconciliationId]={...summary,contentHash:pkg.contentHash};
