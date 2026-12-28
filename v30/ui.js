@@ -615,7 +615,7 @@ function start(root,event,control){
 
  function downloadPlanC47(finalHandover){
    control.assertAccess();
-   const source=structuredClone(control.snapshot());
+   control.snapshot();const source=structuredClone(control.exportRaceSnapshot47());
    if(!source||!source.drivers)throw Error('Refresh Main Control before exporting.');
    if(source.groupRotationV28?.enabled||Object.values(source.results||{}).some(v=>Object.keys(v||{}).length))
      throw Error('Export to Plan C before Main group draw or race activity. Use laptop for the official draw.');
