@@ -1,0 +1,933 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>BS-ARA / PLAN C HYBRID • Internet QR 4.5.1</title>
+<style>
+*{box-sizing:border-box}body{background:#0b111c;color:#f2f6fc;font:16px/1.45 system-ui;margin:0}main,header{margin:auto;max-width:1060px;padding:18px}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #28364a}b.logo{font:italic 900 23px Arial}em,small{color:#ffb35a;font-weight:750;letter-spacing:1px}h1,h2,p{margin:6px 0 14px}h1{font-size:clamp(24px,4vw,38px)}p{color:#b9c9df}section,details{padding:18px;background:#151f30;border:1px solid #2a3a51;border-radius:19px;margin:12px 0}button,select,input{font:inherit;color:inherit;border:1px solid #425571;background:#22314a;border-radius:12px;padding:12px;width:100%;margin:5px 0;min-height:48px}button,summary{font-weight:750;cursor:pointer}button:hover{border-color:white}.go{background:#ffa448;color:#180f06}.stop{background:#c13849}.ok{color:#61e4bb}.row{display:flex;gap:10px;align-items:center}.row>*{min-width:0;flex:1}canvas{width:100%;max-width:275px;image-rendering:pixelated;border-radius:10px}#clock{text-align:center;font:bold clamp(36px,11vw,60px) monospace;padding:14px 0}#note{position:sticky;top:0;background:#653617;color:white;z-index:4;padding:12px;white-space:pre-line}#note:empty{display:none}table{width:100%;border-collapse:collapse;text-align:left}td,th{border-bottom:1px solid #36465f;padding:10px;white-space:nowrap}th{font-size:13px;color:#a8bedc}section{overflow:auto}body.phone main{max-width:520px}button:disabled{opacity:.5}summary{padding:6px} @media(min-width:800px){.grid{display:grid;grid-template-columns:305px 1fr;gap:18px}.grid>*{min-width:0}}@media print{header,.hide,button,details{display:none}body,section,th{background:white;color:black}section{overflow:visible}table{font-size:10px}td,th{padding:3px}}
+.hero{display:block;max-height:320px;object-fit:contain;width:100%;border-radius:16px;background:#101a2b;margin-bottom:16px}
+.actions{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(156px,1fr))}
+.actions button{margin:0;font-size:15px}.grid>section{align-self:start}#winner{font-size:clamp(20px,3vw,30px);color:#ffcb69;overflow-wrap:anywhere}.grid>div{min-width:0}
+#pool{max-height:240px;overflow:auto}#pool label{display:flex;gap:10px;align-items:center;min-height:38px}#pool input{width:19px;min-height:19px}
+@media print{.grid{display:block}#log{display:none}}
+body.phone .go,body.phone .stop{font-weight:850;min-height:60px;font-size:19px}
+body.phone .row button{min-width:48px}
+body.phone input.roster{min-height:20px;vertical-align:middle;margin-right:12px}
+body.phone label:has(.roster){display:block;padding:10px 0;border-bottom:1px solid #34455b}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}.choices section{display:flex;flex-direction:column}.choices button{margin-top:auto}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.metrics div{padding:10px;background:#0a1424;font-size:12px;border-radius:10px}.metrics b{display:block;font-size:24px;color:#80ebc1}.warning{color:#ffbb80}#jobView{padding:12px 0}#ranking{overflow:auto}body.phone header{position:sticky;top:0;background:#0b111c;z-index:3}body.phone #clock{font:800 clamp(40px,12vw,62px)/1.18 system-ui;font-variant-numeric:tabular-nums;color:#ffda82;letter-spacing:-.035em}
+.timerFace{padding:12px 6px;text-align:center;background:#0a1424;border-radius:14px;margin:14px 0}
+body.phone main{padding:12px}body.phone section{padding:14px}body.phone .go{background:#53dfb0;color:#04271f}body.phone .stop{background:#dc3548;color:white}
+body.phone .row{align-items:center}body.phone .row button{padding:8px 4px}body.phone h2{overflow-wrap:anywhere}
+#preview{scroll-margin:12px}.metrics{overflow-wrap:anywhere}
+@media(max-width:520px){.metrics{grid-template-columns:1fr 1fr}.grid section{min-width:0}header{padding:14px}}
+body.phone #shell{letter-spacing:0;color:#b6c8df}
+.manualGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.paperCheck{display:flex;align-items:flex-start;gap:10px;margin:12px 0}.paperCheck input{width:20px;min-height:20px;margin:0;flex:none}
+#manualPanel{margin:14px 0}#paperMessage{color:#ffc84a;min-height:1.5em}#paperPrint{display:none}
+@media print{
+ body.paper-print{background:white;color:#111;font:11pt Arial,sans-serif}
+ body.paper-print>*:not(#paperPrint){display:none!important}
+ body.paper-print #paperPrint{display:block!important;margin:0}
+ #paperPrint h1{font-size:18pt}#paperPrint h2{font-size:13pt}
+ #paperPrint table{width:100%;border-collapse:collapse;table-layout:auto;color:#111}
+ #paperPrint th,#paperPrint td{border:1px solid #222;padding:5px;color:#111;font-size:10pt;text-align:left}
+ #paperPrint td{height:32px}#paperPrint tr{break-inside:avoid}
+ #paperPrint thead{display:table-header-group}
+}
+body.phone{--gold:#ffca53;background:#09121d;color:#f3f7ff;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.phone header,.phone #note,.phone nav{flex:none;width:100%;max-width:none;background:#0c1725}
+.phone header{padding:10px 14px;gap:6px}
+.phone .brand{display:flex;align-items:center;gap:8px;line-height:1.05}
+.phone .brand img{width:32px;border-radius:8px}
+.phone .brand b{font:italic 950 20px Arial;letter-spacing:-1px}
+.phone .brand small{display:block;font-size:10px;letter-spacing:1px}
+.phone small,.phone label{color:#adbed3;font-size:12px;font-weight:750;letter-spacing:.8px}
+.phone #baseStatus{text-align:right;font-size:11px;font-weight:800;color:var(--gold);overflow-wrap:anywhere}
+.phone #baseStatus span{display:block;font-size:12px;color:#d8e2f2}
+.phone #baseStatus b{color:#74ecb0}
+.phone #note{position:static;max-height:15vh;overflow:auto;font-size:13px;padding:7px 14px;color:#ffdb8d;background:#28241d;overflow-wrap:anywhere}
+body.phone main{flex:1;overflow:auto;overscroll-behavior:contain;width:100%;margin:0 auto;padding:12px 14px 24px}
+.phone section,.phone details{background:#101e30;border:1px solid #2c4059;border-radius:15px;margin:10px 0}
+.phone h2{font-size:20px;line-height:1.25;margin:6px 0 12px}
+.phone select,.phone input{font-size:16px;font-weight:650;background:#101c2b;margin:5px 0 12px;color:white;padding:10px}
+.phone button{background:#152339;color:#e4edfa;touch-action:manipulation;font-size:16px}
+body.phone .go{background:#61dfab;color:#08251e}
+body.phone .stop{background:#ea4049}
+.phone .timerFace{border:1px solid #2c4059;background:linear-gradient(125deg,#142437,#091421);margin:4px 0 10px;padding:13px 0}
+.phone #clock{color:var(--gold);font:800 clamp(38px,14vw,64px)/1.1 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-1px;padding:8px 0}
+.phone .mini{position:sticky;top:0;padding:6px;background:#142235;display:flex;align-items:center;gap:7px;z-index:2;border:1px solid #425571;border-radius:13px}
+.phone .mini #clock{font-size:clamp(17px,5vw,24px);color:white}
+.phone .mini button{font-size:14px;min-height:44px;margin:0;width:auto;padding:6px;flex:1}
+.phone .mini small{color:var(--gold)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.phone .tiles section{margin:0;padding:10px 7px;overflow-wrap:anywhere}
+.tiles strong{display:block;font-size:13px;text-transform:uppercase}
+.phone .tiles .row{gap:4px}
+body.phone .tiles button{min-width:0;font-size:23px;background:#604928;border-color:#ac8240}
+body.phone .tiles button:last-child{background:#255ca5;border-color:#558cff}
+.tiles b{flex:0 0 auto;font-size:17px;text-align:center;min-width:22px}
+.phone nav{display:flex;border-top:1px solid #2c4059;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.phone nav button{background:none;border:none;margin:0;color:#adbed3;font-size:12px;padding:6px 0}
+.phone nav button[aria-current=true]{background:#302e25;color:var(--gold)}
+.phone nav svg{width:22px;display:block;margin:0 auto 4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.phone .line{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #2c4059;overflow-wrap:anywhere}
+.phone .line small{flex-shrink:0}
+.phone .gold{color:var(--gold)}
+.phone .danger{color:#ff8c90}
+body:not(.phone) header{max-width:1220px}
+.desk{max-width:1220px;display:grid;grid-template-columns:216px minmax(0,1fr);gap:26px;align-items:start}
+.desk aside{display:grid;position:sticky;top:54px;gap:4px;max-height:calc(100vh - 70px);overflow:auto;padding:12px 0}
+.desk aside small{padding:0 12px 12px;color:#9caec6;font-size:11px;letter-spacing:2px}
+.desk button{font-size:15px;min-height:42px}
+.desk aside button{background:none;border-color:transparent;color:#b6c7de;margin:0;text-align:left;padding:11px 9px}
+.desk aside span{font-size:11px;padding-right:12px;opacity:.75}
+.desk aside button:hover{background:#14233a}
+.desk aside button[aria-current=true]{background:#34291e;color:#ffc36f;border-color:#654b2d}
+.desk aside b{float:right;color:#081222;background:#ffc36f;padding:0 6px;border-radius:8px}
+.desk article{min-width:0;overflow-wrap:anywhere}
+.desk h1{font-size:clamp(21px,3vw,32px)}
+.desk h2{font-size:20px}
+.desk section,.desk details,.stats>div{border-radius:14px;background:#101c2c;border:1px solid #293a51}
+.desk .station{max-width:460px;text-align:center;margin:auto}
+.desk canvas{display:block;margin:12px auto 20px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stats>div{padding:14px}
+.stats strong{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.stats small{color:#b7c8df;letter-spacing:.3px}
+.stats>div:first-child strong{color:#ffcb69}
+.stats>div:nth-child(3) strong{color:#70e4bc}
+#visits section{background:#17273d}
+#overviewGroups p{padding:10px 0;border-top:1px solid #293a51;margin:0}
+.desk .row h2{margin:0}
+.desk .row button{max-width:210px}
+.desk [hidden],.phone [hidden]{display:none!important}
+@media(max-width:780px){.desk{display:block;padding:10px}.desk aside{position:static;grid-template-columns:repeat(2,1fr)}.desk aside small{display:none}.desk aside button{font-size:13px;padding:6px}.stats{grid-template-columns:repeat(2,1fr)}}
+@media print{.desk{display:block}.desk .hide,.desk aside{display:none!important}.desk section{background:white;color:black}}
+#hybridTop{display:block;text-align:left;background:#10352e;color:#94efd1;font-size:13px;margin:8px 0 14px;border-color:#245b4e;overflow-wrap:anywhere}
+#hybridTop.attention{background:#402b1d;color:#ffd080;border-color:#785737}
+.desk #watchArea{text-align:center}
+@media print{#hybridTop{display:none}}
+.edit43 textarea{display:block;width:100%;border:1px solid #486480;border-radius:10px;background:#101d32;color:white;padding:12px;font:inherit}
+.edit43 summary{color:#ffcd79;font-weight:800}
+#wizard44{background:#101d2f;border:1px solid #47526a;border-radius:16px;padding:20px 24px;scroll-margin-top:16px}
+#wizard44 summary{display:flex;justify-content:space-between;gap:10px;align-items:center;color:#ffce80;font-size:21px}
+#wizard44 summary small{font-size:11px;color:#b4c4d9}
+#wizard44 .bar44,#wizard44 nav,.steps44,.grid44{display:flex;gap:10px;align-items:end}
+#wizard44 .bar44{margin-top:20px}
+#wizard44 .bar44 select{flex:1;min-width:0}
+#wizard44 button{width:auto;font-size:14px;padding:10px 17px;min-height:42px}
+#wizard44 nav{border-bottom:1px solid #39495d;gap:4px}
+#wizard44 nav button{flex:1;color:#a6b8cf;border-radius:0;border:0;background:none;border-bottom:3px solid transparent;margin:0}
+#wizard44 nav [aria-current=true]{color:#ffd38a;border-color:#ffb754;background:#302923;border-radius:9px 9px 0 0}
+#wizard44 .panel44{padding:22px 0 12px}
+#wizard44 label{display:block;font-size:14px;font-weight:600;color:#c5d3e8;margin:8px 0}
+#wizard44 input,#wizard44 select{background:#0b1422;color:#fff;font-size:16px;min-height:42px;border-radius:9px;margin:6px 0;padding:10px 12px;font-weight:450}
+#wizard44 [hidden],#link44[hidden]{display:none!important}
+.grid44 label{flex:1;min-width:0}.grid44 b{min-width:42px;color:#ffcb73;margin-bottom:24px}
+#wizard44 .grid44 button{margin:0 0 14px;color:#ffad9c}
+.steps44{justify-content:space-between;border-top:1px solid #39495d;padding-top:14px;margin-top:12px}
+#message44,#status44{font-size:14px;color:#8ee4ca}
+@media(max-width:680px){#wizard44 nav,#wizard44 .bar44{flex-wrap:wrap}#wizard44 .bar44 select{min-width:100%}#wizard44{padding:14px}.grid44{gap:4px}}
+
+.desk aside button.switch44{color:#ffce80;border:1px solid #675336;margin-top:8px;text-align:center}
+
+</style>
+<header><b class=logo><em>///</em> BS-ARA</b><small id=mode>PLAN C</small></header><div id=note></div><main id=root>Connecting to base…</main>
+<script>
+/* RC CRAWLER shared scoring engine. Used by Main Control, Marshal and Public Results. */
+(function (root) {
+  'use strict';
+
+  const FORMATS = Object.freeze([
+    { id: 'classic_bs', label: 'Classic BS', family: 'bs' },
+    { id: 'modified_bs', label: 'Modified BS', family: 'bs' },
+    { id: 'gate_bs', label: 'Gate BS', family: 'bs' },
+    { id: 'pure_time_attack', label: 'Pure Time Attack', family: 'time' },
+    { id: 'sorr_ca_class_1', label: 'SORRCA Class 1', family: 'sorr_ca' },
+    { id: 'sorr_ca_class_2', label: 'SORRCA Class 2', family: 'sorr_ca' },
+    { id: 'sorr_ca_class_3', label: 'SORRCA Class 3', family: 'sorr_ca' }
+  ]);
+
+  const POSITION_POINTS = Object.freeze([
+    100, 95, 90, 87, 84, 81, 78, 75, 72, 69,
+    66, 63, 60, 58, 56, 54, 52, 50, 48, 46,
+    45, 44, 43, 42, 41, 40, 39, 38, 37, 36,
+    35, 34, 33, 32, 31, 30, 29, 28, 27, 26,
+    25, 24, 23, 22, 21
+  ]);
+
+  const BONUS_GATE_RULE_ID = 'sorrcca-bonus-gate';
+  const POINT_OUT_THRESHOLD = 60;
+  const formatById = new Map(FORMATS.map(item => [item.id, item]));
+
+  function normalizeFormat(value) {
+    const id = String(value || '').trim().toLowerCase();
+    if (formatById.has(id)) return id;
+    const aliases = {
+      'classic bs': 'classic_bs',
+      'modified bs': 'modified_bs',
+      'gate bs': 'gate_bs',
+      'pure time attack': 'pure_time_attack',
+      'sorrcca class 1': 'sorr_ca_class_1',
+      'sorrcca class 2': 'sorr_ca_class_2',
+      'sorrcca class 3': 'sorr_ca_class_3',
+      'sorr_ca_class1': 'sorr_ca_class_1',
+      'sorr_ca_class2': 'sorr_ca_class_2',
+      'sorr_ca_class3': 'sorr_ca_class_3'
+    };
+    return aliases[id] || null;
+  }
+
+  function formatLabel(value) {
+    const id = normalizeFormat(value);
+    return id ? formatById.get(id).label : 'Not selected';
+  }
+
+  function isSorrca(value) {
+    const id = normalizeFormat(value);
+    return !!id && formatById.get(id).family === 'sorr_ca';
+  }
+
+  function isPureTimeAttack(value) {
+    return normalizeFormat(value) === 'pure_time_attack';
+  }
+
+  function pointsForPlace(place) {
+    const p = Math.max(1, Math.floor(Number(place) || 1));
+    return POSITION_POINTS[p - 1] ?? 21;
+  }
+
+  function modifiedDnfBase(rosterCount) {
+    const n = Math.max(0, Math.floor(Number(rosterCount) || 0));
+    if (n >= 45) return 20;
+    const referencePlace = Math.ceil((25 * n) / 44);
+    return Math.max(20, pointsForPlace(referencePlace) - 20);
+  }
+
+  function isBonusGateItem(item) {
+    const name = String(item?.name || '').trim().toLowerCase();
+    return String(item?.ruleId || '') === BONUS_GATE_RULE_ID || name === 'bonus gate' || name === 'bonuses';
+  }
+
+  function bonusGateCount(items) {
+    return (Array.isArray(items) ? items : []).reduce((sum, item) => {
+      if (!isBonusGateItem(item)) return sum;
+      return sum + Math.max(0, Number(item?.count) || 1);
+    }, 0);
+  }
+
+  function pointOutReached(penaltyValue) {
+    return Math.max(0, Number(penaltyValue) || 0) >= POINT_OUT_THRESHOLD;
+  }
+
+  function scoreStage(options) {
+    const o = options || {};
+    const format = normalizeFormat(o.format);
+    const status = String(o.status || '').trim().toLowerCase();
+    if (!format || !['finish', 'dnf', 'dns'].includes(status)) return null;
+
+    const penaltyValue = o.sorrCa2024 ? (Number(o.penaltyValue) || 0) : Math.max(0, Number(o.penaltyValue) || 0);
+    const totalGates = Math.max(1, Math.floor(Number(o.totalGates) || 1));
+    const rawCleared = o.gatesCleared === undefined || o.gatesCleared === null || o.gatesCleared === ''
+      ? (status === 'finish' ? totalGates : 0)
+      : Math.floor(Number(o.gatesCleared) || 0);
+    const gatesCleared = Math.min(totalGates, Math.max(0, rawCleared));
+    const bonusGates = Math.max(0, Math.floor(Number(o.bonusGates) || 0));
+    const rosterCount = Math.max(0, Math.floor(Number(o.rosterCount) || 0));
+    const dnfBase = modifiedDnfBase(rosterCount);
+
+    if (format === 'classic_bs') {
+      if (status === 'dns') return 0;
+      if (status === 'dnf') return 20;
+      return Math.max(21, pointsForPlace(o.place) - penaltyValue);
+    }
+
+    if (format === 'modified_bs') {
+      if (status === 'dns') return 0;
+      if (status === 'dnf') return dnfBase;
+      return Math.max(dnfBase + 1, pointsForPlace(o.place) - penaltyValue);
+    }
+
+    if (format === 'gate_bs') {
+      if (status === 'dns') return 0;
+      if (status === 'dnf') return Math.max(20, Math.round(dnfBase * gatesCleared / totalGates));
+      return Math.max(dnfBase + 1, pointsForPlace(o.place) - penaltyValue);
+    }
+
+    if (format === 'pure_time_attack') {
+      if (status === 'dns') return null;
+      const cutoffMs = Math.max(0, Number(o.cutoffMs) || 0);
+      const uncleared = Math.max(0, totalGates - gatesCleared);
+      const minutesPerGate = Math.max(0, Number(o.unclearedGateMinutes) || 0);
+      const baseTime = status === 'dnf'
+        ? cutoffMs + uncleared * minutesPerGate * 60000
+        : Math.max(0, Number(o.elapsedMs) || 0);
+      return baseTime + penaltyValue * 60000;
+    }
+
+    if (isSorrca(format)) {
+      if (o.sorrCa2024) {
+        const progressPoints = Math.min(0, Number(o.progressPoints) || 0);
+        if (status === 'dnf') return POINT_OUT_THRESHOLD + 20 + progressPoints;
+        if (status === 'dns') return POINT_OUT_THRESHOLD + 50;
+        const bonusDeduction = Number.isFinite(Number(o.bonusPenaltyValue)) ? Math.max(0, Number(o.bonusPenaltyValue)) : (5 * bonusGates);
+        return penaltyValue - bonusDeduction;
+      }
+      if (status === 'dnf') return 120;
+      if (status === 'dns') return 140;
+      return penaltyValue - (2 * gatesCleared) - (10 * bonusGates);
+    }
+
+    return null;
+  }
+
+  function statusPriority(status) {
+    const s = String(status || '').toLowerCase();
+    return s === 'finish' ? 3 : s === 'dnf' ? 2 : s === 'dns' ? 1 : 0;
+  }
+
+  function compareNumber(a, b) {
+    const av = Number.isFinite(Number(a)) ? Number(a) : Infinity;
+    const bv = Number.isFinite(Number(b)) ? Number(b) : Infinity;
+    return av - bv;
+  }
+
+  function isComplete(row) {
+    if (typeof row?.complete === 'boolean') return row.complete;
+    return String(row?.status || '').toUpperCase() !== 'PENDING';
+  }
+
+  function compareOverall(a, b, formatValue) {
+    const format = normalizeFormat(formatValue);
+    const byNumber = () => String(a?.number ?? a?.d?.num ?? '').localeCompare(
+      String(b?.number ?? b?.d?.num ?? ''), undefined, { numeric: true }
+    );
+    if (isPureTimeAttack(format)) {
+      return Number(isComplete(b)) - Number(isComplete(a)) ||
+        (Number(b?.finishes) || 0) - (Number(a?.finishes) || 0) ||
+        (Number(b?.dnfs) || 0) - (Number(a?.dnfs) || 0) ||
+        compareNumber(a?.total, b?.total) ||
+        compareNumber(b?.gates, a?.gates) ||
+        compareNumber(a?.penalties, b?.penalties) || byNumber();
+    }
+    if (isSorrca(format)) return compareNumber(a?.total, b?.total) || byNumber();
+    return compareNumber(b?.total, a?.total) ||
+      (Number(b?.finishes) || 0) - (Number(a?.finishes) || 0) ||
+      compareNumber(a?.time, b?.time) || byNumber();
+  }
+
+  function compareStage(a, b, formatValue) {
+    const format = normalizeFormat(formatValue);
+    if (!a?.status) return b?.status ? 1 : 0;
+    if (!b?.status) return -1;
+    const statusOrder = statusPriority(b?.status) - statusPriority(a?.status);
+    const byTime = compareNumber(a?.time, b?.time);
+    const byNumber = String(a?.number ?? '').localeCompare(String(b?.number ?? ''), undefined, { numeric: true });
+    if (isPureTimeAttack(format)) return statusOrder ||
+      compareNumber(a?.score, b?.score) || compareNumber(b?.gates, a?.gates) ||
+      compareNumber(a?.penalties, b?.penalties) || byTime || byNumber;
+    if (isSorrca(format)) return compareNumber(a?.score, b?.score) || statusOrder || byTime || byNumber;
+    return compareNumber(b?.score, a?.score) || statusOrder || byTime || byNumber;
+  }
+
+  function sameOverallTie(a, b, formatValue) {
+    const format = normalizeFormat(formatValue);
+    if (isPureTimeAttack(format)) return isComplete(a) && isComplete(b) &&
+      Number(a?.finishes || 0) === Number(b?.finishes || 0) &&
+      Number(a?.dnfs || 0) === Number(b?.dnfs || 0) &&
+      Number(a?.dns || 0) === Number(b?.dns || 0) &&
+      Number(a?.total || 0) === Number(b?.total || 0) &&
+      Number(a?.gates || 0) === Number(b?.gates || 0) &&
+      Number(a?.penalties || 0) === Number(b?.penalties || 0) &&
+      String(a?.number ?? a?.d?.num ?? '').localeCompare(String(b?.number ?? b?.d?.num ?? ''), undefined, { numeric: true }) === 0;
+    if (isSorrca(format)) return Number(a?.total || 0) === Number(b?.total || 0);
+    return Number(a?.total || 0) === Number(b?.total || 0) &&
+      Number(a?.finishes || 0) === Number(b?.finishes || 0) &&
+      Number(a?.time || 0) === Number(b?.time || 0);
+  }
+
+  function overallRank(rows, index, formatValue) {
+    if (!Array.isArray(rows) || index < 0 || !rows[index]) return null;
+    if (isPureTimeAttack(formatValue) && !isComplete(rows[index])) return null;
+    let rank = index + 1;
+    for (let i = index - 1; i >= 0; i--) {
+      if (isPureTimeAttack(formatValue) && !isComplete(rows[i])) break;
+      if (!sameOverallTie(rows[i], rows[index], formatValue)) break;
+      rank = i + 1;
+    }
+    return rank;
+  }
+
+function pureTimeAttackItemMinutes(item){
+ const hasPoints=item?.points!==undefined&&item?.points!==null&&Number.isFinite(Number(item.points)),raw=hasPoints?Math.max(0,Number(item.points)):Math.max(0,Number(item?.seconds)||0);
+ const count=Math.max(0,Number(item?.count)||1);
+ const unit=String(item?.unit||item?.timeUnit||'').toLowerCase();
+ return (unit==='minute'||unit==='minutes'||unit==='min'?raw:raw/60)*count;
+}
+
+  // Same manual-entry precision on Main, Marshal and offline paper entry.
+  function parseManualDuration(value){
+    const raw=String(value??'').trim();
+    const p=/^(\d+):([0-5]\d):([0-5]\d)(?:\.(\d{1,3}))?$/.exec(raw)||/^(\d{2})([0-5]\d)([0-5]\d)$/.exec(raw);
+    if(!p)return null;
+    const ms=(Number(p[1])*3600+Number(p[2])*60+Number(p[3]))*1000+Number((p[4]||'').padEnd(3,'0'));
+    return Number.isSafeInteger(ms)?ms:null;
+  }
+  function formatManualDuration(ms){
+    const secs=Math.floor(ms/1000);
+    return [Math.floor(secs/3600),Math.floor(secs/60)%60,secs%60].map(n=>String(n).padStart(2,'0')).join(':')+(ms%1000?'.'+String(ms%1000).padStart(3,'0'):'');
+  }
+  function singleGateDnf(formatValue,total){
+    const format=normalizeFormat(formatValue);
+    return !!(format&&format!=='gate_bs'&&!isSorrca(format)&&total===1);
+  }
+  function pointsAgainst(items){
+    return (items||[]).reduce((sum,p)=>sum+(isBonusGateItem(p)?0:Math.max(0,Number(p.points??p.seconds)||0)*(Number(p.count)||1)),0);
+  }
+  function manualResultError(format,status,ms,cutoff,items){
+    if(status==='finish'&&(!Number.isSafeInteger(ms)||ms<=0||ms>=cutoff))return 'Finish time must be greater than zero and below the SS cutoff.';
+    if(status==='dns'&&items.length)return 'DNS cannot have penalties. Set all counts to zero.';
+    if(status==='finish'&&isSorrca(format)&&pointOutReached(pointsAgainst(items)))return 'SORRCA point-out: select DNF.';
+    return '';
+  }
+
+function legacyPenaltyPoints(name,legacyValue){const n=String(name||'').trim().toLowerCase();if(/jump\s*gate/.test(n))return 0;if(/touch/.test(n))return 15;if(/outrack|out\s*track|off[\s-]*track/.test(n))return 10;if(/gate/.test(n)||/roll[\s-]?over|rollover/.test(n))return 5;return Math.max(0,Math.round(Math.abs(Number(legacyValue)||0)))}
+function normalizePenaltyList(value){if(value===null||value===undefined)return null;let items;if(Array.isArray(value))items=value;else if(typeof value==='object'){const entries=Object.entries(value);if(!entries.length)return null;if(entries.every(([k])=>/^\d+$/.test(k)))items=entries.sort((a,b)=>Number(a[0])-Number(b[0])).map(([,v])=>v);else if('ruleId' in value||'name' in value)items=[value];else items=entries.sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true})).map(([,v])=>v)}else return value;const clean=items.filter(v=>v!==null&&v!==undefined);return clean.length?clean:null}
+function normalizeScoringData(value){const v=value||{}, d=JSON.parse(JSON.stringify({scoringFormat:v.scoringFormat,dnfUnclearedGateMinutes:v.dnfUnclearedGateMinutes,penaltyTimeUnit:v.penaltyTimeUnit,sorrCaBonusPoints:v.sorrCaBonusPoints,penaltyRules:v.penaltyRules,penalties:v.penalties})); d.scoringFormat=normalizeFormat(d.scoringFormat); const gp=Number(d.dnfUnclearedGateMinutes);d.dnfUnclearedGateMinutes=d.dnfUnclearedGateMinutes!=null&&Number.isFinite(gp)&&gp>=0&&gp<=999?gp:8;let rawRules=d.penaltyRules;if(!Array.isArray(rawRules))rawRules=rawRules&&typeof rawRules==='object'?Object.values(rawRules):[];const flatRules=[];const flattenRule=item=>{if(Array.isArray(item)){item.forEach(flattenRule);return}if(item&&typeof item==='object'){if(typeof item.name==='string'){flatRules.push(item);return}Object.values(item).forEach(flattenRule)}};rawRules.forEach(flattenRule);const signedSorrcaRules=isSorrca(d.scoringFormat)&&flatRules.some(r=>String(r?.id||'')==='sorrcca-progress');const cleanRules=[],seenNames=new Set(),seenIds=new Set();let legacyIndex=0;for(const r of flatRules){const name=String(r.name||'').trim();if(!name)continue;const id=String(r.id||('legacy-rule-'+(++legacyIndex)));const nameKey=name.toLowerCase(),idKey=id.toLowerCase();if(seenNames.has(nameKey)||seenIds.has(idKey))continue;seenNames.add(nameKey);seenIds.add(idKey);const clean={...r,id,name,points:Number.isFinite(Number(r.points))?(signedSorrcaRules?Number(r.points):Math.max(0,Number(r.points))):legacyPenaltyPoints(name,r.seconds)};delete clean.seconds;cleanRules.push(clean)}d.penaltyRules=cleanRules;const bonusConfig=Number(d.sorrCaBonusPoints);d.sorrCaBonusPoints=Number.isInteger(bonusConfig)&&bonusConfig>=-9999&&bonusConfig<=0?bonusConfig:-5;if(!d.penalties||typeof d.penalties!=='object')d.penalties={};for(const driverId of Object.keys(d.penalties)){const byStage=d.penalties[driverId];if(!byStage||typeof byStage!=='object'){delete d.penalties[driverId];continue}for(const stageKey of Object.keys(byStage)){const items=byStage[stageKey];byStage[stageKey]=(normalizePenaltyList(items)||[]).filter(p=>p&&typeof p==='object').map(p=>{
+ if(isPureTimeAttack(d.scoringFormat)&&p.points==null&&p.seconds!=null)return {...p,points:Number(p.seconds),unit:'seconds'};
+ const matched=cleanRules.find(rule=>String(rule.id)===String(p.ruleId)||String(rule.name||'').trim().toLowerCase()===String(p.name||'').trim().toLowerCase());const standardLegacy=/^(touch|special gate|outrack|roll over|rollover|jump gate)$/i.test(String(p.name||'').trim());const points=Number.isFinite(Number(p.points))?(signedSorrcaRules?Number(p.points):Math.max(0,Number(p.points))):(standardLegacy?legacyPenaltyPoints(p.name,p.seconds):(matched?Number(matched.points)||0:legacyPenaltyPoints(p.name,p.seconds)));const migrated={...p,points};delete migrated.seconds;return migrated})}}return {scoringFormat:d.scoringFormat,dnfUnclearedGateMinutes:d.dnfUnclearedGateMinutes,penaltyTimeUnit:String(d.penaltyTimeUnit||""),sorrCaBonusPoints:d.sorrCaBonusPoints,penaltyRules:d.penaltyRules,penalties:d.penalties}}
+  root.BS28_SCORING = Object.freeze({
+    parseManualDuration,formatManualDuration,singleGateDnf,pointsAgainst,manualResultError,normalizeScoringData,
+    pureTimeAttackItemMinutes,
+    formats: FORMATS,
+    positionPoints: POSITION_POINTS,
+    bonusGateRuleId: BONUS_GATE_RULE_ID,
+    normalizeFormat,
+    formatLabel,
+    isSorrca,
+    isPureTimeAttack,
+    pointsForPlace,
+    modifiedDnfBase,
+    isBonusGateItem,
+    bonusGateCount,
+    pointOutThreshold: POINT_OUT_THRESHOLD,
+    pointOutReached,
+    scoreStage,
+    statusPriority,
+    compareOverall,
+    compareStage,
+    sameOverallTie,
+    overallRank
+  });
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Shared phone workflow. Transport, authentication and scoring stay in each host.
+(function(root){
+'use strict';
+function assess({roster=[],rows=[],flight='',current='',reserved=false,online=false}){
+ const totals={pending:0,syncing:0,synced:0,conflict:0},seen=new Set(),runs=new Set();
+ for(const r of rows){
+  const id=String(r.driverId);
+  if(r.runId&&runs.has(r.runId))continue;
+  runs.add(r.runId);
+  const key=r.status==='conflict'||!r.runId||(reserved&&seen.has(id))?'conflict':
+   r.status==='synced'&&r.verified?'synced':flight===r.runId?'syncing':'pending';
+  totals[key]++;seen.add(id);
+ }
+ const left=roster.map(String).filter(x=>!seen.has(x));
+ const hint=totals.conflict?'Organiser review required':
+ current?'Run in progress':left.length?'Select next driver':
+ totals.pending||totals.syncing?(online?'Verify sync before moving':'Reconnect to sync'):
+ reserved?'All verified · await SS release':online?'Connected':'Offline';
+ return {totals,left,hint};
+}
+function render(host,model){
+ const {totals,left,hint}=assess(model);
+ const fingerprint=JSON.stringify([totals,left.length,hint,model.plan,model.stage,model.group,model.online,model.reserved]);
+ if(host.dataset.frame===fingerprint)return;
+ host.dataset.frame=fingerprint;
+ if(!document.getElementById('ara-flow-css')){
+  const css=document.createElement('style');css.id='ara-flow-css';
+  css.textContent=`
+  .ara-flow{font:600 13px/1.35 system-ui;color:#f4f7ff;margin:10px 0;background:#0a1120;border:1px solid #354761;border-radius:14px;padding:12px;text-align:left}
+  .ara-flow .af-head{display:flex;gap:8px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
+  .ara-flow .af-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:10px 0}
+  .ara-flow .af-cell{font-size:11px;color:#bdcce2;text-align:center;min-width:0;background:#152238;border-radius:7px;padding:6px 0}
+  .ara-flow .af-cell strong{display:block;font-size:20px;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .ara-flow .af-note{font-size:12px;color:#cedbf1}
+  .ara-flow .af-link{white-space:nowrap;font-size:11px}
+  @media print{.ara-flow{display:none}}`;
+  document.head.append(css);
+ }
+ host.replaceChildren();host.className='ara-flow';host.setAttribute('role','status');
+ function add(p,c,t){const el=document.createElement('div');el.className='af-'+c;el.textContent=t;p.append(el);return el}
+ const head=add(host,'head','');
+ add(head,'title',['PLAN '+model.plan,'SS'+(Number(model.stage)+1),model.group].filter(Boolean).join('  /  '));
+ add(head,'link',model.online?'● CONNECTED':'● OFFLINE').style.color=model.online?'#60deb2':'#ffbc65';
+ const grid=add(host,'grid','');
+ ['Pending','Syncing','Synced','Conflict'].forEach((name,i)=>{
+  const el=add(grid,'cell',name),n=document.createElement('strong');
+  n.textContent=totals[name.toLowerCase()];el.style.setProperty('--ink',['#ffc466','#94bdff','#68e7ba','#ff8f99'][i]);el.prepend(n);
+ });
+ add(host,'note',(model.reserved?left.length+' left · ':'')+hint);
+}
+root.BSARA_FLOW=Object.freeze({assess,render});
+})(globalThis);
+
+function legacyPenaltyPoints(name,legacyValue){const n=String(name||'').trim().toLowerCase();if(/jump\s*gate/.test(n))return 0;if(/touch/.test(n))return 15;if(/outrack|out\s*track|off[\s-]*track/.test(n))return 10;if(/gate/.test(n)||/roll[\s-]?over|rollover/.test(n))return 5;return Math.max(0,Math.round(Math.abs(Number(legacyValue)||0)))}
+const SORRCA_PROGRESS_RULE_ID='sorrcca-progress';
+function usesSorrca2024Preset(view=data){return BS28_SCORING.isSorrca(view.scoringFormat)&&Array.isArray(view.penaltyRules)&&view.penaltyRules.some(rule=>String(rule?.id||'')===SORRCA_PROGRESS_RULE_ID)}
+function penaltyItemPoints(item){const raw=Number(item?.points);return Number.isFinite(raw)?raw:legacyPenaltyPoints(item?.name,item?.seconds)}
+function sorrCaProgressPoints(items){return (items||[]).reduce((sum,item)=>{if(String(item?.ruleId||'')!==SORRCA_PROGRESS_RULE_ID&&String(item?.name||'').trim().toLowerCase()!=='progress')return sum;return sum+Math.min(0,penaltyItemPoints(item))*(Number(item?.count)||1)},0)}
+function sorrCaBonusPenaltyPoints(items,view=data){return (items||[]).reduce((sum,item)=>{if(!BS28_SCORING.isBonusGateItem(item))return sum;const raw=Number(item?.points),fallback=usesSorrca2024Preset(view)?Math.abs(Number(view.sorrCaBonusPoints??-5)):10,perTap=Number.isFinite(raw)?Math.abs(raw):fallback;return sum+perTap*Math.max(0,Number(item?.count)||1)},0)}
+function scoringPenaltyValue(items,view=data){const signed=usesSorrca2024Preset(view);return (items||[]).reduce((sum,item)=>{if(BS28_SCORING.isBonusGateItem(item))return sum;const value=penaltyItemPoints(item);return sum+(signed?value:Math.max(0,value))*(Number(item?.count)||1)},0)}
+const pureTimeAttackItemMinutes=BS28_SCORING.pureTimeAttackItemMinutes;
+function pureTimeAttackPenaltyMinutes(items){return (items||[]).reduce((sum,item)=>sum+(BS28_SCORING.isBonusGateItem(item)?0:pureTimeAttackItemMinutes(item)),0)}
+function scoringPenaltyValueForFormat(items,view=data){return BS28_SCORING.isPureTimeAttack(view.scoringFormat)?pureTimeAttackPenaltyMinutes(items):scoringPenaltyValue(items,view)}
+function rawElapsedMs(id,s,r=result(id,s)){if(!r||r.status!=='finish')return null;return Math.max(0,Number(r.ms||0))}
+function gateTotalForStage(s,view=data){const n=Number(view.gateTotals?.[s]);return Number.isInteger(n)&&n>=1&&n<=999?n:10}
+function snapshotStagePoints(data,id,s){const r=data.results?.[id]?.[s];if(!r)return null;const items=data.penalties?.[id]?.[s]||[],penaltyValue=scoringPenaltyValueForFormat(items,data),bonusGates=BS28_SCORING.bonusGateCount(items),mine=rawElapsedMs(id,s,r),better=Object.keys(data.drivers||{}).filter(other=>{const rr=data.results?.[other]?.[s];return other!==id&&rr?.status==='finish'&&rawElapsedMs(other,s,rr)<mine}).length;return BS28_SCORING.scoreStage({format:data.scoringFormat,status:r.status,elapsedMs:mine,cutoffMs:data.cutoffs?.[s],place:better+1,rosterCount:Object.keys(data.drivers||{}).length,totalGates:Number(r.totalGates)||gateTotalForStage(s,data),gatesCleared:r.gatesCleared,unclearedGateMinutes:data.dnfUnclearedGateMinutes,penaltyValue,bonusGates,bonusPenaltyValue:sorrCaBonusPenaltyPoints(items,data),sorrCa2024:usesSorrca2024Preset(data),progressPoints:sorrCaProgressPoints(items)})}
+function totalPenaltyTaps(id,s,items=appliedPenalties(id,s)){return items.filter(p=>!BS28_SCORING.isBonusGateItem(p)).reduce((n,p)=>n+(Number(p.count)||1),0)}
+function teamEvent(v){return v?.registration?.mode==='team'}
+function teamSize(v){
+ const n=Number(v?.registration?.size);
+ return teamEvent(v)&&Number.isInteger(n)&&n>=2&&n<=99?n:0;
+}
+function memberSlots(v,id){
+ const group=v.registration?.members?.[id]||{};
+ return Array.from({length:teamSize(v)},(_,i)=>String(group['m'+(i+1)]||'').trim());
+}
+
+const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,k=>'&#'+k.charCodeAt(0)+';'),root=$('root'),params=new URLSearchParams(location.hash.slice(1)),admin=false,key='',S=BS28_SCORING
+const btn=(name,fn,c='')=>'<button class="'+c+'" onclick="'+fn+'">'+esc(name)+'</button>',opt=(k,v)=>'<option value="'+esc(k)+'">'+esc(v)+'</option>'
+const timerText=n=>[Math.floor(n/3600000),Math.floor(n/60000)%60,Math.floor(n/1000)%60].map(x=>String(x).padStart(2,'0')).join(':')
+let state,e,book,store,ip,busy=false,lastSaved
+$('mode').textContent=admin?'HYBRID / BETA 4.5.1':'PLAN C / MARSHAL'
+if(!admin)document.body.className='phone'
+window.addEventListener('offline',()=>{connected=false;statusCard();say('Network lost • local timing available for approved SS')})
+
+function say(s){
+ $('note').textContent=s
+ if(!admin){clearTimeout(noticeTimer);if(/^(Saved on phone|Remote connected|Base connected|Syncing)/.test(s))noticeTimer=setTimeout(()=>{$('note').textContent=''},3500)}
+}
+window.onerror=(m,u,l,c,err)=>say(err?.message||m)
+window.onunhandledrejection=x=>say(x.reason.message)
+let connected=false,flight='',offlineShell=false,installer=null
+window.addEventListener('beforeinstallprompt',ev=>{
+ if(admin)return
+ ev.preventDefault();installer=ev
+ if($('installBtn'))$('installBtn').hidden=false
+})
+async function installPhone(){
+ if(!installer||book.v||book.active)return
+ const prompt=installer;installer=null;await prompt.prompt();await prompt.userChoice
+ if($('installBtn'))$('installBtn').hidden=true
+}
+
+function showFlow(){
+ if(admin||!book||!$('araStatus'))return
+ const v=book.v,rows=book.runs.filter(x=>x.s===book.s&&(!v||x.reservationId===v.token))
+ BSARA_FLOW.render($('araStatus'),{plan:'C',stage:book.s,group:book.group,online:connected,reserved:v?.status==='active',roster:v?.status==='active'?v.drivers:[],current:book.active,flight,rows:rows.map(x=>({driverId:x.d,runId:x.runId,status:x.conflict?'conflict':x.synced?'synced':'pending',verified:x.synced===true}))})
+}
+window.addEventListener('offline',()=>{connected=false;statusCard()})
+function exportFile(obj,name){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+function save(){try{
+ if(localStorage.getItem(store)!==lastSaved){throw Error('Another tab changed the race')}
+ const next=JSON.stringify(book);localStorage.setItem(store,next);lastSaved=next
+ }catch{say('Storage failed. Do not close. Export a backup now.');throw Error('Storage unavailable. Keep this tab open.')}}
+const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
+
+function confirmedRuns(){
+ const v=book.v
+ if(book.active||v?.status!=='active'||book.runs.some(r=>!r.synced||r.conflict))return null
+ const own=book.runs.filter(r=>r.reservationId===v.token&&r.eventId===state.id&&r.s===v.s)
+ return own.length===v.drivers.length&&v.drivers.every(d=>own.some(r=>r.d===d))?own.map(r=>r.runId):null
+}
+function adopt(){
+ const v=book.v
+ if(['closed','declined'].includes(v.status)){if(v.status==='closed')book.previous=v.token;delete book.v;tab='Groups';chosen=''}
+ else Object.assign(book,{s:v.s,group:v.group,marshal:v.marshal})
+ save();paint()
+}
+let tab='',chosen='',noticeTimer
+const paths={Timer:'M9 2h6M12 10v5l3 1M18 7l2-2M12 5a8.5 8.5 0 1 0 .01 0',Penalties:'M3 3h18v18H3zM12 7v10M7 12h10',Groups:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',Event:'M3 5h18v16H3zM7 3v4M17 3v4M3 10h18M8 15h4'}
+function chromeC(){
+ document.querySelector('header').innerHTML='<div class=brand><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAADp0lEQVR4nO3cMW4eNxSF0ScjndI4te1Neh3eZNy78gLSBQECT+H7D/n45pwFiAL44XKgQm/vHz8V/K4Pu38BziYgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIn/s/gUiP79+eeFP+/Pb3xtPqaqfP76/8qC/Pr/wp/2KBSJycEDm5+qgJfNTRwdEB6cGZH6uDlo1P3VuQDQhICJHBuT9ujpo4ftVhwZEH+cFtGwY1jh6furEgNYYlul9BETksIB8Pl8dtPz9quMCopuTAhr2XTJgfuqsgNYYlundBETkmICGDcOM96sOCmiNYZkuICAiZwTkzz9XB+17v+qUgGjrgICGfZdMmp86IqA1hmW6jICIdA/I5/PVQbvfr+ofEM21DmjYd8m8+anmAa0xLNPFBESkb0DDhmHk+1WdA1pjWKbrNQ1o2L1OnZ9qG9AawzLd4tEBkesY0LBhGPx+Vc+A1hiW6S7tAhp2r7PnpxoGtMawTDd6aEC8Sq+Ahg3D+PerugW0xrBM92oU0LB7fcL8VKuAONHjAhq2c9t1CWjYvT7k/ao+Aa0xLNMOnhUQL9cioGHD8Jz3q5oEtMawTJvYH9Cwe33U/FSHgDjaUwIatnN9bA5o2L0+7f2q7QGtMSzTVnYGNOxeHzg/9ZAF4j7zAxq2c91sC2jYvT7z/arxCzQs04b2BDTsXh87PzV+gbjb5ICG7VxPGwIadq9Pfr9q9gKxwOqA1v1H5jX/YPrZ81MWiNDMgIZ9ZnW2NKBh9+r9qqkLxDLrAvL5fHXKmfNTFojQtICGfWb1tyigYffq/frXtAVisVEBDdu5I6wIaNi9er/+a9QCsd7tAfnzz9Uph89PWSBCQwIa9pl1kHsDGnav3q//G7JA7HJjQD6fr04ZMT9lgQgJiMhdAXm/rk6Z8n6VBSJ0S0Dm5+qUQfNTFojQ2/vHT7t/Bw5mgYgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiMg/byBDAKa2FnwAAAAASUVORK5CYII=" alt=""><div><b>BS-ARA</b><small>MARSHAL · PLAN C</small></div></div><div id=baseStatus></div>'
+ const nav=document.createElement('nav')
+ for(const [name,path] of Object.entries(paths)){
+  const b=document.createElement('button')
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+name
+  b.onclick=()=>switchPage(name);b.dataset.page=name;nav.append(b)
+ }
+ document.body.append(nav)
+}
+function switchPage(name){
+ if(!book.v&&$('who'))identity()
+ tab=name;paint();root.scrollTop=0
+}
+function statusCard(){
+ if(admin||!book||!$('baseStatus'))return
+ const n=book.runs.filter(x=>!x.synced&&!x.conflict).length,c=book.runs.filter(x=>x.conflict).length
+ $('baseStatus').innerHTML='<span>'+esc([book.marshal,book.group,book.v?'SS'+(book.s+1):''].filter(Boolean).join(' · '))+'</span>'+
+ (connected?(viaRemote?'<b>● REMOTE CONNECTED</b>':'<b>● BASE CONNECTED</b>'+(remoteLink?(remoteReady?' · Remote ready':' · Remote unverified'):'')):'● OFFLINE')+(flight?' · SYNCING':'')+(n?' · '+n+' PENDING':'')+(c?' · <strong class=danger>'+c+' CONFLICT</strong>':'')
+ showFlow()
+}
+function clockFace(){return '<div class=timerFace><small>RACE TIME</small><div id=clock>00:00:00</div></div>'}
+function tapsLabel(r){const n=r.counts.reduce((a,b)=>a+b,0);return n+(n===1?' tap':' taps')}
+function drawPenalties(r){
+ if(!r||r.status==='dns')return '<section>Start a driver on Timer to record penalties.</section>'
+ const unit=S.isPureTimeAttack(e.scoringFormat)?(e.penaltyTimeUnit==='minutes'?' min':' sec'):' pts'
+ return '<h2>Penalties · '+tapsLabel(r)+'</h2><div class=tiles>'+e.penaltyRules.map((t,i)=>{
+ const value=Number(t.points??t.seconds??0),n=r.counts[i]
+ return '<section><strong>'+esc(t.name)+'</strong><small>'+value+unit+' each</small><div class=row><button aria-label="Remove '+esc(t.name)+'" '+(!n?'disabled':'')+' onclick="tap('+i+',-1)">−</button><b>'+n+'</b><button aria-label="Add '+esc(t.name)+'" onclick="tap('+i+',1)">+</button></div><small>'+Number((value*n).toFixed(3))+unit+' total</small></section>'
+ }).join('')+'</div>'
+}
+// Read-only paper fallback. Never derive acknowledgements from network status.
+function paperPending(event,si,rows,quote,duration,open){
+ if(!rows.length)return ''
+ const cards=rows.map(({driver,group,marshal,status,ms,gates,total,taps,conflict,order})=>{
+  const dns=status==='dns'
+  const time=dns?'—':duration(ms)+(status==='dnf'?' cutoff':'')
+  const gateText=dns?'—':(gates==null?'N/A':gates+' / '+total)
+  return '<div style="padding:13px 0;border-top:1px solid #40516a">'+
+   '<div style="color:'+(conflict?'#ffa29f':'#ffcf71')+';font-size:13px;font-weight:750">'+(conflict?'CONFLICT · CHECK WITH MAIN':'PENDING SYNC')+(order>0?' · ORDER '+order:'')+'</div>'+
+   '<div style="font-weight:800;font-size:18px;margin:5px 0">'+quote(driver)+'</div>'+
+   '<div>'+quote([group?'Group '+group:'',marshal].filter(Boolean).join(' · '))+'</div>'+
+   '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px;padding:9px 0;font-variant-numeric:tabular-nums;color:#fff"><b>'+quote(status.toUpperCase())+'</b><b>'+quote(time)+'</b></div>'+
+   '<div>Gates &nbsp; '+quote(gateText)+'</div>'+
+   (dns?'':taps.length?taps.map(t=>'<div style="display:flex;justify-content:space-between;gap:8px;margin-top:5px"><span>'+quote(t.name)+'</span><b>×'+quote(t.n)+'</b></div>').join(''):'<div>Penalties &nbsp; 0</div>')+'</div>'
+ }).join('')
+ return '<details class="paperPending" '+(open?'open':'')+' style="display:block;margin:12px 0;padding:12px 14px;border:1px solid #926d31;border-radius:14px;background:#111d2d;color:#deebfc;text-align:left;font-size:15px;line-height:1.4;overflow-wrap:anywhere"><summary style="cursor:pointer;color:#ffcf71;font-weight:750;padding:5px 0">Current Stage Results · SS'+(si+1)+' ('+rows.length+')</summary><div style="margin:8px 0 12px">'+quote(event)+'<br>Copy raw time and counts to paper. Check with Main before manual entry.</div>'+cards+'</details>'
+}
+
+function refreshPaper(){
+ const sheet=root.querySelector('.paperPending')
+ if(sheet)sheet.outerHTML=currentPaper()
+}
+function currentPaper(){
+ const v=book.v
+ if(!v)return ''
+ const rows=book.runs.filter(x=>x.eventId===state.id&&x.reservationId===v.token&&x.s===v.s&&!x.synced).map(x=>{
+  const d=e.drivers[x.d]
+  return {...x,driver:'#'+d.num+' '+d.name,total:e.gateTotals[x.s],order:v.drivers.indexOf(x.d)+1,
+   taps:x.counts.map((n,i)=>({n,name:'P'+(i+1)+' · '+e.penaltyRules[i].name})).filter(t=>t.n)}
+ })
+ return paperPending(e.eventId,v.s,rows,esc,S.formatManualDuration,root.querySelector('.paperPending')?.open)
+}
+function paint(){
+ const r=book.active,s=book.s,v=book.v,live=r&&!r.status,assigned=v?.status==='active'
+ if(!$('baseStatus'))chromeC()
+ if(!tab)tab=r||assigned?'Timer':'Groups'
+ const done=new Set([...state.runs,...book.runs].filter(x=>x.s===s).map(x=>x.d))
+ const order=v?.drivers||[],left=order.filter(d=>!done.has(d))
+ const driver=d=>esc('#'+e.drivers[d].num+' '+e.drivers[d].name)
+ const stageInfo='SS'+(s+1)+' · '+e.gateTotals[s]+' gates · '+e.cutoffs[s]/60000+' min'
+ const syncButton=btn(remoteLink?'Sync now':'Sync at base','sync()','go')
+ let h=''
+ if(live&&tab!=='Timer')h+='<div class=mini><small>SS'+(s+1)+'</small><div id=clock></div>'+btn('Timer ↑',"switchPage('Timer')")+btn('STOP','stopRun()','stop')+'</div>'
+ if(tab==='Timer'){
+  if(!assigned&&!r)h+='<section>'+(v?'Waiting for laptop approval':'Request a stage before timing.')+btn('View groups',"switchPage('Groups')")+'</section>'
+  else{
+   h+='<small>STAGE (SS)</small><h2>'+stageInfo+'</h2>'
+   if(r){
+    h+='<small>DRIVER</small><h2>'+driver(r.d)+'</h2>'+esc(memberSlots(e,r.d).filter(Boolean).join(' / '))+clockFace()
+    if(live)h+=btn('STOP','stopRun()','stop')+btn('DNF · Did not finish','dnf()')
+    else{
+     h+='<h2 class=gold>'+r.status.toUpperCase()+(r.pointOut?' · POINT-OUT':'')+'</h2>'
+     if(r.status!=='dns'&&!r.pointOut)h+=btn(r.status==='dnf'?'Set gates cleared · '+r.gates:'Change to DNF','dnf()')
+     if(r.status==='finish'&&r.ms<=60000&&Date.now()-r.started-r.ms<=60000)h+=btn('FALSE START · RESET TIMER','resetAttempt()')
+     h+=btn('Save on phone','finish()','go')
+    }
+    if(r.status!=='dns')h+=btn('Penalties · '+tapsLabel(r),"switchPage('Penalties')")
+   }else if(left.length){
+    h+='<label>DRIVER · OFFICIAL ORDER<select id=driver onchange="chosen=this.value">'+left.map(d=>opt(d,'#'+e.drivers[d].num+' '+e.drivers[d].name)).join('')+'</select></label>'+clockFace()+btn('START','startRun(false)','go')+btn('DNS · Did not start','startRun(true)')
+   }else h+='<section><h2>Group complete</h2>Keep this tab open for auto release. Check with Main if held.'+syncButton+'</section>'
+  }
+ }else if(tab==='Penalties'){
+  if(r)h+='<h2>'+driver(r.d)+'</h2>'
+  h+=drawPenalties(r)
+  if(!live)h+=btn(r?'Review on Timer':'Go to Timer',"switchPage('Timer')")
+ }else if(tab==='Groups'){
+  if(!v)h+=phoneSetup()
+  else h+='<small>GROUP '+esc(v.group)+'</small><h2>'+stageInfo+'</h2><section>'+(assigned?left.length+' remaining':'Waiting for laptop approval')+order.map(d=>'<div class=line>'+driver(d)+'<small>'+(done.has(d)?'RECORDED':r?.d===d?'CURRENT':'WAITING')+'</small></div>').join('')+'</section>'+(r?'':syncButton)+(assigned?btn('Go to Timer',"switchPage('Timer')"):'')
+ }else{
+  h+=hero()+'<small>'+esc(e.eventId+' · '+S.formatLabel(e.scoringFormat))+'</small><h2>'+esc(e.eventName)+'</h2><div id=araStatus></div><section><p id=shell>'+shellInfo()+'</p><p>Auto sync while idle · '+(remoteLink?'Internet QR':'Base Wi-Fi')+'. Keep this tab open.</p>'+(r?'Finish and save before syncing.':syncButton)+btn('Export phone backup','copyRuns()')+'</section>'
+  h+=currentPaper()
+  h+='<details><summary>Event rules & stages</summary><p>'+esc(S.formatLabel(e.scoringFormat))+'</p>'+e.cutoffs.map((ms,i)=>'<p>SS'+(i+1)+' · '+(allowedStage(e,i)?esc(e.gateTotals[i]+' gates · '+ms/60000+' min'):'Excluded')+'</p>').join('')+'<h3>Penalty values</h3>'+e.penaltyRules.map(rule=>'<p>'+esc(rule.name+' · '+rule.points+(S.isPureTimeAttack(e.scoringFormat)?' min':' pts'))+'</p>').join('')+'</details>'
+  h+='<details><summary>Group roster</summary>'+Object.entries(e.teams).map(([g,ids])=>'<p>'+esc('Group '+g+' · '+ids.filter(d=>!e.withdrawn43?.[d]).map(d=>'#'+e.drivers[d].num+' '+e.drivers[d].name).join(', '))+'</p>').join('')+'</details>'
+ }
+ if(tab==='Timer'&&!r)h+=currentPaper()
+ const scroll=root.scrollTop
+ root.innerHTML=h;root.scrollTop=scroll
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',String(tab===b.dataset.page)))
+ if($('driver')&&left.includes(chosen))$('driver').value=chosen
+ if($('group')&&state.jobs.some(x=>x.group===book.group)){$('group').value=book.group;jobView()}
+ statusCard();if(r&&$('clock'))$('clock').textContent=timerText(r.status?r.ms:elapsed(r))
+}
+function wakeBase(){
+ if(admin||!book||book.active||busy||document.hidden)return
+ if(remoteLink&&book.v)return sync(true)
+ if(!book.v){
+  if(remoteLink&&(book.requestPending||!state.jobs?.length))sync(true)
+  return
+ }
+ if(book.v.status==='waiting'||book.runs.some(x=>!x.synced&&!x.conflict)||book.v.drivers.every(d=>book.runs.some(r=>r.reservationId===book.v.token&&r.d===d&&r.synced)))sync(true)
+ else checkBase()
+}
+setInterval(wakeBase,12000)
+document.addEventListener('visibilitychange',wakeBase)
+window.addEventListener('pageshow',wakeBase)
+window.addEventListener('online',wakeBase)
+
+// A private mailbox is issued locally only after the first approval.
+let remoteLink=null,viaRemote=false,remoteReady=false
+function linkPhone(pairing){
+ remoteLink=pairing
+ localStorage.setItem('remote41:'+state.id,JSON.stringify(pairing))
+ if(!pairing){remoteReady=false;return}
+ mailbox('outbox').then(()=>{remoteReady=true;statusCard()}).catch(()=>{remoteReady=false;statusCard()})
+}
+async function mailbox(box,payload){
+ const {url,room,route}=remoteLink
+ const response=await fetch(url+'/planC41/'+room+'/'+box+'/'+route+'.json',{
+  method:payload?'PUT':'GET',body:payload?JSON.stringify(JSON.stringify(payload)):undefined,
+  credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(5500)})
+ if(!response.ok)throw Error('Remote busy or unavailable. Retry or use base Wi-Fi.')
+ const raw=await response.json()
+ return raw?JSON.parse(raw):null
+}
+async function exchange(job=null){
+ const run=book.runs.find(x=>!x.synced&&!x.conflict)||book.runs.find(x=>x.conflict)
+ if(job&&(run||book.runs.some(x=>x.conflict)))throw Error('Verify all results before next SS.')
+ if(job){book.requestPending=true;save()}
+ const q={rev:e.revision43||0,confirmed:confirmedRuns(),previous:book.previous,nonce:uid(),at:Date.now(),id:state.id,job,run:run?cleanRun(run):null}
+ if(run)flight=run.runId
+ viaRemote=true;connected=false;statusCard()
+ try{
+  await mailbox('inbox',q)
+  for(let i=0;i<10;i++){
+   await new Promise(done=>setTimeout(done,850))
+   const a=await mailbox('outbox')
+   if(a?.nonce!==q.nonce||a.id!==q.id)continue
+   connected=true;remoteReady=true
+   if(a.error){
+    if(book.requestPending){delete book.requestPending;save()}
+    if(run&&a.error.startsWith('Conflict')){run.conflict=true;save();refreshPaper()}
+    throw Error(a.error)
+   }
+   if(run){
+    if(a.ack!==run.runId)throw Error('Waiting for laptop confirmation')
+    delete run.conflict;run.synced=true
+    try{save()}catch(err){delete run.synced;throw err}
+    refreshPaper()
+   }
+   if(book.active)return
+   if(run&&confirmedRuns())setTimeout(wakeBase,450)
+   if(book.runs.some(x=>!x.synced&&!x.conflict)){setTimeout(wakeBase,350);return}
+   delete book.requestPending
+   state.jobs=a.jobs
+   if(a.event){state.event=e=a.event;delete book.requestPending;save();cache43();say('Setup updated. Check your next SS.')}
+   if(a.visit){
+    if(a.visit.phone!==book.phone||a.visit.id!==state.id)throw Error('Phone mismatch')
+    if(a.visit.status==='active'&&book.v?.status!=='active')tab='Timer'
+    book.v=a.visit;adopt()
+   }else{
+    if(book.v?.status==='active')book.previous=book.v.token
+    delete book.v;chosen='';tab='Groups'
+    book.group=remoteLink.group;book.marshal=remoteLink.marshal;save();paint()
+   }
+   if(a.event&&!a.visit)say('Setup updated · check driver list and request SS')
+   else if(run||job||book.v?.status==='waiting')say('Remote connected · '+(book.v?.status==='waiting'?'Awaiting laptop approval':run?'Result verified by laptop':'Assignments updated'))
+   return
+  }
+  throw Error('Waiting for laptop confirmation')
+ }finally{flight='';statusCard()}
+}
+function identity(){if(book.v||!$('who'))return;book.group=$('group').value.trim();book.marshal=$('who').value.trim()}
+function stageChange(){identity();book.s=+$('stage').value;save();paint()}
+function startRun(dns){
+ if(book.active||book.v?.status!=='active')return
+ identity();const d=$('driver').value
+ if(!book.group||!book.marshal||!d)return say('Enter marshal, group and next driver.')
+ if(dns&&!confirm('DNS for '+e.drivers[d].name+'?'))return
+ say('')
+ if(book.v?.status!=='active'||book.v.s!==book.s||!book.v.drivers.includes(d)||book.runs.some(x=>x.d===d&&x.s===book.s))return say('Approval needed')
+ book.active={eventId:state.id,reservationId:book.v.token,runId:uid(),s:book.s,d,group:book.group,marshal:book.marshal,started:Date.now(),gates:0,counts:e.penaltyRules.map(()=>0),ms:0,status:dns?'dns':''}
+ save();paint();tick()
+}
+function tap(i,n){const r=book.active;if(r.status==='dns')return;r.counts[i]=Math.max(0,Math.min(999,r.counts[i]+n))
+ if(S.isSorrca(e.scoringFormat)){
+  const points=historicalItems(r).reduce((sum,t)=>sum+(S.isBonusGateItem(t)?0:Math.max(0,t.points)*t.count),0)
+  if(S.pointOutReached(points)&&r.status!=='dnf'){
+   const ms=r.status==='finish'?r.ms:Math.min(elapsed(r),e.cutoffs[r.s])
+   r.pointOut={ms};r.status='dnf';r.ms=e.cutoffs[r.s];r.gates=0
+  }else if(!S.pointOutReached(points)&&r.pointOut){
+   r.ms=r.pointOut.ms;delete r.pointOut
+   if(r.ms<e.cutoffs[r.s]){r.status='finish';r.gates=e.gateTotals[r.s]}
+  }
+ }
+ save();paint();tick()}
+function elapsed(r){return Math.max(0,Math.floor((Date.now()-r.started)/10)*10)}
+function tick(){
+ const r=book?.active;if(!r)return
+ if(r.status==='finish'&&Date.now()-r.started-r.ms>60000)document.querySelector('[onclick="resetAttempt()"]')?.remove()
+ if(!r.status&&elapsed(r)>=e.cutoffs[r.s])return stopRun()
+ if($('clock'))$('clock').textContent=timerText(r.status?r.ms:elapsed(r))
+}
+setInterval(tick,40)
+function stopRun(){
+ const r=book.active
+ if(!r||r.status)return
+ r.ms=Math.min(elapsed(r),e.cutoffs[r.s]);if(!r.ms)return
+ tab='Timer';root.scrollTop=0;r.status=r.ms>=e.cutoffs[r.s]?'dnf':'finish'
+ r.gates=r.status==='finish'?e.gateTotals[r.s]:S.singleGateDnf(e.scoringFormat,e.gateTotals[r.s])?1:0;save();paint()
+}
+function dnf(){
+ const r=book.active,max=e.gateTotals[r.s],g=usesSorrca2024Preset(e)?'0':S.singleGateDnf(e.scoringFormat,max)?'1':prompt('Gates cleared (0–'+max+')',r.status==='dnf'?r.gates:0)
+ if(g===null)return
+ if(!/^\d+$/.test(g)||+g>max)return say('Check gates cleared.')
+ if(!r.status&&!confirm('Record DNF and stop timing?'))return
+ r.status='dnf';r.ms=e.cutoffs[r.s];r.gates=+g;save();paint()
+}
+function finish(){
+ const r=book.active
+ if(r?.status==='finish'&&!r.ms)return say('Zero time. Reset this attempt or mark DNF.')
+ if(!r?.status||!confirm('Save #'+e.drivers[r.d].num+' • '+r.status+' • '+timerText(r.ms)+' • '+r.gates+' gates • '+r.counts.reduce((a,b)=>a+b,0)+' taps?'))return
+ r.at=Date.now();book.runs.push(r);delete book.active;try{save()}catch(err){book.runs.pop();book.active=r;throw err}chosen='';say('Saved on phone. Keep this tab open.');paint();setTimeout(wakeBase,900)
+}
+function copyRuns(){exportFile({id:state.id,...book},'Marshal-'+state.id+'-'+Date.now())}
+const cleanRun=({synced,conflict,pointOut,...r})=>r
+const canonical=r=>JSON.stringify(r,Object.keys(r).sort())
+async function sync(auto=false){
+ if(busy||book.active)return
+ const selected=$('driver')?.value
+ identity();busy=true;if(!auto)say('Syncing…')
+ try{
+ if(!await checkBase()){
+  if(remoteLink&&!book.active)return await exchange()
+  throw Error('Base unavailable or different station')
+ }
+ }catch(err){if(!auto||err.message!=='Base unavailable or different station'){
+ const msg=viaRemote&&(!navigator.onLine||err.name==='TimeoutError'||err instanceof TypeError)?'Remote offline · auto retry enabled':err.message
+ if(!book.active)say(msg+' • Local records retained.')
+ }}
+ finally{busy=false;if(!book.active&&book.v){const keep=$('driver')?.value||selected;paint();if(keep&&$('driver')&&Array.from($('driver').options).some(opt=>opt.value===keep))$('driver').value=keep}}
+}
+const validId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(x)&&!(x in Object.prototype)
+const asList=x=>Array.isArray(x)?x.filter(a=>a!=null):Object.values(x||{}).filter(a=>a!=null)
+const requireC=(ok,msg)=>{if(!ok)throw Error(msg)}
+const allowedStage=(ev,s)=>!ev.cancelled43?.["SS"+(s+1)]&&(!ev.groupRotationV28?.enabled||!!(ev.groupRotationV28.stages?.['SS'+(s+1)]?.included&&!ev.groupRotationV28.stages['SS'+(s+1)].cancelled))
+const runKey=(d,s)=>d+'/'+s
+const historicalItems=(r,ev=e)=>r.savedItems||ev.penaltyRules.map((v,i)=>({...v,ruleId:v.id,unit:ev.penaltyTimeUnit,count:r.counts[i]})).filter(x=>x.count)
+function phoneSetup(){
+ const list=state.jobs||[]
+ return '<section><small>01 / ASSIGNMENT</small><h2>Choose your group</h2><label>Marshal name<input id=who maxlength=32 value="'+esc(book.marshal)+'"></label><label>Available group & stage<select id=group onchange="jobView()">'+opt('','Select your group')+list.map(j=>opt(j.group,'Group '+j.group+' • SS'+(j.s+1)+' • '+j.drivers.length+' drivers')).join('')+'</select></label><div id=jobView></div>'+btn('Request SS','requestSS()','go')+btn('Refresh assignments','refreshJobs()')+'<p>Wait for approval. Use your paired name and group. No group listed? Ask Main to verify and release the previous SS.</p></section>'
+}
+function jobView(){
+ const j=state.jobs.find(v=>v.group===$('group').value)
+ $('jobView').textContent=j?j.drivers.map(d=>'#'+e.drivers[d].num+' '+e.drivers[d].name).join(' · '):''
+}
+async function refreshJobs(){
+ if(remoteLink)return sync()
+ identity();save()
+ const next=await api('event')
+ requireC(next.id===state.id,'Event changed. Scan the current QR.')
+ state=next;e=state.event;cache43();paint()
+}
+async function requestSS(){
+ if(book.v||busy)return
+ identity()
+ const job=state.jobs.find(x=>x.group===book.group)
+ requireC(book.marshal&&job,'Enter your name and choose a group.')
+ book.s=job.s;busy=true
+ try{
+ if(remoteLink&&!await checkBase()){
+  requireC(job.group===remoteLink.group&&book.marshal===remoteLink.marshal,'Use your paired group and marshal name.')
+  return await exchange(job)
+ }
+ book.v=await api('reserve',{...job,rev:e.revision43||0,previous:book.previous,id:state.id,phone:book.phone,marshal:book.marshal});delete book.requestPending;adopt()}
+ catch(err){
+  if(!book.v&&err.message.startsWith('Setup changed'))await refreshJobs()
+  say(err.message)
+ }finally{busy=false}
+}
+function resetAttempt(){
+ const a=book.active
+ if(!a||a.status!=='finish'||a.ms>60000||Date.now()-a.started-a.ms>60000)return say('Reset window expired.')
+ if(!confirm('Reset only this unsaved attempt and its penalties?')||Date.now()-a.started-a.ms>60000)return
+ delete book.active
+ try{save()}catch(err){book.active=a;throw err}
+ chosen=a.d;paint();$('driver').value=a.d;say('False start reset. Press START when ready.')
+}
+function hero(){return ''}
+function shellInfo(){return 'Internet QR · Keep this tab open. Save a phone backup before changing devices.'}
+function cache43(){localStorage.setItem(prefix+'config',JSON.stringify(state))}
+async function checkBase(){return false}
+const {host,room,id,invite}=Object.fromEntries(params)
+const prefix='pc451:'+host+':'+room+':'+id+':'
+let pending451,attempt=0
+function showJoin(){
+ root.innerHTML='<section><small>PLAN C · INTERNET QR</small><h2>Join as marshal</h2><label>Marshal name<input id="name451" maxlength="32" autocomplete="off"></label><label>Group<input id="group451" maxlength="40" placeholder="A" autocapitalize="characters"></label>'+btn('Request SS','enrol451()','go')+'<p>Use your assigned group. Main will verify your code before timing.</p></section>'
+}
+async function enrol451(){
+ const name=$('name451').value.trim(),group=$('group451').value.trim()
+ if(!name||!group)return say('Enter your name and group.')
+ const p={device:uid()+uid(),name,group,id,nonce:uid(),invite,at:Date.now()}
+ localStorage.setItem(prefix+'pending',JSON.stringify(p))
+ await wait451(p)
+}
+async function wait451(p){
+ pending451=p
+ const n=++attempt
+ const link={url:host,room,route:p.device,marshal:p.name,group:p.group}
+ root.innerHTML='<section><small>GROUP '+esc(p.group)+' · '+esc(p.name)+'</small><h2>Verify with Main</h2><h1 style="letter-spacing:3px">'+p.nonce.slice(0,8)+'</h1><p id="wait451">Connecting…</p>'+btn('Retry connection','wait451(pending451)')+btn('Change details','cancel451()')+'</section>'
+ while(n===attempt){
+  remoteLink=link
+  try{
+   await mailbox('outbox')
+   const q={rev:-1,nonce:uid(),id,at:Date.now()}
+   await mailbox('inbox',q)
+   for(let i=0;i<12&&n===attempt;i++){
+    await new Promise(r=>setTimeout(r,800))
+    const a=await mailbox('outbox')
+    if(n!==attempt)return
+    if(a?.nonce!==q.nonce||a.id!==id)continue
+    const v=a.visit
+    if(!a.event||!v||v.status!=='active'||v.id!==id||v.group!==p.group||v.marshal!==p.name)throw Error('Check assignment')
+    state={id,event:a.event,runs:[],jobs:a.jobs||[]};e=a.event
+    lastSaved=localStorage.getItem(store)
+    if(lastSaved) return location.reload()
+    book={phone:v.phone,marshal:v.marshal,group:v.group,v,s:v.s,runs:[]}
+    cache43();localStorage.setItem(prefix+'link',JSON.stringify(link));save()
+    localStorage.removeItem(prefix+'pending')
+    connected=remoteReady=viaRemote=true;tab='Timer';say('Remote connected · SS approved');paint();return
+   }
+  }catch(err){
+   if(n!==attempt||book)return
+   if(!p.sent&&Date.now()-p.at<300000){
+    try{remoteLink={...link,route:p.invite};await mailbox('inbox',p);p.sent=true;localStorage.setItem(prefix+'pending',JSON.stringify(p))}
+    catch{}finally{remoteLink=link}
+   }
+  }
+  if(n!==attempt)return
+  $('wait451').textContent=p.sent?'Waiting for Main approval. If no request appears, check your group with Main and scan a fresh QR.':'Check internet and QR expiry. Retrying…'
+  if(Date.now()-p.at>300000){$('wait451').textContent='Check approval with Main. Retry if approved or scan a fresh QR.';return}
+  await new Promise(r=>setTimeout(r,3000))
+ }
+}
+function cancel451(){
+ if(!confirm('Ask Main to decline any waiting request first. Change details?'))return
+ attempt++;localStorage.removeItem(prefix+'pending');showJoin()
+}
+function boot451(){
+ requireC(/^https:\/\/bsara-c41-[a-z0-9-]+(?:\.[a-z0-9-]+)?\.(?:firebaseio\.com|firebasedatabase\.app)$/.test(host)&&/^[0-9a-f]{32}$/.test(room)&&/^[0-9a-f]{20}$/.test(id)&&/^[0-9a-f]{48}$/.test(invite),'Scan a current internet QR from Main.')
+ store=prefix+'book';lastSaved=localStorage.getItem(store)
+ if(lastSaved){
+  state=JSON.parse(localStorage.getItem(prefix+'config'));e=state.event
+  remoteLink=JSON.parse(localStorage.getItem(prefix+'link'));book=JSON.parse(lastSaved)
+  paint();wakeBase();return
+ }
+ const p=JSON.parse(localStorage.getItem(prefix+'pending')||'null')
+ if(p&&p.invite===invite)return wait451(p)
+ showJoin()
+}
+try{boot451()}catch(err){root.textContent=err.message}
+</script>
