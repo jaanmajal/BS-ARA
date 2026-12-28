@@ -131,7 +131,7 @@ function doPost(e){
       if(p.action==='submit')lock.releaseLock();
       if(!['reserve','checkin'].includes(p.action))signalDesk_(props,p.event);
     }
-    if(admin&&p.returnDesk&&['editSettings','finish','paid','decline','revise','toggle','walkFinish','absentFinish'].includes(p.action)){
+    if(admin&&p.returnDesk&&['editSettings','finish','paid','decline','revise','toggle','walkFinish','absentFinish','handover','reconcile'].includes(p.action)){
       const desk=route(state,{action:'desk',part:'list'},true,Date.now());
       const {banner,qrPhoto,manual,...summary}=desk.c;
       desk.c=summary;desk.summaryOnly=true;desk.reviewEnabled=reviewEvents_(props).includes(p.event);
@@ -261,6 +261,17 @@ function route(s,p,admin,now,upload){
   }
   const used=list.filter(live).length+(c.manual||[]).length;
   const open=c.open&&(!c.deadline||now<c.deadline);
+
+  if(a==='handover'){
+    check(admin,'Organiser only');
+    check(!c.handoverClosed,'Final laptop handover has already closed online registration.');
+    const unresolved=list.filter(live).filter(r=>r.status!=='approved');
+    check(!unresolved.length,'Resolve all pending, syncing, walk-in sync and correction records before final handover ('+unresolved.length+' unresolved).');
+    c.open=false;c.gate=false;c.handoverClosed=true;c.handoverAt=now;
+    s.version=(s.version||0)+1;
+    return {closed:true,at:now,approved:list.filter(r=>r.status==='approved').length};
+  }
+
   const approved=list.filter(r=>r.status==='approved');
   if(a==='view')return {c:{...c,manual:[]},open,used,version:s.version,roster:c.show?[...(c.manual||[]),...approved.map(({name,num})=>({name,num}))]:[]};
   if(a==='desk'){
@@ -268,7 +279,62 @@ function route(s,p,admin,now,upload){
     return {c,rows:list.filter(live).map(r=>({...own(r),receipt:r.receipt}))};
   }
   s.entries=list.filter(live);
-  if(a==='toggle'){check(admin,'Organiser only');c[p.field==='gate'?'gate':'open']=!!p.value;return true}
+
+  if(a==='reconcile'){
+    check(admin,'Organiser only');
+    check(c.handoverClosed===true&&c.open===false,'Complete final laptop handover before importing reconciliation.');
+    const pkg=p.package;
+    check(pkg&&pkg.format==='BSARA-PLAN-C-RECONCILIATION'&&pkg.schema===1&&pkg.eventId===p.event,'Invalid or different-event reconciliation package.');
+    check(typeof pkg.reconciliationId==='string'&&/^REC-[A-Za-z0-9_-]{16,80}$/.test(pkg.reconciliationId),'Invalid reconciliation ID.');
+    s.reconciliations=s.reconciliations||{};
+    if(s.reconciliations[pkg.reconciliationId])return {alreadyImported:true,summary:s.reconciliations[pkg.reconciliationId]};
+    const roster=pkg.roster||{},registrations=pkg.registrations||[],payments=pkg.payments||[],attendance=pkg.attendance||[];
+    check(Array.isArray(registrations)&&Array.isArray(payments)&&Array.isArray(attendance),'Incomplete reconciliation data.');
+    const byDriver=Object.fromEntries(registrations.map(r=>[r.driverId,r]));
+    const byRegistration=new Map(s.entries.map(r=>[r.id,r]));
+    const added=[],updated=[];
+    for(const r of (pkg.localWalkins||[])){
+      if(!r||!String(r.registrationId||'').startsWith('LOCAL-'))continue;
+      if(byRegistration.has(r.registrationId))continue;
+      const d=roster[r.driverId];
+      check(d&&String(d.num||'')&&String(d.name||''),'Local walk-in is missing its roster details.');
+      check(!s.entries.some(x=>String(x.num)===String(d.num)),'Race number conflict for local walk-in #'+d.num+'. Resolve manually.');
+      const memberMap=d.members||{},members=Object.keys(memberMap).sort((a,b)=>Number(a.slice(1))-Number(b.slice(1))).map(k=>memberMap[k]).filter(Boolean);
+      const memberAttendance=attendance.filter(a=>a.driverId===r.driverId).map(a=>({memberIndex:a.memberIndex,checkedInAt:a.checkedInAt}));
+      const late=(pkg.lateEntries||{})[r.driverId],exhibition=(pkg.exhibition||{})[r.driverId];
+      const entry={id:r.registrationId,token:Utilities.getUuid(),name:String(d.name),phone:String(r.phone||''),members,
+        method:String(r.method||'Cash'),status:'approved',rev:1,num:String(d.num),paid:['paid','free'].includes(r.paymentStatus),
+        arrived:memberAttendance.length>0,memberAttendance,walkIn:true,localPlanC:true,
+        lateEntryMode:late?'catchup':exhibition?'exhibition':'standard',exhibition:!!exhibition};
+      s.entries.push(entry);byRegistration.set(entry.id,entry);added.push(entry.id);
+    }
+    for(const r of registrations){
+      const entry=r.registrationId?byRegistration.get(r.registrationId):null;
+      if(!entry)continue;
+      if(r.source==='LocalOverride'&&r.phone)entry.phone=String(r.phone);
+      const marks=attendance.filter(a=>a.driverId===r.driverId);
+      if(marks.length){entry.arrived=true;entry.memberAttendance=marks.map(a=>({memberIndex:a.memberIndex,checkedInAt:a.checkedInAt}));}
+      const late=(pkg.lateEntries||{})[r.driverId],exhibition=(pkg.exhibition||{})[r.driverId];
+      if(late)entry.lateEntryMode='catchup';
+      if(exhibition){entry.lateEntryMode='exhibition';entry.exhibition=true;}
+      updated.push(entry.id);
+    }
+    const paymentIds=new Set();
+    for(const pay of payments){
+      if(!pay||pay.recordedBy==='Main Registration'||!['received','verified'].includes(pay.status))continue;
+      const r=byDriver[pay.driverId],entry=r?.registrationId?byRegistration.get(r.registrationId):null;
+      if(!entry)continue;
+      entry.offlinePayments=entry.offlinePayments||[];
+      if(entry.offlinePayments.some(x=>x.paymentId===pay.paymentId))continue;
+      entry.offlinePayments.push({paymentId:pay.paymentId,amountCents:pay.amountCents,method:pay.method,status:pay.status,reference:pay.reference,recordedAt:pay.recordedAt,recordedBy:pay.recordedBy});
+      entry.paid=true;paymentIds.add(pay.paymentId);
+    }
+    const summary={added:added.length,updated:updated.length,payments:paymentIds.size,attendance:attendance.length,importedAt:now};
+    s.reconciliations[pkg.reconciliationId]={...summary,contentHash:String(pkg.contentHash||'')};
+    s.version=(s.version||0)+1;
+    return {alreadyImported:false,summary};
+  }
+  if(a==='toggle'){check(admin,'Organiser only');if(p.field==='open'&&p.value===true)check(!c.handoverClosed,'Online registration is permanently closed after laptop handover.');c[p.field==='gate'?'gate':'open']=!!p.value;return true}
   if(a==='reserve'){
     check(open&&p.version===s.version,'Reload event details');
     check(used<1000,'Online entry limit reached');
