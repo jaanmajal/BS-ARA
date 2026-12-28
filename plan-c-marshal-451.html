@@ -1,4 +1,4 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>BS-ARA / PLAN C HYBRID • Internet QR 4.5.2</title>
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>BS-ARA / PLAN C HYBRID • Internet QR 4.5.3</title>
 <style>
 *{box-sizing:border-box}body{background:#0b111c;color:#f2f6fc;font:16px/1.45 system-ui;margin:0}main,header{margin:auto;max-width:1060px;padding:18px}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #28364a}b.logo{font:italic 900 23px Arial}em,small{color:#ffb35a;font-weight:750;letter-spacing:1px}h1,h2,p{margin:6px 0 14px}h1{font-size:clamp(24px,4vw,38px)}p{color:#b9c9df}section,details{padding:18px;background:#151f30;border:1px solid #2a3a51;border-radius:19px;margin:12px 0}button,select,input{font:inherit;color:inherit;border:1px solid #425571;background:#22314a;border-radius:12px;padding:12px;width:100%;margin:5px 0;min-height:48px}button,summary{font-weight:750;cursor:pointer}button:hover{border-color:white}.go{background:#ffa448;color:#180f06}.stop{background:#c13849}.ok{color:#61e4bb}.row{display:flex;gap:10px;align-items:center}.row>*{min-width:0;flex:1}canvas{width:100%;max-width:275px;image-rendering:pixelated;border-radius:10px}#clock{text-align:center;font:bold clamp(36px,11vw,60px) monospace;padding:14px 0}#note{position:sticky;top:0;background:#653617;color:white;z-index:4;padding:12px;white-space:pre-line}#note:empty{display:none}table{width:100%;border-collapse:collapse;text-align:left}td,th{border-bottom:1px solid #36465f;padding:10px;white-space:nowrap}th{font-size:13px;color:#a8bedc}section{overflow:auto}body.phone main{max-width:520px}button:disabled{opacity:.5}summary{padding:6px} @media(min-width:800px){.grid{display:grid;grid-template-columns:305px 1fr;gap:18px}.grid>*{min-width:0}}@media print{header,.hide,button,details{display:none}body,section,th{background:white;color:black}section{overflow:visible}table{font-size:10px}td,th{padding:3px}}
 .hero{display:block;max-height:320px;object-fit:contain;width:100%;border-radius:16px;background:#101a2b;margin-bottom:16px}
@@ -10991,8 +10991,8 @@ function linkPhone(pairing){
  if(!pairing){remoteReady=false;return}
  mailbox('outbox').then(()=>{remoteReady=true;statusCard()}).catch(()=>{remoteReady=false;statusCard()})
 }
-async function mailbox(box,payload){
- const {url,room,route}=remoteLink
+async function mailbox(box,payload,link=remoteLink){
+ const {url,room,route}=link
  const response=await fetch(url+'/planC41/'+room+'/'+box+'/'+route+'.json',{
   method:payload?'PUT':'GET',body:payload?JSON.stringify(JSON.stringify(payload)):undefined,
   credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(5500)})
@@ -11123,9 +11123,14 @@ const requireC=(ok,msg)=>{if(!ok)throw Error(msg)}
 const allowedStage=(ev,s)=>!ev.cancelled43?.["SS"+(s+1)]&&(!ev.groupRotationV28?.enabled||!!(ev.groupRotationV28.stages?.['SS'+(s+1)]?.included&&!ev.groupRotationV28.stages['SS'+(s+1)].cancelled))
 const runKey=(d,s)=>d+'/'+s
 const historicalItems=(r,ev=e)=>r.savedItems||ev.penaltyRules.map((v,i)=>({...v,ruleId:v.id,unit:ev.penaltyTimeUnit,count:r.counts[i]})).filter(x=>x.count)
+function options453(list,locked=[]){
+ return opt('',list.length?'Select group & SS':'No available SS')+
+ list.map(j=>{const n=j.count??j.drivers.length;return opt(j.group,'Group '+j.group+' • SS'+(j.s+1)+' • '+n+(n===1?' driver':' drivers'))}).join('')+
+ locked.map(j=>'<option disabled value="">'+esc('Group '+j.group+' • SS'+(j.s+1)+' • In use')+'</option>').join('')
+}
 function phoneSetup(){
  const list=state.jobs||[]
- return '<section><small>01 / ASSIGNMENT</small><h2>Choose your group</h2><label>Marshal name<input id=who maxlength=32 value="'+esc(book.marshal)+'"></label><label>Available group & stage<select id=group onchange="jobView()">'+opt('','Select your group')+list.map(j=>opt(j.group,'Group '+j.group+' • SS'+(j.s+1)+' • '+j.drivers.length+' drivers')).join('')+'</select></label><div id=jobView></div>'+btn('Request SS','requestSS()','go')+btn('Refresh assignments','refreshJobs()')+'<p>Wait for approval. Use your paired name and group. No group listed? Ask Main to verify and release the previous SS.</p></section>'
+ return '<section><small>01 / ASSIGNMENT</small><h2>Choose your group</h2><label>Marshal name<input id=who maxlength=32 value="'+esc(book.marshal)+'"></label><label>Group & SS<select id=group onchange="jobView()">'+options453(list,state.inUse453)+'</select></label><div id=jobView></div>'+(list.length?btn('Request SS','requestSS()','go'):'<button disabled>Request SS</button>')+btn('Refresh assignments','refreshJobs()')+'<p>Wait for approval. Use your paired name and group. No group listed? Ask Main to verify and release the previous SS.</p></section>'
 }
 function jobView(){
  const j=state.jobs.find(v=>v.group===$('group').value)
@@ -11151,7 +11156,7 @@ async function requestSS(){
  }
  book.v=await api('reserve',{...job,rev:e.revision43||0,previous:book.previous,id:state.id,phone:book.phone,marshal:book.marshal});delete book.requestPending;adopt()}
  catch(err){
-  if(!book.v&&err.message.startsWith('Setup changed'))await refreshJobs()
+  if(!book.v&&/Setup changed|already reserved|Assignment changed/.test(err.message))await refreshJobs()
   say(err.message)
  }finally{busy=false}
 }
@@ -11170,10 +11175,52 @@ async function checkBase(){return false}
 const {host,room,id,invite}=Object.fromEntries(params)
 const prefix='pc451:'+host+':'+room+':'+id+':'
 let pending451,attempt=0
+let seq453=0, board453
+async function read453(){
+ const data=await mailbox('outbox',null,{url:host,room,route:invite})
+ if(!data||data.id!==id||!Array.isArray(data.jobs))throw Error('Waiting for Main')
+ return data
+}
+function show453(name='',notice=''){
+ root.innerHTML='<section><small>PLAN C · INTERNET QR</small><h2>Choose your group</h2><label>Marshal name<input id="name451" maxlength="32" autocomplete="off"></label><label>Group & SS<select id="group451" disabled><option>Loading…</option></select></label><p id="hint453" role="status"></p><button class="go" id="ask453" onclick="sendRequest453()" disabled>Request SS</button>'+btn('Refresh assignments','load453()')+'<p>Main will verify your code before timing.</p></section>'
+ $('name451').value=name
+ say(notice);load453()
+}
+async function load453(check=false){
+ const seq=++seq453, list=$('group451'), ask=$('ask453'), hint=$('hint453')
+ const old=board453, group=list.value, prev=old?.jobs.find(j=>j.group===group)
+ list.disabled=ask.disabled=true;hint.textContent='Checking with Main…'
+ let data
+ for(let i=0;i<5;i++){
+  try{data=await read453();break}catch{}
+  if(seq!==seq453||!list.isConnected)return
+  await new Promise(r=>setTimeout(r,1000))
+ }
+ if(seq!==seq453||!list.isConnected)return
+ if(!data){
+  list.innerHTML=opt('','Assignments unavailable')
+  hint.textContent='Check internet and refresh assignments. If the invitation expired, scan a new Internet QR.'
+  return
+ }
+ board453=data
+ list.innerHTML=options453(data.jobs,data.locked)
+ list.disabled=ask.disabled=!data.jobs.length
+ hint.textContent=data.jobs.length?'':'No group available. Ask Main or refresh assignments.'
+ const match=data.jobs.find(j=>j.group===group&&j.s===prev?.s&&j.count===prev.count&&old.rev===data.rev)
+ if(match)list.value=group
+ else if(prev){say('Assignment changed. Select an available group and SS.');return}
+ if(check&&match){ask.disabled=list.disabled=true;await enrol451({...match,rev:data.rev})}
+}
+function sendRequest453(){
+ if(!$('name451').value.trim()){$('name451').focus();return say('Enter your marshal name.')}
+ if(!$('group451').value){$('group451').focus();return say('Select your group and SS.')}
+ say('');return load453(true)
+}
 function showJoin(){
+ if(params.get('menu')==='453')return show453()
  root.innerHTML='<section><small>PLAN C · INTERNET QR</small><h2>Join as marshal</h2><label>Marshal name<input id="name451" maxlength="32" autocomplete="off"></label><label>Group<input id="group451" maxlength="40" required autocomplete="off" placeholder="Enter your group" autocapitalize="characters"></label>'+btn('Request SS','enrol451()','go')+'<p>Use your assigned group. Main will verify your code before timing.</p></section>'
 }
-async function enrol451(){
+async function enrol451(job){
  const name=$('name451').value.trim(),group=$('group451').value.trim()
  if(!name||!group){
   const field=$(!name?'name451':'group451')
@@ -11185,6 +11232,7 @@ async function enrol451(){
   return say(message)
  }
  const p={device:uid()+uid(),name,group,id,nonce:uid(),invite,at:Date.now()}
+ if(job)Object.assign(p,{s:job.s,count:job.count,rev:job.rev})
  localStorage.setItem(prefix+'pending',JSON.stringify(p))
  await wait451(p)
 }
@@ -11205,7 +11253,7 @@ async function wait451(p){
     if(n!==attempt)return
     if(a?.nonce!==q.nonce||a.id!==id)continue
     const v=a.visit
-    if(!a.event||!v||v.status!=='active'||v.id!==id||v.group!==p.group||v.marshal!==p.name)throw Error('Check assignment')
+    if(!a.event||!v||v.status!=='active'||v.id!==id||v.group!==p.group||v.marshal!==p.name||(p.s!=null&&v.s!==p.s))throw Error('Check assignment')
     state={id,event:a.event,runs:[],jobs:a.jobs||[]};e=a.event
     lastSaved=localStorage.getItem(store)
     if(lastSaved) return location.reload()
@@ -11216,6 +11264,13 @@ async function wait451(p){
    }
   }catch(err){
    if(n!==attempt||book)return
+   if(p.sent&&p.s!=null){
+    const menu=await read453().catch(()=>null)
+    if(n!==attempt)return
+    if(menu?.rejected?.includes(p.device.slice(-16))){
+     localStorage.removeItem(prefix+'pending');attempt++;show453(p.name,'Assignment changed. Choose again.');return
+    }
+   }
    if(!p.sent&&Date.now()-p.at<300000){
     try{remoteLink={...link,route:p.invite};await mailbox('inbox',p);p.sent=true;localStorage.setItem(prefix+'pending',JSON.stringify(p))}
     catch{}finally{remoteLink=link}
@@ -11248,7 +11303,7 @@ let win452,origin452,nonce452,link452
 function park452(){
  const v=book.v
  document.querySelector('nav')?.remove()
- root.innerHTML='<section><small>PLAN C · 4.5.2</small><h2>Sync via Base QR</h2><p>'+esc(book.marshal)+' · '+esc(book.group)+' · SS'+(v.s+1)+'</p>'+
+ root.innerHTML='<section><small>PLAN C · 4.5.3</small><h2>Sync via Base QR</h2><p>'+esc(book.marshal)+' · '+esc(book.group)+' · SS'+(v.s+1)+'</p>'+
  (book.transferred452?'<p>Verified by laptop. Continue in the local Wi-Fi tab. Do not use this tab for timing.</p>':
  '<p>Connect to the base Wi-Fi. Stay connected even without internet. Take a photo of the Local QR on the laptop or paste its full link below.</p><label>Scan Local QR<input type="file" id="photo452" accept="image/*" capture="environment"></label><label>Local QR link<input type="url" id="addr452" autocomplete="off" placeholder="http://192.168.…:8765/#join=…"></label><p id="msg452">Timing and remote sync paused. Keep this tab open.</p><button id="go452" class="go" disabled>Open base & sync</button><p>If the tab is blocked, export the backup, open Local QR with the phone camera and import the backup in Groups.</p>'+btn('Cancel before transfer','cancel452()'))+btn('Export phone backup','copyRuns()')+'</section>'
  if(book.transferred452)return
