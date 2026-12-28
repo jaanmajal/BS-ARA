@@ -615,13 +615,24 @@ function start(root,event,control){
 
  function downloadPlanC47(finalHandover){
    control.assertAccess();
-   control.snapshot();const source=structuredClone(control.exportRaceSnapshot47());
-   if(!source||!source.drivers)throw Error('Refresh Main Control before exporting.');
-   if(source.groupRotationV28?.enabled||Object.values(source.results||{}).some(v=>Object.keys(v||{}).length))
+   control.snapshot();const raw=structuredClone(control.exportRaceSnapshot47());
+   if(!raw||!raw.drivers)throw Error('Refresh Main Control before exporting.');
+   if(raw.groupRotationV28?.enabled||Object.values(raw.results||{}).some(v=>Object.keys(v||{}).length)||Object.values(raw.penalties||{}).some(v=>Object.keys(v||{}).length))
      throw Error('Export to Plan C before Main group draw or race activity. Use laptop for the official draw.');
-   source.eventId=event;
-   source.results=source.results||{};
-   source.penalties=source.penalties||{};
+   // Whitelist event/setup data only. Never export Main device, marshal-session,
+   // director-review, authentication or private control fields to the laptop.
+   const source={
+     eventId:event,eventName:String(raw.eventName||c.name||''),eventDate:String(raw.eventDate||c.date||''),
+     venue:String(raw.venue||c.venue||''),banner:String(raw.banner||c.banner||''),
+     registration:{mode:raw.registration?.mode|| (Number(c.size)>1?'team':'solo'),
+       size:Number(raw.registration?.size||c.size||1),members:structuredClone(raw.registration?.members||{})},
+     drivers:structuredClone(raw.drivers),scoringFormat:raw.scoringFormat,
+     cutoffs:structuredClone(raw.cutoffs||[]),gateTotals:structuredClone(raw.gateTotals||[]),
+     penaltyRules:structuredClone(raw.penaltyRules||[]),dnfUnclearedGateMinutes:raw.dnfUnclearedGateMinutes,
+     penaltyTimeUnit:raw.penaltyTimeUnit,sorrCaBonusPoints:raw.sorrCaBonusPoints,
+     publicResultsEnabled:raw.publicResultsEnabled!==false,results:{},penalties:{},
+     groupRotationV28:{enabled:false},drawOrders:{},drawLocks:{}
+   };
    source._syncBackup={eventId:event,exportedAt:Date.now(),pendingChanges:[],activeStages:[],mainBusy:false,mode:'Main registration export'};
    const regs=[],unresolved=[],seen=new Set();
    for(const r of rows){
