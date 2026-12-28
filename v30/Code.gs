@@ -5,13 +5,26 @@ function doPost(e){
   try{
     check(e.postData.length<4500000,'Upload too large');
     const p=JSON.parse(e.postData.contents),props=PropertiesService.getScriptProperties();
+    const review=p.action==='accountant';
+    let reviewer;
+    if(review){
+      check(!p.key && ['events','list','receipt','approve','reject','cash'].includes(p.op),'Invalid review request');
+      reviewer=reviewIdentity_(p.idToken,props);
+      if(p.op==='events')return out({result:reviewEvents_(props)});
+    }
     check(typeof p.event==='string'&&/^[A-Za-z0-9-]{1,80}$/.test(p.event),'Invalid event');
     const secret=props.getProperty('ADMIN_KEY'),admin=!!secret&&secret.length>=10&&p.key===secret;
     check(lock.tryLock(12000),'Busy. Retry shortly.');
+    if(review)check(reviewEvents_(props).includes(p.event),'Event access denied');
     const key='event:'+p.event,id=props.getProperty(key);
     check(id||admin&&p.action==='publish','Event not published');
     const file=id&&DriveApp.getFileById(id);
     const state=file?JSON.parse(file.getBlob().getDataAsString()):{entries:[]};
+    if(review){
+      const result=reviewEntry_(state,p,Date.now(),reviewer);
+      if(result.saved)file.setContent(JSON.stringify(state));
+      return out({result});
+    }
     function folder(){
       const root=DriveApp.getFolderById(props.getProperty('FOLDER_ID'));
       check(root.getSharingAccess()===DriveApp.Access.PRIVATE,'Use a restricted folder');
@@ -86,7 +99,7 @@ function route(s,p,admin,now,upload){
     const paymentLocked=active.some(r=>r.status!=='approved');
     if(a==='desk')return {c,revision,used:active.length+manual,manual,paymentLocked};
     check(p.revision===revision,'Settings changed. Reopen Edit settings.');
-    const x=p.changes,allowed=['max','minutes','deadline','venue','show','banner','qr','qrPhoto','instructions'];
+    const x=p.changes,allowed=['max','minutes','deadline','venue','show','banner','qr','qrPhoto','instructions','rules'];
     check(x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length>0&&Object.keys(x).every(k=>allowed.includes(k)),'Invalid or locked setting');
     check(Number.isInteger(p.manualCount)&&p.manualCount>=0,'Refresh the race list');
     const count=active.length+Math.max(manual,p.manualCount);
@@ -101,6 +114,7 @@ function route(s,p,admin,now,upload){
       check(!x.deadline||!active.some(r=>['held','revise'].includes(r.status)&&r.until>x.deadline),'A reservation or correction runs past that deadline. Choose a later time.');
     }
     if('show' in x)check(typeof x.show==='boolean','Invalid visibility');
+    if('rules' in x)check(typeof x.rules==='string'&&x.rules.length<=4000,'Additional rules too long');
     if('venue' in x)check(typeof x.venue==='string'&&x.venue.length<=300,'Venue too long');
     const photo=v=>typeof v==='string'&&v.length<=280000&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(v);
     const url=v=>typeof v==='string'&&v.length<=2048&&/^https:\/\/[^\s<>]+$/.test(v);
@@ -261,4 +275,62 @@ function sendReviewNotice_(props){
     subject:'[BS-ARA] Registration needs review',
     body:'A registration is ready for review. Open Main Control, select your event and go to Driver Registration > Registration Centre > Load dashboard.\n\nhttps://jaanmajal.github.io/BS-ARA/'
   });
+}
+
+// Registration-only API. No browser-provided role, Drive ID or organiser key.
+function reviewIdentity_(token,props){
+  const denied='Accountant access denied. Sign in again.';
+  const uid=props.getProperty('ACCOUNTANT_UID');
+  check(uid && typeof token==='string' && token.length<8192 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token),denied);
+  const project='bs-ara-v28';
+  const response=UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyBb9ied2R61qBxqA1tvkf7AMDREsGcCeXQ',{
+    method:'post',contentType:'application/json',payload:JSON.stringify({idToken:token}),
+    followRedirects:false,muteHttpExceptions:true
+  });
+  check(response.getResponseCode()===200,denied);
+  const user=JSON.parse(response.getContentText()).users[0];
+  // Check project and sign-in context only after Firebase validates the exact token.
+  const claims=JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(token.split('.')[1])).getDataAsString());
+  check(user && !user.disabled && user.localId===uid && user.email==='bsreg@gmail.com' &&
+    claims.aud===project && claims.iss==='https://securetoken.google.com/'+project &&
+    claims.sub===uid && claims.email===user.email && claims.exp>Date.now()/1000 &&
+    claims.auth_time>=Number(user.validSince||0) && claims.firebase &&
+    claims.firebase.sign_in_provider==='password' && !claims.firebase.tenant,denied);
+  return uid;
+}
+function reviewEvents_(props){
+  return (props.getProperty('ACCOUNTANT_EVENTS')||'').split(',').map(x=>x.trim())
+    .filter(x=>/^[A-Za-z0-9-]{1,80}$/.test(x)&&props.getProperty('event:'+x));
+}
+function reviewEntry_(s,p,now,uid){
+  const rows=s.entries.filter(r=>r.status!=='held' && r.status!=='expired' && (!r.until||r.until>now));
+  if(p.op==='list')return {name:s.config.name,fee:s.config.fee,rows:rows.map(r=>({
+    id:r.id,rev:r.rev,name:r.name,members:r.members,phone:r.phone,num:r.num,status:r.status,
+    method:r.method,paid:!!r.paid,hasReceipt:!!r.receipt,reviewed:!!r.accountantApproved
+  }))};
+  const r=rows.find(x=>x.id===p.id);
+  check(r && r.rev===p.rev,'Entry changed or expired. Refresh before reviewing.');
+  if(p.op==='receipt'){
+    const match=/^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)\//.exec(r.receipt||'');
+    check(match,'Receipt unavailable. Contact organiser.');
+    const f=DriveApp.getFileById(match[1]),type=f.getMimeType();
+    check(['image/png','image/jpeg','application/pdf'].includes(type)&&f.getSize()<=3145728,'Unsupported receipt');
+    return {type,data:Utilities.base64Encode(f.getBlob().getBytes())};
+  }
+  if(p.op==='cash'){
+    check(r.method==='Cash' && r.status==='approved' && !r.paid,'Refresh payment status.');
+    r.paid=true;
+  }else{
+    check(r.status==='pending','Already reviewed. Refresh the list.');
+    if(p.op==='reject'){
+      r.status='expired';r.until=now;
+    }else{
+      check(p.op==='approve' && (r.method!=='QR'||(r.receipt&&p.verified===true)),'Verify the payment first.');
+      // Reuse the existing durable lock. Only Main can write the race number and finish.
+      r.accountantApproved=true;r.status='syncing';r.until=0;
+    }
+  }
+  if(!s.reviewLog)s.reviewLog=[];
+  s.reviewLog.push({uid,at:now,id:r.id,rev:r.rev,op:p.op});
+  return {saved:true};
 }

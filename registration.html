@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://identitytoolkit.googleapis.com https://script.google.com https://script.googleusercontent.com; img-src blob:; frame-src blob:; base-uri 'none'; form-action 'none'">
+<title>BS-ARA Registration</title>
+<style>
+*{box-sizing:border-box}body{background:#09121b;color:#eef4f7;font:16px/1.5 system-ui;margin:0}
+main{max-width:760px;margin:auto;padding:clamp(16px,4vw,32px)}
+header,nav,section{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #314455;padding-bottom:16px}
+b,small{color:#ffce55}small{font-weight:750;letter-spacing:.1em}h1,h2,p{margin:6px 0 12px}h1{font-size:clamp(21px,4vw,30px)}h2{font-size:20px}
+form,article{background:#111f2c;padding:20px;border:1px solid #2b4052;border-radius:14px;margin:14px 0;overflow-wrap:anywhere}
+form{max-width:420px;margin:8vh auto 16px}input,select,button,a{border-radius:8px;border:1px solid #476073;background:#182c3d;font:inherit;color:inherit;padding:11px;max-width:100%}
+input,select{width:100%;display:block;margin:5px 0 15px;background:#09121b}
+button,a{cursor:pointer;font-weight:650}button.primary{background:#ffce55;color:#09121b;border-color:transparent}
+button.danger{color:#ffb6ac}button:disabled{opacity:.55}form button{width:100%}
+p,label{color:#c0d0df}#notice{color:#ffda84;white-space:pre-line}nav input,nav select{flex:1 1 170px;margin:0}
+img,iframe{display:block;width:100%;margin:14px 0;border:0}iframe{height:65vh}a{display:inline-block}
+</style></head><body><main>
+<header><h1>BS-ARA Registration</h1><button id="logout" hidden>Sign out</button></header>
+<form id="login" method="post">
+<small>ACCOUNTANT ACCESS</small><h2>Sign in to review entries</h2>
+<label>Email<input id="email" type="email" autocomplete="username" value="bsreg@gmail.com" readonly></label>
+<label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+<button class="primary" disabled>Sign in</button></form>
+<p role="status" id="notice"></p>
+<div id="desk" hidden>
+<label>Event<select id="events"></select></label><h2 id="title"></h2>
+<nav><input type="search" id="search" aria-label="Search entries" placeholder="Name, phone or number">
+<select id="filter" aria-label="Filter entries"><option value="">All entries</option><option value="pending">Pending review</option><option value="syncing">Awaiting roster sync</option><option value="approved">Confirmed</option><option value="due">Cash due</option></select>
+<button id="refresh">Refresh</button></nav>
+<p id="count"></p><div id="rows"></div></div>
+</main><script src="firebase-config.js"></script><script src="v30/config.js"></script><script src="v30/review.js?v=1"></script></body></html>

@@ -1,0 +1,17 @@
+# BS-ARA Registration
+
+The separate accountant page is registration.html. Use a separate browser profile or device for the organiser. Never share an unlocked Main session. The accountant page signs in with the prefilled Firebase email and keeps its ID token in memory for up to 55 minutes. It never loads Main, the key vault, or the database SDK.
+
+## Activate the existing deployment
+
+1. Compare the private BS-ARA Registration V30 editor source and Version 9 with v30/Code.gs before merging. Preserve private changes, ADMIN_KEY, FOLDER_ID, mail settings, event properties and Drive files.
+2. Verify the deployed Firebase rules in bs-ara-v28. Keep full writes and control sessions restricted to the actual organiser UID. Keep marshal operations limited to the existing paired anonymous sessions or organiser. Verify that the accountant UID cannot write event data or access private controls. Public event data remains public. Do not upload the placeholder rules template or give the accountant database privileges.
+3. In the same Apps Script project, set ACCOUNTANT_UID to the verified Firebase UID of bsreg@gmail.com. Set ACCOUNTANT_EVENTS to the comma-separated IDs of published events authorised for review. Missing properties deny access. Clear ACCOUNTANT_EVENTS to suspend access.
+4. Save the merged code. Authorise the new external request scope as the owner by running the existing checkReviewEmail function in the editor. If scopes are explicit include https://www.googleapis.com/auth/script.external_request alongside existing scopes. Confirm the Firebase Web API key allows Identity Toolkit calls from Apps Script. Keep existing API restrictions in place.
+5. Under Deploy → Manage deployments edit the current Web App, select New version and deploy. Keep its execution identity, audience and /exec URL. Verify public registration, rules editing and a test registration before sharing the link.
+
+## Review
+
+Check the payment against the bank record before approving a QR entry. Cash stays due until recorded after roster sync. Rejection releases the place. An approval locks the entry against resubmission and places it in Main → Registration centre → Refresh → Sync to roster. The organiser assigns any required late-entry group there. The entrant gets a confirmed number only after Main finishes the existing transaction. If interrupted, refresh and retry roster sync for the same entry. Never manually duplicate a queued driver.
+
+Run node v30/review.test.cjs from the repository root. The tests use simulated services. For rollback, disable accountant events, finish queued entries through Main and select the previous version on the same deployment.

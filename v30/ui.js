@@ -405,7 +405,7 @@ function start(root,event,control){
    screen('<h1>Publish event</h1><small>'+esc(event)+' · Public event details</small><form>'+
    field('venue','Venue & time',x.venue)+photoField('banner','Event banner (optional)')+
    '<section><h2>Event rules</h2><small>From New Event · Same rules page as Results</small>'+ruleSummary(eventInfo)+'</section>'+
-   '<label>Additional rules (optional)<textarea name="rules" rows="2">'+esc(x.rules)+'</textarea></label>'+
+   '<label>Additional rules<textarea name="rules" maxlength="4000" rows="2">'+esc(x.rules)+'</textarea></label>'+
    select('pay','Payment',[['Free','Free'],['Cash','Cash only'],['QR','QR only'],['Both','QR and cash']],x.pay)+
    field('fee','Fee in RM per '+(control.snapshot().size>1?'team':'driver'),x.fee||0,'type="number" min="0" step=".01"')+
    photoField('qr','Payment QR')+
@@ -499,10 +499,11 @@ function start(root,event,control){
      field('minutes','Reservation minutes for new entries',x.minutes,'type="number" min="1" max="1440" required inputmode="numeric"')+
      '<small>Existing reservations keep their original expiry.</small></div>'+
      '<div class="cardBox"><h2>Event display</h2>'+field('venue','Venue & time',x.venue,'maxlength="300"')+box('show','Show confirmed entries',x.show)+
+     '<label>Additional rules<textarea name="rules" maxlength="4000" rows="5">'+esc(x.rules)+'</textarea></label>'+
      '<details><summary>Change event banner</summary>'+photoField('banner','Event banner')+'</details></div>'+
      '<div class="cardBox"><h2>Payment</h2><small>'+esc(x.pay)+' · '+fee()+' · Locked</small>'+
      (canPay?'<details><summary>Payment instructions'+(qr?' & QR':'')+'</summary><label>Instructions<textarea name="instructions" maxlength="4000" rows="6">'+esc(x.instructions)+'</textarea></label>'+(qr?photoField('qr','Payment QR'):'')+'</details>':'<small>QR and instructions are locked while entries are on hold, under review or syncing.</small>')+'</div>'+
-     '<small>Event ID, '+esc(title())+', fee, payment methods and rules stay unchanged.</small>'+
+     '<small>Event ID, '+esc(title())+', fee, payment methods and scoring format stay unchanged.</small>'+
      button('saveSettings','Save changes',true)+button('backDesk','Cancel')+'</form>');
    const f=query('form'),el=f.elements;
    f.onsubmit=e=>e.preventDefault();
@@ -526,7 +527,7 @@ function start(root,event,control){
    saveSettings=async()=>{
      if(!f.reportValidity())return;
      const patch={},names=[];
-     for(const [k,label] of Object.entries({max:'Capacity',minutes:'Reservation minutes',deadline:'Registration deadline',venue:'Venue & time',instructions:'Payment instructions'})){
+     for(const [k,label] of Object.entries({max:'Capacity',minutes:'Reservation minutes',deadline:'Registration deadline',venue:'Venue & time',rules:'Additional rules',instructions:'Payment instructions'})){
        if(!el[k]||initial.get(k)===el[k].value)continue;
        patch[k]=k==='deadline'?(el[k].value?Date.parse(el[k].value):0):['max','minutes'].includes(k)?Number(el[k].value):el[k].value.trim();
        names.push(label+(k==='max'?' · '+x.max+' → '+patch.max:''));
@@ -601,7 +602,7 @@ function start(root,event,control){
    (r.receipt&&safeUrl(r.receipt)?'<a href="'+safeUrl(r.receipt)+'" target="_blank" rel="noreferrer">Review receipt in Drive ↗</a>':'')+
    groupField(r)+(r.status==='pending'?button('approve:'+r.id,r.method==='QR'?'Verify payment & approve':'Approve entry',true)+button('revise:'+r.id,'Request correction')+button('decline:'+r.id,'Decline and release slot'):'')+
    (r.status==='walkSync'?button('retryWalk:'+r.id,'Retry walk-in sync',true):'')+
-   (r.status==='syncing'?button('resume:'+r.id,'Retry roster sync',true):'')+
+   (r.status==='syncing'?button('resume:'+r.id,r.accountantApproved?'Accountant approved · Sync to roster':'Retry roster sync',true):'')+
    (r.status==='approved'&&r.method==='Cash'&&!r.paid?button('paid:'+r.id,'Record cash received'):'')+
    noShowButton(r)+(r.arrived?'<span class="flag">Checked in</span>':c.gate&&r.status==='approved'?button('checkin:'+r.id,'Manual check-in'):'')+'</section>').join('')+'<p id="noMatches" hidden>No matching entries.</p>');
    const search=query('#entrySearch'),cards=root.querySelectorAll('.entryRow');
