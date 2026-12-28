@@ -612,6 +612,64 @@ function start(root,event,control){
      return desk('Settings saved');
    };
  }
+
+ function downloadPlanC47(finalHandover){
+   control.assertAccess();
+   const source=structuredClone(control.snapshot());
+   if(!source||!source.drivers)throw Error('Refresh Main Control before exporting.');
+   if(source.groupRotationV28?.enabled||Object.values(source.results||{}).some(v=>Object.keys(v||{}).length))
+     throw Error('Export to Plan C before Main group draw or race activity. Use laptop for the official draw.');
+   source.eventId=event;
+   source.results=source.results||{};
+   source.penalties=source.penalties||{};
+   source._syncBackup={eventId:event,exportedAt:Date.now(),pendingChanges:[],activeStages:[],mainBusy:false,mode:'Main registration export'};
+   const regs=[],unresolved=[],seen=new Set();
+   for(const r of rows){
+     if(r.status!=='approved'){unresolved.push({registrationId:r.id,name:r.name||'',status:r.status});continue;}
+     let driverId='online-'+r.id;
+     if(!source.drivers[driverId]){
+       const match=Object.entries(source.drivers).find(([id,d])=>String(d.num)===String(r.num)&&String(d.name||'').trim().toUpperCase()===String(r.name||'').trim().toUpperCase());
+       if(!match)throw Error('Approved registration '+r.id+' is missing from the Main race roster. Refresh and retry.');
+       driverId=match[0];
+     }
+     seen.add(driverId);
+     regs.push({driverId,registrationId:r.id,raceNumber:String(r.num),name:String(r.name||''),phone:String(r.phone||''),members:Array.isArray(r.members)?r.members:[],method:String(r.method||'Unknown'),paid:!!r.paid,amountCents:Math.round(Number(c.fee||0)*100),revision:Number(r.rev||0),status:r.status,source:'Registration Centre'});
+   }
+   for(const [driverId,d] of Object.entries(source.drivers)){
+     if(seen.has(driverId))continue;
+     regs.push({driverId,registrationId:null,raceNumber:String(d.num||''),name:String(d.name||''),phone:'',members:source.registration?.members?.[driverId]?Object.values(source.registration.members[driverId]):[],method:'Unknown',paid:false,amountCents:0,revision:0,status:'approved',source:'Main roster'});
+   }
+   const pkg={format:'BSARA-PLAN-C-REGISTRATION',schema:1,eventId:event,snapshotId:crypto.randomUUID().replace(/-/g,''),exportedAt:Date.now(),
+     finalHandover:!!finalHandover,onlineRegistrationOpen:!!c.open,handoverClosed:c.handoverClosed===true,
+     registrationInfo:{fee:Number(c.fee||0),pay:String(c.pay||''),size:Number(c.size||1)},event:source,registrations:regs,unresolved};
+   if(finalHandover&&(!pkg.handoverClosed||pkg.onlineRegistrationOpen))throw Error('Final handover is not closed. Close registration first.');
+   const blob=new Blob([JSON.stringify(pkg,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download='BS-ARA-'+event+'-'+(finalHandover?'FINAL-HANDOVER':'REGISTRATION-UPDATE')+'-'+Date.now()+'.json';a.click();
+   setTimeout(()=>URL.revokeObjectURL(url),2500);
+   return pkg;
+ }
+ async function exportPlanCUpdate47(){await desk();downloadPlanC47(false)}
+ async function finalHandoverPlanC47(){
+   control.assertAccess();
+   if(!c.handoverClosed){
+     if(!confirm('Close public online registration permanently for '+event+' and prepare the final laptop handover? Resolve all pending approvals first.'))return;
+     const result=await api('handover');
+     if(!result?.closed)throw Error('Main did not confirm final handover. Refresh and check registration status.');
+   }
+   await desk();
+   downloadPlanC47(true);
+   return desk('Final laptop handover package exported');
+ }
+ async function importPlanCReconciliation47(){
+   control.assertAccess();
+   const file=query('#planCReconcileFile')?.files?.[0];if(!file)throw Error('Choose a laptop reconciliation JSON file.');
+   const pkg=JSON.parse(await file.text());
+   if(pkg.format!=='BSARA-PLAN-C-RECONCILIATION'||pkg.schema!==1||pkg.eventId!==event)throw Error('This reconciliation package does not match '+event+'.');
+   if(!confirm('Import Plan C event-day reconciliation?\n\nLocal walk-ins: '+(pkg.localWalkins||[]).length+'\nPayments: '+(pkg.payments||[]).length+'\nAttendance records: '+(pkg.attendance||[]).length+'\n\nDuplicate packages are safely ignored.'))return;
+   const result=await api('reconcile',{package:pkg});
+   return desk(result?.alreadyImported?'Reconciliation was already imported':'Plan C reconciliation imported');
+ }
+
  async function desk(message=''){
    lastList=null;
    const indicator=query('[data-do="desk"]')||query('[data-do="unlock"]');
@@ -664,9 +722,9 @@ function start(root,event,control){
    screen('<small class="eyebrow">'+esc(c.name)+'</small><h1>Registration centre</h1>'+(message?'<p role="status" class="flag">'+esc(message)+'</p>':'')+
    '<div class="stats">'+metric('Pending review',pendingCount)+metric('Approved',confirmed.length)+metric('Checked in',confirmed.filter(r=>r.arrived).length)+metric('Received',money(confirmed.filter(r=>r.paid).length*c.fee))+'</div><small>Online + walk-ins · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
    (demo?'':'<div class="cardBox"><div class="space"><b>Capacity</b><span>'+esc(c.max||'No custom limit')+' '+(c.size>1?'teams':'drivers')+'</span></div>'+button('editSettings','Edit settings')+'</div>')+
-   '<div class="'+(walk?'grid':'')+'">'+walk+button('desk','Refresh')+'</div><details><summary>Registration controls & sharing</summary><small>Format & fee locked · '+esc(title())+' · '+fee()+'</small>'+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
+   '<div class="'+(walk?'grid':'')+'">'+walk+button('desk','Refresh')+(demo?'':(c.handoverClosed?button('exportFinal','Download final laptop package'):button('exportLaptop','Export update for Plan C')+button('finalHandover','Close online registration & export final')))+'</div><details><summary>Registration controls & sharing</summary><small>Format & fee locked · '+esc(title())+' · '+fee()+'</small>'+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
    (demo?'':button('share','Share registration')+button('check','Share check-in'))+'<div id="share"></div></details>'+
-   access+noShowInfo+holdList+'<h2>Entries</h2><input id="entrySearch" type="search" aria-label="Search entries" placeholder="Name, race number or phone">'+
+   access+(demo?'':'<details><summary>Plan C offline reconciliation</summary><label>Reconciliation JSON<input id="planCReconcileFile" type="file" accept=".json,application/json"></label>'+button('reconcileLaptop','Import laptop reconciliation')+'</details>')+noShowInfo+holdList+'<h2>Entries</h2><input id="entrySearch" type="search" aria-label="Search entries" placeholder="Name, race number or phone">'+
    '<div class="filters">'+[['all','All'],['pending','Review'],['approved','Approved'],['due','Cash due']].map(([id,label])=>'<button type="button" data-filter="'+id+'">'+label+'</button>').join('')+'</div>'+
    entries.map(r=>'<section class="entryRow"><small>'+esc(r.id)+(r.walkIn&&r.status==='approved'?' · Walk-in':'')+' · '+status(r)+'</small><h2>'+esc(r.name||'Registration')+'</h2>'+
    (r.name?'<p>'+[r.phone,...(r.members||[])].filter(Boolean).map(esc).join(' · ')+'</p><p class="warn">'+payment(r)+'</p>':'')+
@@ -776,6 +834,10 @@ function start(root,event,control){
          query('#share').innerHTML='<a target="_blank" rel="noopener" href="'+esc(url)+'">'+esc(url)+'</a><canvas></canvas><a id="download" download="BS-ARA-'+action+'.png">Save QR</a><a class="btn" href="https://wa.me/?text='+encodeURIComponent(c.name+' · '+(action==='check'?'Check-in':'Registration')+' '+url)+'" target="_blank" rel="noreferrer">Share to WhatsApp</a>';
          drawQR(url);return;
        }
+       case 'exportLaptop':return exportPlanCUpdate47();
+       case 'finalHandover':return finalHandoverPlanC47();
+       case 'exportFinal':await desk();downloadPlanC47(true);return;
+       case 'reconcileLaptop':return importPlanCReconciliation47();
        case 'walk':return walkInForm();
        case 'retryWalk':
          if(!r?.walkIn||r.status!=='walkSync')throw Error('Refresh the dashboard.');
