@@ -1830,7 +1830,13 @@ function installRegistration(){
      if(centreMemory!==session||!session.valid()||$('raceDialog'))return;
      session.key=saved;
    }
-   BSARAOpen(id,{summaryScope:session,snapshot,assertAccess,
+   function exportRaceSnapshot47(){
+     assertAccess();snapshot();
+     const out=structuredClone(data);
+     out.eventId=id;
+     return out;
+   }
+   BSARAOpen(id,{summaryScope:session,snapshot,exportRaceSnapshot47,assertAccess,
      trusted:MainDevice.trusted,
      readKey(){assertAccess();return session.key},
      async rememberKey(value){
