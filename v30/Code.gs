@@ -302,7 +302,7 @@ function route(s,p,admin,now,upload){
     check(typeof pkg.reconciliationId==='string'&&/^REC-[A-Za-z0-9_-]{16,80}$/.test(pkg.reconciliationId),'Invalid reconciliation ID.');
     check(typeof pkg.contentHash==='string'&&/^[a-f0-9]{64}$/i.test(pkg.contentHash),'Invalid reconciliation checksum.');
     s.reconciliations=s.reconciliations||{};
-    if(s.reconciliations[pkg.reconciliationId])return {alreadyImported:true,summary:s.reconciliations[pkg.reconciliationId]};
+    if(s.reconciliations[pkg.reconciliationId]){check(s.reconciliations[pkg.reconciliationId].contentHash===pkg.contentHash,'Reconciliation ID was reused with different content.');return {alreadyImported:true,summary:s.reconciliations[pkg.reconciliationId]};}
     const roster=pkg.roster||{},registrations=pkg.registrations||[],payments=pkg.payments||[],attendance=pkg.attendance||[];
     check(Array.isArray(registrations)&&Array.isArray(payments)&&Array.isArray(attendance)&&Array.isArray(pkg.localWalkins||[]),'Incomplete reconciliation data.');
     const byDriver=Object.fromEntries(registrations.map(r=>[r.driverId,r]));
@@ -329,8 +329,10 @@ function route(s,p,admin,now,upload){
       const entry=r.registrationId?byRegistration.get(r.registrationId):null;
       if(!entry)continue;
       if(r.source==='LocalOverride'&&r.phone)entry.phone=String(r.phone);
+      entry.method=String(r.method||entry.method||'Unknown');
       entry.paymentPending=r.paymentStatus==='pending';
       entry.paymentDue=r.paymentStatus==='due';
+      if(r.paymentStatus==='paid'||r.paymentStatus==='free'){entry.paid=true;entry.paymentDue=false;entry.paymentPending=false;}
       const marks=attendance.filter(a=>a.driverId===r.driverId);
       if(marks.length){entry.arrived=true;entry.memberAttendance=marks.map(a=>({memberIndex:a.memberIndex,checkedInAt:a.checkedInAt}));}
       const late=(pkg.lateEntries||{})[r.driverId],exhibition=(pkg.exhibition||{})[r.driverId];
@@ -344,6 +346,8 @@ function route(s,p,admin,now,upload){
       check(typeof pay.paymentId==='string'&&pay.paymentId.length>0&&!seenPayments.has(pay.paymentId),'Duplicate or invalid payment ID.');
       seenPayments.add(pay.paymentId);
       check(byDriver[pay.driverId]&&Number.isSafeInteger(pay.amountCents)&&pay.amountCents>0&&['Cash','QR'].includes(pay.method)&&['pending','received','verified','superseded'].includes(pay.status),'Invalid payment record.');
+      if(pay.method==='Cash')check(pay.status==='received'||pay.status==='superseded','Cash ledger entries must represent received cash.');
+      if(pay.method==='QR'&&pay.status==='received')check(false,'QR transfers must be independently verified.');
       if(pay.method==='QR'&&pay.status==='verified')check(typeof pay.reference==='string'&&pay.reference.trim(),'Verified QR payment requires a bank reference.');
       const r=byDriver[pay.driverId],entry=r.registrationId?byRegistration.get(r.registrationId):null;
       if(!entry)continue;
