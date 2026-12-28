@@ -4,19 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#0b111a">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://identitytoolkit.googleapis.com https://script.google.com https://script.googleusercontent.com; img-src blob:; frame-src blob:; base-uri 'none'; form-action 'none'">
-<title>BS-ARA Registration</title>
+<meta name="theme-color" content="#101d2d">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://identitytoolkit.googleapis.com https://script.google.com https://script.googleusercontent.com; img-src 'self' blob:; frame-src blob:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="logo.png">
+<title>BS-ARA REGISTRATION</title>
 <style>
 :root{color-scheme:dark;--bg:#0b111a;--panel:#141e2c;--edge:#2a394b;--ink:#f4f7fc;--muted:#adbed2;--accent:#ff9c65;--cash:#61deba;--due:#ffd080;--qr:#9bbfff}
 *{box-sizing:border-box} [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}
 main,.top{width:min(calc(100% - 32px),1024px);margin:auto}main{padding:18px 0 max(40px,env(safe-area-inset-bottom))}
-header{background:#0e1622;border-bottom:1px solid var(--edge);padding-top:env(safe-area-inset-top)}
+header{background:#101d2d;border-bottom:1px solid #334459;box-shadow:0 5px 14px #03091144;padding-top:env(safe-area-inset-top)}
 .top,.line,.actions,.searchbar,.head,.status,.mark,button,a{display:flex;align-items:center;gap:8px}
 .line,.top,.head{justify-content:space-between}.top{min-height:62px}.mark{gap:9px}
-h1,h2,h3,p{margin:0}h1{font-size:clamp(17px,4vw,22px);letter-spacing:-.5px;font-weight:850}h1 span{font-weight:500;color:#ced9e9}
-.mark svg{width:28px;height:27px;fill:var(--accent);stroke:none}
+h1,h2,h3,p{margin:0}h1{font:italic 950 clamp(16px,4.25vw,22px)/1.15 system-ui;letter-spacing:-.045em}
+h1:before{content:'';display:inline-block;width:5px;height:.8em;transform:skew(-17deg);margin:0 8px 0 5px;background:#ffd169;box-shadow:-4px 0 #9c7530}
+#logout{flex:none;min-height:44px}
+.mark img{width:42px;height:42px;object-fit:contain;border-radius:8px;flex:none}
 svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 h2{font-size:clamp(19px,3vw,25px);letter-spacing:-.4px;line-height:1.22;overflow-wrap:anywhere}
 small,.sub,label{font-size:13px;color:var(--muted)}.eyebrow{font-size:11px;letter-spacing:1.45px;font-weight:800;text-transform:uppercase;color:var(--accent)}
@@ -83,7 +86,7 @@ dialog h2{font-size:21px;margin-bottom:14px}dialog p{margin:8px 0;overflow-wrap:
 @media(min-width:760px){.event{display:flex;gap:14px;align-items:center}.event .line{flex:1}.event #events{margin:0;max-width:32%}
 #rows{grid-template-columns:repeat(2,minmax(0,1fr))}.empty,article.expanded{grid-column:1/-1}.panel{padding:18px 22px}.metric{padding:13px 16px}.metric strong{font-size:22px}main{padding-top:24px}}
 @media(max-width:520px){
- main,.top{width:calc(100% - 28px)}.top{min-height:54px}.mark{gap:6px}.mark svg{width:23px}
+ main,.top{width:calc(100% - 28px)}.top{min-height:54px}.mark{gap:6px}.mark img{width:36px;height:36px}
  .panel{padding:13px 13px 11px}.metrics{gap:5px;margin:11px -5px 0}.metric{padding:9px 6px}.metric span,.metric small{font-size:11px}.metric[data-long="true"] strong{font-size:13px}
  .event .line{gap:8px}.event .sub{gap:3px 8px}#refresh{font-size:13px;padding:8px;gap:5px}
  #filters{gap:4px}#filters button{font-size:13px;gap:4px}#filters span{font-size:11px;min-width:17px;padding:2px 4px}
@@ -91,11 +94,11 @@ dialog h2{font-size:21px;margin-bottom:14px}dialog p{margin:8px 0;overflow-wrap:
  article{padding:13px}#entries{margin-top:13px}#copy{font-size:12px}
  .money strong{font-size:16px}#search::placeholder{font-size:14px}
 }
-@media(max-width:365px){.metric strong{font-size:13px}.metric span{font-size:10px}#filters button{font-size:12px}#filters{gap:2px}#refresh span{display:none}#refresh{width:42px}.mark svg{width:18px}h1{font-size:16px}#sort{max-width:35%}}
+@media(max-width:365px){.metric strong{font-size:13px}.metric span{font-size:10px}#filters button{font-size:12px}#filters{gap:2px}#refresh span{display:none}#refresh{width:42px}.mark img{width:30px;height:30px}h1{font-size:15px}#logout svg{display:none}#sort{max-width:35%}}
 </style></head>
 <body>
 <header><div class="top">
-<div class="mark"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M0 26 11 2h7L7 26zm11 0L22 2h10L21 26z"/></svg><h1>BS-ARA <span>Registration</span></h1></div>
+<div class="mark"><img src="logo.png" alt="" width="42" height="42"><h1>BS-ARA REGISTRATION</h1></div>
 <button id="logout" class="quiet" hidden>Sign out <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg></button>
 </div></header>
 <main>
