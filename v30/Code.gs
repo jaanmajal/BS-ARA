@@ -162,6 +162,7 @@ function route(s,p,admin,now,upload){
   // Registration settings v312. Called under the existing script lock.
   if(a==='editSettings'||(a==='desk'&&p.part==='settings')){
     check(admin,'Organiser only');
+    check(!c.handoverClosed,'Main settings are read-only after final laptop handover.');
     const active=list.filter(live),revision=s.settingsRevision||0;
     const manual=(c.manual||[]).length;
     const paymentLocked=active.some(r=>r.status!=='approved');
@@ -202,7 +203,7 @@ function route(s,p,admin,now,upload){
   // End registration settings v312.
   if(a==='desk' && admin && p.part==='list'){
     const rows=list.filter(live).map(r=>({...own(r),receipt:r.receipt}));
-    return {c,rows,walkInEnabled:true,manualAtPublish:(c.manual||[]).length,noShows:s.noShows||[]};
+    return {c,rows,walkInEnabled:!c.handoverClosed,manualAtPublish:(c.manual||[]).length,noShows:s.noShows||[]};
   }
   if(['absentStart','absentCancel','absentFinish'].includes(a)){
     check(admin,'Organiser only');
@@ -265,6 +266,7 @@ function route(s,p,admin,now,upload){
   if(a==='handover'){
     check(admin,'Organiser only');
     check(!c.handoverClosed,'Final laptop handover has already closed online registration.');
+    check(!(c.groupRotationV28||{}).enabled,'Main group draw has already started. For Plan C primary operation, transfer before drawing groups on Main.');
     const unresolved=list.filter(live).filter(r=>r.status!=='approved');
     check(!unresolved.length,'Resolve all pending, syncing, walk-in sync and correction records before final handover ('+unresolved.length+' unresolved).');
     c.open=false;c.gate=false;c.handoverClosed=true;c.handoverAt=now;
@@ -385,7 +387,7 @@ function route(s,p,admin,now,upload){
   }
   if(a==='finish'){
     check(r.status==='syncing'&&/^\d+$/.test(p.num),'Refresh the dashboard');
-    Object.assign(r,{status:'approved',num:p.num,paid:r.method==='QR',until:0});return true;
+    Object.assign(r,{status:'approved',num:p.num,paid:r.method==='QR',until:0,rev:(r.rev||0)+1});return true;
   }
   check(false,'Unknown request');
 }
@@ -503,6 +505,7 @@ function reviewEvents_(props){
 }
 function reviewEntry_(s,p,now,uid){
   const rows=s.entries.filter(r=>r.status!=='held' && r.status!=='expired' && (!r.until||r.until>now));
+  if(!['list','receipt'].includes(p.op))check(!s.config.handoverClosed,'Main is read-only after final laptop handover. Use the laptop Event Day Centre.');
   if(p.op==='list')return {autoNumber:true,name:s.config.name,fee:s.config.fee,rows:rows.map(r=>({
     id:r.id,rev:r.rev,name:r.name,members:r.members,phone:r.phone,num:r.num,status:r.status,
     method:r.method,paid:!!r.paid,hasReceipt:!!r.receipt,reviewed:!!r.accountantApproved
