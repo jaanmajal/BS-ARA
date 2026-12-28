@@ -522,7 +522,7 @@ function reviewEntry_(s,p,now,uid){
   }
   if(p.op==='cash'){
     check(r.method==='Cash' && r.status==='approved' && !r.paid,'Refresh payment status.');
-    r.paid=true;
+    r.paid=true;r.rev=(r.rev||0)+1;
   }else{
     check(r.status==='pending','Already reviewed. Refresh the list.');
     if(p.op==='reject'){
