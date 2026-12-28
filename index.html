@@ -3089,7 +3089,7 @@ async function resumeMain(){
    app=firebase.initializeApp({...builtInConfig},mainAppName);auth=app.auth();
    const user=await Promise.race([deadline,new Promise((resolve,reject)=>{off=auth.onAuthStateChanged(resolve,reject)})]);
    off();off=null;
-   if(!user||user.uid==='KqzqfuyE1qTkHKYNdliv9tAExyn2'||user.email?.toLowerCase()==='bsreg@gmail.com'||user.isAnonymous||user.uid!==saved.uid){forgetMain();throw Error('Session expired. Sign in again.')}
+   if(!user||user.uid==='TOGO0KkPXJcuxVHsrPf0Q8kfCEE2'||user.email?.toLowerCase()==='bsreg@gmail.com'||user.isAnonymous||user.uid!==saved.uid){forgetMain();throw Error('Session expired. Sign in again.')}
    const db=app.database(),ref=db.ref('events/'+id),control=db.ref('controlSessions/'+id);
    const [session,event,gate]=await Promise.race([deadline,Promise.all([control.once('value'),ref.once('value'),db.ref(marshalGatePath(id)).once('value')])]);
    if(activeEventId()!==id||loadedLocalEventId()!==id||auth.currentUser?.uid!==saved.uid||!event.exists())throw Error('Check the Event ID and sign in manually.');
@@ -3133,7 +3133,7 @@ try{
  await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
 }
 const signed=await auth.signInWithEmailAndPassword(organiserEmail,password);
-if(signed.user?.uid==='KqzqfuyE1qTkHKYNdliv9tAExyn2'||signed.user?.email?.toLowerCase()==='bsreg@gmail.com'){await auth.signOut();throw Error('Use the BS-ARA Registration link for this account.')}
+if(signed.user?.uid==='TOGO0KkPXJcuxVHsrPf0Q8kfCEE2'||signed.user?.email?.toLowerCase()==='bsreg@gmail.com'){await auth.signOut();throw Error('Use the BS-ARA Registration link for this account.')}
 return signed;
 }
 async function signInMain(){if(online)return alert('Already connected. Disconnect before changing the Event ID or reconnecting.');
