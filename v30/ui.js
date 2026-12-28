@@ -651,6 +651,9 @@ function start(root,event,control){
  async function exportPlanCUpdate47(){await desk();downloadPlanC47(false)}
  async function finalHandoverPlanC47(){
    control.assertAccess();
+   const raceSnapshot=structuredClone(control.exportRaceSnapshot47());
+   if(raceSnapshot.groupRotationV28?.enabled||Object.values(raceSnapshot.results||{}).some(v=>Object.keys(v||{}).length))
+     throw Error('Main group draw or race activity has started. Use Plan C emergency takeover instead of final pre-race handover.');
    if(!c.handoverClosed){
      if(!confirm('Close public online registration permanently for '+event+' and prepare the final laptop handover? Resolve all pending approvals first.'))return;
      const result=await api('handover');
@@ -722,8 +725,7 @@ function start(root,event,control){
    screen('<small class="eyebrow">'+esc(c.name)+'</small><h1>Registration centre</h1>'+(message?'<p role="status" class="flag">'+esc(message)+'</p>':'')+
    '<div class="stats">'+metric('Pending review',pendingCount)+metric('Approved',confirmed.length)+metric('Checked in',confirmed.filter(r=>r.arrived).length)+metric('Received',money(confirmed.filter(r=>r.paid).length*c.fee))+'</div><small>Online + walk-ins · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
    (demo?'':'<div class="cardBox"><div class="space"><b>Capacity</b><span>'+esc(c.max||'No custom limit')+' '+(c.size>1?'teams':'drivers')+'</span></div>'+button('editSettings','Edit settings')+'</div>')+
-   '<div class="'+(walk?'grid':'')+'">'+walk+button('desk','Refresh')+(demo?'':(c.handoverClosed?button('exportFinal','Download final laptop package'):button('exportLaptop','Export update for Plan C')+button('finalHandover','Close online registration & export final')))+'</div><details><summary>Registration controls & sharing</summary><small>Format & fee locked · '+esc(title())+' · '+fee()+'</small>'+button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+
-   (demo?'':button('share','Share registration')+button('check','Share check-in'))+'<div id="share"></div></details>'+
+   '<div class="'+(walk?'grid':'')+'">'+walk+button('desk','Refresh')+(demo?'':(c.handoverClosed?button('exportFinal','Download final laptop package'):button('exportLaptop','Export update for Plan C')+button('finalHandover','Close online registration & export final')))+'</div><details><summary>Registration controls & sharing</summary><small>Format & fee locked · '+esc(title())+' · '+fee()+'</small>'+(c.handoverClosed?'<p class="flag">ONLINE REGISTRATION CLOSED · LAPTOP IS EVENT-DAY AUTHORITY</p>':button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+(demo?'':button('share','Share registration')+button('check','Share check-in')))+'<div id="share"></div></details>'+
    access+(demo?'':'<details><summary>Plan C offline reconciliation</summary><label>Reconciliation JSON<input id="planCReconcileFile" type="file" accept=".json,application/json"></label>'+button('reconcileLaptop','Import laptop reconciliation')+'</details>')+noShowInfo+holdList+'<h2>Entries</h2><input id="entrySearch" type="search" aria-label="Search entries" placeholder="Name, race number or phone">'+
    '<div class="filters">'+[['all','All'],['pending','Review'],['approved','Approved'],['due','Cash due']].map(([id,label])=>'<button type="button" data-filter="'+id+'">'+label+'</button>').join('')+'</div>'+
    entries.map(r=>'<section class="entryRow"><small>'+esc(r.id)+(r.walkIn&&r.status==='approved'?' · Walk-in':'')+' · '+status(r)+'</small><h2>'+esc(r.name||'Registration')+'</h2>'+
