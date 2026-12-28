@@ -12,9 +12,11 @@ The separate accountant page is registration.html. Use a separate browser profil
 
 ## Review
 
-Check the payment against the bank record before approving a QR entry. Cash stays due until recorded after roster sync. Rejection releases the place. An approval locks the entry against resubmission and places it in Main → Registration centre → Refresh → Sync to roster. The organiser assigns any required late-entry group there. The entrant gets a confirmed number only after Main finishes the existing transaction. If interrupted, refresh and retry roster sync for the same entry. Never manually duplicate a queued driver.
+Check the payment against the bank record before approving a QR entry. Cash stays due until recorded after roster sync. Rejection releases the place. For open, unlocked online and hybrid rosters the server records approval, inserts online-R… with the next numeric race number and confirms the registration. Refresh and use Retry sync for interrupted confirmations. A locked draw or active race requires the existing organiser late-entry procedure. The accountant cannot change groups. Cash collection is separate.
 
-Run node v30/review.test.cjs from the repository root. The tests use simulated services. For rollback, disable accountant events, finish queued entries through Main and select the previous version on the same deployment.
+The existing Web App must execute as its owner. Preserve the existing manifest and scopes. Include drive, script.external_request, script.send_mail, userinfo.email and firebase.database under https://www.googleapis.com/auth/. Authorise checkRosterConnection in the editor and check the owner's Firebase project access before updating the same deployment. Do not add database permissions to the accountant. Keep a media-aware version when rolling back. New uploads and edits move inline banner and QR data to separate restricted files, as does the first successful review. Older scripts cannot resolve those references.
+
+Run node v30/review.test.cjs from the repository root. The tests use simulated services. For rollback, disable accountant events, finish queued entries through Main and retain the media reader on the same deployment.
 
 ## Event PDF
 

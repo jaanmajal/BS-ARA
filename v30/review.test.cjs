@@ -16,7 +16,7 @@ const token='a.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.b';
 const ctx=vm.createContext({
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],setProperty:(k,v)=>props.setProperty(k,v)})},
   ContentService:{MimeType:{},createTextOutput:s=>({setMimeType:()=>JSON.parse(s)})},
-  LockService:{getScriptLock:()=>({tryLock:()=>true,hasLock:()=>false})},
+  LockService:{getScriptLock:()=>({tryLock:()=>true,hasLock:()=>false,releaseLock(){}})},
   UrlFetchApp:{fetch:(_,x)=>({getResponseCode:()=>JSON.parse(x.payload).idToken===token?200:401,
    getContentText:()=>JSON.stringify({users:[{localId:'reviewer',email:claims.email}]})})},
   Utilities:{newBlob:b=>({getDataAsString:()=>b.toString()}),base64DecodeWebSafe:s=>Buffer.from(s,'base64url'),base64Encode:()=> 'preview'},
@@ -38,13 +38,32 @@ assert.equal(list.rows.length,3);
 assert.doesNotMatch(JSON.stringify(list),/private-pass|drive.google|ADMIN_KEY/);
 assert.equal(call('receipt').result.data,'preview');
 deny('receipt',{id:'R3'});deny('approve',{rev:1,verified:true});deny('approve');
-assert.ok(call('approve',{verified:true}).result.saved);
+let race={drivers:{manual:{num:'104',name:'Anon'}},entryChannel:'Online'},writes=0;
+const lookup=ctx.UrlFetchApp.fetch;
+ctx.ScriptApp={getOAuthToken:()=> 'server-only'};
+ctx.UrlFetchApp.fetch=(url,opt)=>{
+  if(url.includes('identitytoolkit'))return lookup(url,opt);
+  assert.equal(opt.headers.Authorization,'Bearer server-only');
+  assert.ok(url.endsWith('/events/demo.json'));
+  let code=200;
+  if(opt.method==='put'){
+    assert.equal(opt.headers['If-Match'],'"etag"');
+    if(++writes===1){race.drivers.other={num:'105'};code=412}
+    else{race=JSON.parse(opt.payload);throw Error('lost response')}
+  }
+  return {getHeaders:()=>({ETag:'"etag"'}),getResponseCode:()=>code,getContentText:()=>JSON.stringify(race)};
+};
+const first=call('events',{bundle:true}).result;
+assert.equal(first.list.rows.length,3);
+assert.deepEqual(first.ids,['demo']);
+deny('approve',{verified:true});
 assert.equal(state.entries[0].status,'syncing');deny('reject');deny('approve',{verified:true});
-const race={drivers:{}};
-for(let i=0;i<2;i++)ctx.window.BSARAImport(race,state.entries[0],config,()=>false);
-assert.equal(Object.keys(race.drivers).length,1);
+assert.equal(race.drivers['online-R1'].num,'106');
+assert.deepEqual(Object.keys(race.drivers['online-R1']).sort(),['name','num']);
+const retry=call('sync').result;
+assert.equal(retry.num,'106');assert.equal(writes,2);deny('sync');
+assert.equal(retry.list.rows[0].status,'approved');
 const admin={key:props.ADMIN_KEY};
-assert.ok(call('',{...admin,action:'finish',num:race.drivers['online-R1'].num}).result);
 assert.equal(state.entries[0].paid,true);
 assert.ok(call('cash',{id:'R2'}).result.saved);deny('cash',{id:'R2'});
 assert.ok(call('reject',{id:'R4'}).result.saved);deny('approve',{id:'R4',verified:true});
@@ -134,3 +153,43 @@ assert.ok(setDoc(one,2).result.saved);
 assert.deepEqual(docCall().result,one);
 assert.equal(state.version,1);
 console.log('Event PDF publish, read, replace, remove, later upload, stale edit, size and privacy checks passed.');
+// Approval without Main, including a stale ETag, retries, team members and conflicting writes.
+race={entryChannel:'Hybrid',registration:{mode:'team',size:2},drivers:{},drawLocks:{a:true}};
+const team={id:'R90',status:'syncing',accountantApproved:true,name:'new team',members:['j','z']};
+const insert=()=>ctx.numberEntry_('demo',team,{size:2,max:2});
+assert.throws(insert,e=>e.userMessage.includes("locked"));
+delete race.drawLocks;
+ctx.UrlFetchApp.fetch=(url,opt)=>{
+  if(url.includes('identitytoolkit'))return lookup(url,opt);
+  if(opt.method==='put'){assert.equal(opt.headers['If-Match'],'"v2"');race=JSON.parse(opt.payload)}
+  return {getHeaders:()=>({etag:'"v2"'}),getResponseCode:()=>200,getContentText:()=>JSON.stringify(race)};
+};
+assert.equal(insert(),'101');assert.equal(insert(),'101');
+assert.deepEqual(race.registration.members['online-R90'],{m1:'J',m2:'Z'});
+assert.deepEqual(race.drivers['online-R90'],{num:'101',name:'NEW TEAM'});
+race={entryChannel:'Online',drivers:{manual:{num:'110',name:'OTHER'}}};
+state={config,version:1,entries:[{...entry,method:'Cash',receipt:''}]};
+const done=call('approve',{num:'999',name:'forged',paid:true,bundle:true}).result;
+assert.equal(done.num,'111');assert.equal(done.list.rows[0].paid,false);
+assert.equal(race.drivers['online-R1'].name,'DEMO');
+assert.equal(call('cash',{bundle:true}).result.list.rows[0].paid,true);
+deny('sync');deny('cash');
+const media=new Map();
+eventFolder.createFile=(name,data)=>{media.set(name,data);return {getId:()=>name}};
+const oldGet=ctx.DriveApp.getFileById;
+ctx.DriveApp.getFileById=id=>media.has(id)?{getBlob:()=>({getDataAsString:()=>media.get(id)})}:oldGet(id);
+const img='data:image/jpeg;base64,QUJD';
+state.config.banner=img;state.config.qrPhoto=img;
+assert.ok(call('',{...edit,returnDesk:true}).desk.summaryOnly);
+assert.equal(state.config.banner,undefined);
+const view=part=>call('',{action:'view',part}).result;
+assert.ok(view('summary31').media31.poster);
+assert.equal(view('summary31').c.banner,undefined);
+assert.equal(view('poster').c.banner,img);
+assert.equal(view('payment31').qrPhoto,img);
+assert.equal(view().c.qrPhoto,img);
+assert.equal(call('',{...admin,action:'desk',part:'settings'}).result.c.banner,img);
+assert.ok(call('',{...edit,revision:1,changes:{banner:''}}).result.saved);
+assert.equal(view('summary31').media31.poster,false);
+assert.equal(view('payment31').qrPhoto,img);
+console.log('Independent numbering, locked roster, cash, teams and private media checks passed.');

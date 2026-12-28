@@ -18,7 +18,7 @@ const box=(n,t,v)=>'<label><input type="checkbox" name="'+n+'" '+(v?'checked':''
 const summaries31=new WeakMap();
 function start(root,event,control){
  const scope=control?.summaryScope;
- let posterFetch;
+ let posterFetch,returnedDesk;
  function preview31(){
    const prev=scope&&summaries31.get(scope);
    if(!prev||prev.event!==event||Date.now()-prev.at>300000)return '';
@@ -30,11 +30,11 @@ function start(root,event,control){
  const posterKey='bsara-public-header-1:'+event;
  function cachedPoster(){
    if(demo)return;
-   try{const item=JSON.parse(sessionStorage.getItem(posterKey));if(item?.until>Date.now())return item}catch{}
+   try{const item=JSON.parse(localStorage.getItem(posterKey));if(item?.until>Date.now())return item}catch{}
  }
  function cache31(result){
    const {name,date,venue,banner}=result.c;
-   if(!demo)try{sessionStorage.setItem(posterKey,JSON.stringify({until:Date.now()+300000,version:result.version,posterRevision:result.c.posterRevision||0,ad:{name,date,venue,banner}}))}catch{}
+   if(!demo)try{localStorage.setItem(posterKey,JSON.stringify({until:Date.now()+300000,version:result.version,posterRevision:result.c.posterRevision||0,ad:{name,date,venue,banner}}))}catch{}
  }
  async function media31(part,controller){
    const timer=setTimeout(()=>controller.abort(),20000);
@@ -59,9 +59,9 @@ function start(root,event,control){
  }
  async function loadView(){
    const cache=cachedPoster();
-   const result=await api('view',demo||params.has('paymentQR')?{}:{part:'summary31'});
+   const result=await api('view',demo||params.has('paymentQR')?{}:{part:'summary31',includePoster:!cache?.ad?.banner});
    if(result.media31?.poster&&cache?.version===result.version&&(cache.posterRevision||0)===(result.c.posterRevision||0))result.c.banner=cache.ad.banner;
-   cache31(result);
+   if(result.c.banner||!result.media31?.poster)cache31(result);
    viewTime=Date.now();
    return result;
  }
@@ -91,7 +91,7 @@ function start(root,event,control){
  }
  async function api(action,args={}){
    if(control&&!demo)control.assertAccess();
-   const p={event,action,...args};if(key)p.key=key;
+   const p={event,action,...args};if(key){p.key=key;p.returnDesk=true}
    if(demo)return window.demoAPI(p);
    if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(window.BSARA_ENDPOINT))throw Error('Online registration is not connected. Configure v30/config.js first.');
    const read=['view','desk','track'].includes(action);
@@ -120,11 +120,11 @@ function start(root,event,control){
        if(scope)summaries31.delete(scope);control.rememberKey('');key='';login();
      }
    }
-   if(out.error)throw Error(out.error);return out.result;
+   if(out.error)throw Error(out.error);returnedDesk=out.desk;return out.result;
  }
  async function run(fn){
    if(busy)return;busy=true;root.setAttribute('aria-busy','true');
-   writing=false;const msg=query('[role=alert]');if(msg)msg.textContent='Working…';
+   returnedDesk=null;writing=false;const msg=query('[role=alert]');if(msg)msg.textContent='Working…';
    try{await fn();const notice=query('[role=alert]');if(notice?.textContent==='Working…')notice.textContent=''}
    catch(e){
      if(control&&!demo&&(!root.isConnected||root.parentElement?.open===false))return;
@@ -608,7 +608,7 @@ function start(root,event,control){
      if(!confirm('Save changes for '+event+'?\n\n'+names.join('\n')))return;
      const result=await api('editSettings',{revision:res.revision,manualCount:control.snapshot().manual.length,changes:patch});
      if(!result?.saved)throw Error('Refresh to verify the event settings.');
-     try{sessionStorage.removeItem(posterKey)}catch{}
+     try{localStorage.removeItem(posterKey)}catch{}
      return desk('Settings saved');
    };
  }
@@ -617,7 +617,7 @@ function start(root,event,control){
    const indicator=query('[data-do="desk"]')||query('[data-do="unlock"]');
    if(indicator)indicator.disabled=true;
    let response;
-   try{response=await api('desk',{part:'list'})}
+   try{response=returnedDesk||await api('desk',{part:'list'});returnedDesk=null}
    finally{if(indicator)indicator.disabled=false}
    if(!demo)await control.rememberKey(key);
    lastList={at:Date.now(),response};
@@ -735,7 +735,7 @@ function start(root,event,control){
          for(const n of ['fee','max','minutes'])x[n]=Number(x[n]);
          for(const n of ['deadline','cashUntil'])x[n]=x[n]?Date.parse(x[n]):0;
          await api('publish',{first:true,config:{...x,...control.snapshot(),show:!!x.show,open:!!x.open,gate:c?.gate||false}});
-         try{sessionStorage.removeItem(posterKey)}catch{}
+         try{localStorage.removeItem(posterKey)}catch{}
          return desk();
        }
        case 'editSettings':return editSettings();

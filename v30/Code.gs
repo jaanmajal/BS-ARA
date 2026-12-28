@@ -8,9 +8,14 @@ function doPost(e){
     const review=p.action==='accountant';
     let reviewer;
     if(review){
-      check(!p.key && ['events','list','receipt','approve','reject','cash'].includes(p.op),'Invalid review request');
+      check(!p.key && ['events','list','receipt','approve','reject','cash','sync'].includes(p.op),'Invalid review request');
       reviewer=reviewIdentity_(p.idToken,props);
-      if(p.op==='events')return out({result:reviewEvents_(props)});
+      p.initial=false;
+      if(p.op==='events'){
+        const ids=reviewEvents_(props);
+        if(!p.bundle||!ids.length)return out({result:ids});
+        p.event=p.event||ids[0];p.op='list';p.initial=true;
+      }
     }
     check(typeof p.event==='string'&&/^[A-Za-z0-9-]{1,80}$/.test(p.event),'Invalid event');
     const secret=props.getProperty('ADMIN_KEY'),admin=!!secret&&secret.length>=10&&p.key===secret;
@@ -31,10 +36,32 @@ function doPost(e){
       return out({result:{reviewEnabled:p.enabled}});
     }
     const file=id&&DriveApp.getFileById(id);
-    const state=file?JSON.parse(file.getBlob().getDataAsString()):{entries:[]};
+    const raw=file&&file.getBlob().getDataAsString();
+    if(['view','desk','track'].includes(p.action)||review&&['list','receipt'].includes(p.op))lock.releaseLock();
+    const state=file?JSON.parse(raw):{entries:[]};
+    if(file&&!review&&(p.action==='view'||p.action==='desk'&&admin))readMedia_(state,p);
     if(review){
+      if(p.op==='sync')return out({result:completeReview_(state,file,p,reviewer,lock)});
       const result=reviewEntry_(state,p,Date.now(),reviewer);
-      if(result.saved)file.setContent(JSON.stringify(state));
+      if(p.op==='list'&&p.initial){
+        const ids=reviewEvents_(props);
+        check(ids.includes(p.event),'Event access denied');
+        return out({result:{ids,event:p.event,list:result}});
+      }
+      if(result.saved){
+        if(!state.mediaFiles&&(state.config.banner||state.config.qrPhoto)){
+          try{splitMedia_(state,folder)}catch(_){console.warn('Media separation deferred')}
+        }
+        file.setContent(JSON.stringify(state));
+        if(p.op==='approve'){
+          try{return out({result:completeReview_(state,file,p,reviewer,lock)})}
+          catch(e){
+            if(e.userMessage==='Event access denied')throw e;
+            check(false,'Review saved. '+(e.userMessage||'Check Sync and retry if needed.'));
+          }
+        }
+        if(p.bundle)result.list=reviewEntry_(state,{op:'list'},Date.now(),reviewer);
+      }
       return out({result});
     }
     if(p.action==='view' && p.part==='eventPdf')return out({result:readEventPdf_(state)});
@@ -57,10 +84,22 @@ function doPost(e){
     const result=route(state,p,admin,Date.now(),upload);
     if(admin && ((p.action==='publish' && 'eventPdf' in p.config) ||
        (p.action==='editSettings' && 'eventPdf' in p.changes)))saveEventPdf_(state,folder);
+    if(p.action==='view'&&p.part==='payment31'){
+      const {qr,qrPhoto}=result.c;
+      return out({result:{qr,qrPhoto,revision:state.settingsRevision||0}});
+    }
+    if(p.action==='view'&&p.part==='summary31'||p.action==='track'&&p.part==='pass31'){
+      const view=p.action==='view'?result:route(state,{action:'view'},false,Date.now(),upload);
+      const {banner,qrPhoto,...fields}=view.c,refs=state.mediaFiles||{};
+      if(p.action==='view'&&p.includePoster===true&&banner)fields.banner=banner;
+      view.c=fields;
+      view.media31={poster:!!(banner||refs.banner),payment:!!(qrPhoto||refs.qrPhoto),revision:state.settingsRevision||0};
+      return out({result:p.action==='view'?view:{entry31:result,view31:view}});
+    }
     // Optional compact responses for newer clients. Keep the stored settings intact.
     if(p.action==='view' && p.part==='poster'){
       const {name,date,venue,banner}=result.c;
-      return out({result:{c:{name,date,venue,banner},version:state.version}});
+      return out({result:{c:{name,date,venue,banner},version:state.version,posterRevision:result.c.posterRevision||0}});
     }
     if(p.action==='desk' && p.part==='list'){
       const {banner,qrPhoto,manual,...summary}=result.c;
@@ -75,9 +114,16 @@ function doPost(e){
     const notify=p.action==='submit'&&result.status==='pending'&&
       (before==='held'||before==='revise'||(p.method==='QR'&&!!p.file));
     if(!['view','desk','track'].includes(p.action)){
+      if(p.action==='publish'||p.action==='editSettings')splitMedia_(state,folder,p.action==='editSettings'?p.changes:null);
       const json=JSON.stringify(state);
       if(file) file.setContent(json);
       else props.setProperty(key,folder().createFile('private.json',json,MimeType.PLAIN_TEXT).getId());
+    }
+    if(admin&&p.returnDesk&&['editSettings','finish','paid','decline','revise','toggle','walkFinish','absentFinish'].includes(p.action)){
+      const desk=route(state,{action:'desk',part:'list'},true,Date.now());
+      const {banner,qrPhoto,manual,...summary}=desk.c;
+      desk.c=summary;desk.summaryOnly=true;desk.reviewEnabled=reviewEvents_(props).includes(p.event);
+      return out({result,desk});
     }
     // Only notify after Drive confirms the write. No mail operation holds the event lock.
     if(notify){
@@ -255,7 +301,7 @@ function route(s,p,admin,now,upload){
   }
   check(admin,'Organiser only');
   if(a==='unlock'){
-    check(r.status==='syncing','Refresh dashboard');
+    check(r.status==='syncing'&&!r.accountantApproved,'Refresh dashboard');
     r.status='pending';return true;
   }
   if(a==='paid'){check(r.status==='approved'&&r.method==='Cash','Invalid payment');r.paid=true;return true}
@@ -320,7 +366,7 @@ function reviewEvents_(props){
 }
 function reviewEntry_(s,p,now,uid){
   const rows=s.entries.filter(r=>r.status!=='held' && r.status!=='expired' && (!r.until||r.until>now));
-  if(p.op==='list')return {name:s.config.name,fee:s.config.fee,rows:rows.map(r=>({
+  if(p.op==='list')return {autoNumber:true,name:s.config.name,fee:s.config.fee,rows:rows.map(r=>({
     id:r.id,rev:r.rev,name:r.name,members:r.members,phone:r.phone,num:r.num,status:r.status,
     method:r.method,paid:!!r.paid,hasReceipt:!!r.receipt,reviewed:!!r.accountantApproved
   }))};
@@ -342,7 +388,7 @@ function reviewEntry_(s,p,now,uid){
       r.status='expired';r.until=now;
     }else{
       check(p.op==='approve' && (r.method!=='QR'||(r.receipt&&p.verified===true)),'Verify the payment first.');
-      // Reuse the existing durable lock. Only Main can write the race number and finish.
+      // Reuse the existing durable lock. Persist before the conditional roster write.
       r.accountantApproved=true;r.status='syncing';r.until=0;
     }
   }
@@ -375,4 +421,102 @@ function readEventPdf_(state){
   const f=DriveApp.getFileById(state.eventPdfId);
   check(f.getMimeType()==='application/pdf' && f.getSize()===meta.size && meta.size<=2097152,'Event PDF unavailable');
   return {name:meta.name,data:Utilities.base64Encode(f.getBlob().getBytes())};
+}
+
+// Phase 1. The owner token never crosses the web app boundary.
+function rosterRequest_(event,options){
+  check(typeof event==='string'&&/^[A-Za-z0-9-]{1,80}$/.test(event),'Invalid event');
+  const url='https://bs-ara-v28-default-rtdb.asia-southeast1.firebasedatabase.app/events/'+event+'.json';
+  options.headers.Authorization='Bearer '+ScriptApp.getOAuthToken();
+  options.followRedirects=false;
+  options.muteHttpExceptions=true;
+  return UrlFetchApp.fetch(url,options);
+}
+function rosterRead_(event){
+  const res=rosterRequest_(event,{headers:{'X-Firebase-ETag':'true'}});
+  const headers=res.getHeaders();
+  const tag=headers[Object.keys(headers).find(k=>k.toLowerCase()==='etag')];
+  check(res.getResponseCode()===200&&tag,'Roster connection unavailable. Retry sync.');
+  const race=JSON.parse(res.getContentText());
+  check(race&&!Array.isArray(race.drivers)&&['Online','Hybrid'].includes(race.entryChannel),'Check the online event and entry channel.');
+  return {race,tag};
+}
+// Editor-only, read-only connection check. Never print event contents or tokens.
+function checkRosterConnection(){
+  const event=reviewEvents_(PropertiesService.getScriptProperties())[0];
+  check(event,'Enable an event first.');
+  rosterRead_(event);
+  console.log('Roster connection verified.');
+}
+function numberEntry_(event,r,c){
+  check(/^R\d+$/.test(r.id)&&r.status==='syncing'&&r.accountantApproved===true,'Review required.');
+  const id='online-'+r.id,name=r.name.toUpperCase();
+  for(let attempt=0;attempt<3;attempt++){
+    const {race:v,tag}=rosterRead_(event);
+    check(!v.eventDate||!c.date||v.eventDate===c.date,'Check event date before syncing.');
+    const drivers=v.drivers=v.drivers||{};
+    const prior=drivers[id];
+    if(prior){
+      check(prior.name===name&&/^\d+$/.test(prior.num)&&!Object.keys(drivers).some(k=>k!==id&&String(drivers[k].num)===String(prior.num)),'Check the existing roster entry.');
+      return String(prior.num);
+    }
+    const plan=v.groupRotationV28||{};
+    const recorded=tree=>Object.values(tree||{}).some(stages=>Object.values(stages||{}).some(x=>
+      x!=null&&x!==''&&(typeof x!=='object'||Object.values(x).some(y=>y!=null))));
+    check(!v.marshalFinishedAt&&!plan.finishedAt&&!plan.enabled&&!plan.scoringFormatLockedAt&&
+      (!plan.phase||plan.phase==='SETUP')&&!Object.values(v.drawLocks||{}).some(Boolean)&&
+      !recorded(v.results)&&!recorded(v.penalties),'Roster locked. Use the existing late-entry procedure.');
+    const size=v.registration&&v.registration.mode==='team'?Number(v.registration.size):1;
+    check(size===Number(c.size)&&(!c.max||Object.keys(drivers).length<c.max)&&Object.keys(drivers).length<1000,'Check roster capacity and format.');
+    const highest=Object.values(drivers).reduce((n,d)=>d&&/^\d+$/.test(d.num)?Math.max(n,Number(d.num)):n,100);
+    check(Number.isSafeInteger(highest+1),'Check race numbers.');
+    const num=String(highest+1);
+    drivers[id]={num,name};
+    if(size>1){
+      check(Array.isArray(r.members)&&r.members.length===size,'Check team members.');
+      const members=v.registration.members=v.registration.members||{};
+      members[id]=Object.fromEntries(r.members.map((m,i)=>['m'+(i+1),m.toUpperCase()]));
+    }
+    const reply=rosterRequest_(event,{method:'put',contentType:'application/json',headers:{'If-Match':tag},payload:JSON.stringify(v)});
+    const code=reply.getResponseCode();
+    if(code===200)return num;
+    check(code===412,'Roster write unavailable. Retry sync.');
+  }
+  check(false,'Roster changed. Retry sync.');
+}
+function completeReview_(state,file,p,uid,lock){
+  const r=state.entries.find(x=>x.id===p.id);
+  check(r&&r.rev===p.rev&&r.status==='syncing'&&r.accountantApproved===true,'Refresh this registration.');
+  lock.releaseLock();
+  const num=numberEntry_(p.event,r,state.config);
+  check(lock.tryLock(12000),'Roster saved. Retry sync to confirm.');
+  const fresh=JSON.parse(file.getBlob().getDataAsString());
+  const row=fresh.entries.find(x=>x.id===p.id);
+  check(row&&row.rev===r.rev&&row.accountantApproved&&row.name===r.name,'Refresh the registration.');
+  if(row.status!=='approved'){
+    route(fresh,{action:'finish',id:r.id,num},true,Date.now());
+    file.setContent(JSON.stringify(fresh));
+  }
+  check(String(row.num)===num,'Check race number.');
+  check(reviewEvents_(PropertiesService.getScriptProperties()).includes(p.event),'Event access denied');
+  return {saved:true,num,list:reviewEntry_(fresh,{op:'list'},Date.now(),uid)};
+}
+// Media IDs live outside config, so neither the public page nor the desk receives Drive IDs.
+function splitMedia_(s,folder,changes){
+  const refs=s.mediaFiles=s.mediaFiles||{};
+  for(const key of ['banner','qrPhoto']){
+    if(changes&&key in changes)delete refs[key];
+    const data=s.config[key];
+    if(typeof data!=='string'||!data.startsWith('data:image/'))continue;
+    refs[key]=folder().createFile(key+'-'+Date.now()+'.txt',data,MimeType.PLAIN_TEXT).getId();
+    delete s.config[key];
+  }
+}
+function readMedia_(s,p){
+  const refs=s.mediaFiles||{};
+  const full=p.action==='desk'&&p.part!=='list'||p.action==='view'&&!['summary31','poster','payment31','eventPdf'].includes(p.part);
+  for(const key of ['banner','qrPhoto']){
+    if(refs[key]&&(full||p.action==='view'&&p.part===(key==='banner'?'poster':'payment31')))
+      s.config[key]=DriveApp.getFileById(refs[key]).getBlob().getDataAsString();
+  }
 }

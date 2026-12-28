@@ -24,9 +24,9 @@ async function post(url,body){
     return await res.json();
   }finally{clearTimeout(timeout)}
 }
-async function request(op,r){
+async function request(op,r,initial=false){
   const session=token;
-  const data=await post(window.BSARA_ENDPOINT,{action:'accountant',event:events.value,op,idToken:token,
+  const data=await post(window.BSARA_ENDPOINT,{action:'accountant',event:initial?new URLSearchParams(location.search).get('event'):events.value,op,idToken:token,bundle:initial||op!=='events',
     id:r?.id,rev:r?.rev,verified:op==='approve'&&r?.method==='QR'});
   if(data.error){
     if(token===session && ['Event access denied','Accountant access denied. Sign in again.'].includes(data.error)){
@@ -39,20 +39,20 @@ async function request(op,r){
 async function run(fn){
   if(busy)return;
   const current=generation;
-  busy=true;desk.inert=login.inert=true;desk.setAttribute('aria-busy','true');notice.textContent='Updating…';
+  busy=true;login.inert=true;events.disabled=true;desk.setAttribute('aria-busy','true');notice.textContent='Updating…';
   try{
     const message=await fn(()=>current===generation);
     if(current===generation)showNotice(message||'');
   }catch(err){
     if(current===generation)showNotice((err instanceof SyntaxError||err instanceof TypeError||err.name==='AbortError')?
       'Connection interrupted. Refresh and check the entry before repeating any action.':err.message);
-  }finally{busy=false;desk.inert=login.inert=false;desk.removeAttribute('aria-busy')}
+  }finally{busy=false;events.disabled=login.inert=false;desk.removeAttribute('aria-busy')}
 }
 function add(parent,tag,value){
   const el=document.createElement(tag);el.textContent=value;parent.append(el);return el;
 }
 const P=RegistrationPayments;
-let filter='all',totals,eventName='',asOf='',pendingAction=null;
+let autoNumber=false,filter='all',totals,eventName='',asOf='',pendingAction=null;
 const modal=$('confirmDialog'),report=$('summaryDialog');
 function clearEvent(){
   clearRows();rows=[];totals=null;eventName=asOf='';
@@ -103,14 +103,16 @@ function showNotice(message){
   if(message&&notice.getBoundingClientRect().bottom<0)notice.scrollIntoView({block:'nearest'});
 }
 function ask(r,op,label){
+  if(busy)return;
   const sum=P.money(totals.unit);
   const who=r.id+(r.num?' · #'+r.num:'')+' · '+r.name.toUpperCase();
-  const message=op==='cash'?'Confirm you received '+sum+' in cash. This marks the full fee as collected.':
+  const numbering=autoNumber?'Approval assigns the race number automatically.':'Main will assign the race number.';
+  const message=op==='sync'?'Check the roster and complete the existing approval. No payment will be collected.':op==='cash'?'Confirm you received '+sum+' in cash. This marks the full fee as collected.':
     op==='reject'?'This will release the place. Check any payment received before rejecting.':
-    r.method==='QR'?'Confirm the receipt matches '+sum+' received in the bank account. Main will assign the race number.':
-    (r.method==='Cash'?sum+' will be due after roster sync. ':'')+'Main will assign the race number.';
+    r.method==='QR'?'Confirm the receipt matches '+sum+' received in the bank account. '+numbering:
+    (r.method==='Cash'?sum+' will be due after roster sync. ':'')+numbering;
   $('confirmTitle').textContent=label+'?';$('confirmWho').textContent=who;$('confirmText').textContent=message;
-  $('commitAction').textContent=op==='cash'?'Confirm collection':op==='reject'?'Reject entry':'Confirm approval';
+  $('commitAction').textContent=op==='sync'?'Retry sync':op==='cash'?'Confirm collection':op==='reject'?'Reject entry':'Confirm approval';
   $('commitAction').className=op==='reject'?'danger':'primary';
   pendingAction={r,op,event:events.value};
   modal.showModal();
@@ -122,7 +124,7 @@ $('commitAction').onclick=()=>{
   if(!task||busy||task.event!==events.value||!rows.includes(task.r))return;
   const {op,r}=task;
   run(async active=>{
-    const message=r.id+' · '+(op==='approve'?'Approved. Waiting for Main roster sync.':
+    let message=r.id+' · '+(['approve','sync'].includes(op)?'Review saved. Check the Sync tab.':
       op==='cash'?P.money(totals.unit)+' cash recorded.':'Rejected. Place released.');
     let saved=false;
     try{
@@ -130,7 +132,8 @@ $('commitAction').onclick=()=>{
       if(!active())return;
       if(!result?.saved)throw Error('Save not confirmed.');
       saved=true;
-      await refresh(active);
+      if(result.num)message=r.id+' · Confirmed #'+result.num;
+      await refresh(active,result.list);
       return message;
     }catch(error){
       if(!active())return;
@@ -174,7 +177,7 @@ function renderEntry(r){
   if(r.method!=='Free')add(amount,'strong',P.money(totals.unit));
   if(r.phone)add(card,'p',r.phone);
   if(r.members?.length)add(card,'p',r.members.map(n=>n.toUpperCase()).join(' · '));
-  if(kind==='sync')add(card,'p',r.status==='walkSync'?'Walk-in awaiting Main. Check payment before collecting again.':'Waiting for Main to assign a race number.').className='hint';
+  if(kind==='sync')add(card,'p',r.status==='walkSync'?'Walk-in awaiting Main. Check payment before collecting again.':autoNumber&&r.reviewed?'Review saved. Retry sync to check for a number.':'Organiser sync pending.').className='hint';
   if(kind==='pending'&&r.method==='QR')add(card,'p',r.hasReceipt?'Open the receipt and match it to the bank payment.':'Receipt missing. Contact the organiser.').className='hint';
   const actions=add(card,'section','');actions.className='actions';
   const preview=add(card,'div','');preview.className='preview';
@@ -209,15 +212,16 @@ function renderEntry(r){
     }else action('Approve','approve','primary');
     action('Reject','reject','danger');
   }
+  if(autoNumber&&r.status==='syncing'&&r.reviewed)action('Retry sync','sync','primary');
   if(kind==='due')action('Record cash received','cash','primary');
 }
-async function refresh(active){
+async function refresh(active,provided){
   const event=events.value;
   if(!totals)$('eventCode').textContent=event;
-  const result=await request('list');
+  const result=provided||await request('list');
   if(!active()||events.value!==event)return;
   const next=P.calculate(result.rows,result.fee);
-  rows=result.rows;totals=next;eventName=result.name;
+  autoNumber=result.autoNumber===true;rows=result.rows;totals=next;eventName=result.name;
   const now=new Date();
   const stamp=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kuala_Lumpur'})+' MYT';
   asOf=now.toLocaleDateString('en-GB',{timeZone:'Asia/Kuala_Lumpur'})+' · '+stamp;
@@ -238,14 +242,15 @@ login.onsubmit=e=>{
     token=auth.idToken;
     clearTimeout(timer);
     timer=setTimeout(()=>{logout();notice.textContent='Session ended. Sign in again.'},55*60*1000);
-    const ids=await request('events');
+    const first=await request('events',null,true);
+    const ids=first.ids||first;
     if(!active())return;
     const target=new URLSearchParams(location.search).get('event');
     if(!ids.length||(target&&!ids.includes(target))){
       logout();notice.textContent=target?'Access closed for this event. Contact the organiser.':'No events enabled. Contact the organiser.';return;
     }
     events.replaceChildren(...ids.map(id=>new Option(id,id)));
-    if(target)events.value=target;
+    if(target||first.event)events.value=target||first.event;
     events.hidden=ids.length===1;
     const session=generation;
     async function recheck(){
@@ -261,11 +266,11 @@ login.onsubmit=e=>{
     accessCheck=setInterval(recheck,60000);
     document.onvisibilitychange=recheck;
     login.hidden=true;desk.hidden=$('logout').hidden=false;
-    await refresh(active);
+    await refresh(active,first.list);
   });
 };
 $('logout').onclick=logout;
-events.onchange=()=>{clearEvent();resetFilters();run(refresh)};
+events.onchange=()=>{if(busy)return;clearEvent();resetFilters();run(refresh)};
 $('refresh').onclick=()=>run(refresh);
 $('search').oninput=$('sort').onchange=render;
 $('clear').onclick=()=>{filter='all';$('search').value='';render()};
