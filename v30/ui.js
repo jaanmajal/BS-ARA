@@ -19,10 +19,6 @@ function start(root,event,control){
  let key='',c,info,pass,token,rows=[],busy=false;
  const storage=(demo?'demo-':'')+'bsara-pass-'+event;let memory='';
  let viewTime=0,lastList,reading,writing=false;
- function progress(label){
-   const status=query('.regProgress');
-   if(status)status.textContent=label;
- }
  const posterKey='bsara-public-header-1:'+event;
  function cachedPoster(){
    if(demo)return;
@@ -75,7 +71,7 @@ function start(root,event,control){
  const metric=(a,b)=>'<div><small>'+esc(a)+'</small><b>'+esc(b)+'</b></div>';
  function screen(html){
    posterFetch?.abort();clearInterval(clock);if(stopRules){stopRules();stopRules=null;}
-   root.innerHTML='<header class="regTop"><div class="regBrand"><img src="v30/reg-badge.webp" width="38" height="38" alt=""><b>BS-ARA<small>RC CRAWLER · REGISTRATION</small></b></div>'+button(control?'close':demo?'demoDesk':'home',control?'Close':demo?'Demo organiser':'Event')+'<span class="regProgress" role="status"></span></header><article>'+(demo?'<small>LOCAL DEMO · Sample data only</small>':'')+html+'<p role="alert"></p></article>';
+   root.innerHTML='<header class="regTop"><div class="regBrand"><img src="v30/reg-badge.webp" width="38" height="38" alt=""><b>BS-ARA<small>RC CRAWLER · REGISTRATION</small></b></div>'+button(control?'close':demo?'demoDesk':'home',control?'Close':demo?'Demo organiser':'Event')+'</header><article>'+(demo?'<small>LOCAL DEMO · Sample data only</small>':'')+html+'<p role="alert"></p></article>';
    root.parentElement.scrollTop=0;if(!control)window.scrollTo(0,0);
  }
  async function api(action,args={}){
@@ -87,12 +83,8 @@ function start(root,event,control){
    if(!read){if(scope)summaries31.delete(scope);lastList=null;writing=true}
    const abort=new AbortController();
    if(read&&!writing){reading=abort;root.dataset.reading='1'}
-   const label=({desk:args.part==='settings'?'Loading settings':'Loading registrations',view:'Checking availability',track:'Checking entry',submit:'Submitting registration',reserve:'Reserving your place',checkin:'Checking in',toggle:'Updating registration',lock:'Checking entry',finish:'Confirming entry'})[action]||'Saving changes';
-   const started=Date.now();
-   const show=()=>progress(label+' · '+Math.floor((Date.now()-started)/1000)+'s');
-   const progressTimer=setInterval(show,1000);
    const timeout=setTimeout(()=>abort.abort(),read?20000:60000);
-   progress(label+'…');
+   const status=query('[role=alert]');if(status)status.textContent='Working…';
    let out;
    try{
      const res=await fetch(window.BSARA_ENDPOINT,{method:'POST',body:JSON.stringify(p),credentials:'omit',signal:abort.signal});
@@ -103,7 +95,7 @@ function start(root,event,control){
      const issue=abort.signal.aborted?'No response after 20 seconds.':'Could not reach registration.';
      throw Error((writing?'Check whether the change was saved before repeating it. ':'')+issue+' Check your connection and retry.');
    }finally{
-     clearTimeout(timeout);clearInterval(progressTimer);progress('');
+     clearTimeout(timeout);
      reading=null;delete root.dataset.reading;
    }
    if(control&&!demo){
@@ -117,8 +109,8 @@ function start(root,event,control){
  }
  async function run(fn){
    if(busy)return;busy=true;root.setAttribute('aria-busy','true');
-   writing=false;const msg=query('[role=alert]');if(msg)msg.textContent='';
-   try{await fn();if(msg)msg.textContent=''}
+   writing=false;const msg=query('[role=alert]');if(msg)msg.textContent='Working…';
+   try{await fn();const notice=query('[role=alert]');if(notice?.textContent==='Working…')notice.textContent=''}
    catch(e){
      if(control&&!demo&&(!root.isConnected||root.parentElement?.open===false))return;
      if(!query('[role=alert]'))screen('');
@@ -126,7 +118,7 @@ function start(root,event,control){
      if(!control&&query('article > [role=status]'))query('article > [role=status]').innerHTML=button('home','Retry');
      error.scrollIntoView({block:'nearest'});
    }
-   finally{busy=false;writing=false;root.removeAttribute('aria-busy');progress('')}
+   finally{busy=false;writing=false;root.removeAttribute('aria-busy')}
  }
  function savePass(){
    const code=pass.id+'-'+token;
@@ -482,7 +474,6 @@ function start(root,event,control){
  }
  async function syncWalkIn(item){
    let num;
-   progress('Updating Main roster…');
    try{num=await control.approve(item,c)}
    catch(err){
      if(err.beforeWrite)await api('walkCancel',{id:item.id});
@@ -738,7 +729,7 @@ function start(root,event,control){
          b.disabled=true;
          try{
            const locked=resume?r:await api('lock',{id,rev:r.rev});
-           step='Main roster';progress('Updating Main roster…');
+           step='Main roster';
            try{num=await control.approve(locked,c,group)}
            catch(err){
              // On resume a prior write may have succeeded even if its reply was lost.
