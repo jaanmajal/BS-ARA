@@ -11171,11 +11171,19 @@ const {host,room,id,invite}=Object.fromEntries(params)
 const prefix='pc451:'+host+':'+room+':'+id+':'
 let pending451,attempt=0
 function showJoin(){
- root.innerHTML='<section><small>PLAN C · INTERNET QR</small><h2>Join as marshal</h2><label>Marshal name<input id="name451" maxlength="32" autocomplete="off"></label><label>Group<input id="group451" maxlength="40" placeholder="A" autocapitalize="characters"></label>'+btn('Request SS','enrol451()','go')+'<p>Use your assigned group. Main will verify your code before timing.</p></section>'
+ root.innerHTML='<section><small>PLAN C · INTERNET QR</small><h2>Join as marshal</h2><label>Marshal name<input id="name451" maxlength="32" autocomplete="off"></label><label>Group<input id="group451" maxlength="40" required autocomplete="off" placeholder="Enter your group" autocapitalize="characters"></label>'+btn('Request SS','enrol451()','go')+'<p>Use your assigned group. Main will verify your code before timing.</p></section>'
 }
 async function enrol451(){
  const name=$('name451').value.trim(),group=$('group451').value.trim()
- if(!name||!group)return say('Enter your name and group.')
+ if(!name||!group){
+  const field=$(!name?'name451':'group451')
+  const message=!name?'Enter your marshal name.':'Type your assigned group before requesting SS.'
+  field.focus()
+  field.setAttribute('aria-invalid','true')
+  field.style.borderColor='#ffbe70'
+  field.oninput=()=>{field.removeAttribute('aria-invalid');field.style.borderColor='';say('')}
+  return say(message)
+ }
  const p={device:uid()+uid(),name,group,id,nonce:uid(),invite,at:Date.now()}
  localStorage.setItem(prefix+'pending',JSON.stringify(p))
  await wait451(p)
