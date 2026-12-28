@@ -1,6 +1,14 @@
 (()=>{
 'use strict';
 const esc=x=>String(x??'').replace(/[&<>"']/g,k=>'&#'+k.charCodeAt(0)+';');
+const capitalName=value=>String(value??'').toUpperCase();
+function uppercaseInput(el){
+ const raw=el.value,value=capitalName(raw);
+ if(value===raw)return;
+ const start=el.selectionStart,end=el.selectionEnd;
+ el.value=value;
+ if(start!==null)el.setSelectionRange(capitalName(raw.slice(0,start)).length,capitalName(raw.slice(0,end)).length);
+}
 const demo=typeof window.demoAPI==='function', params=new URLSearchParams(location.search);
 const safeUrl=u=>/^https:\/\//.test(u)?esc(u):'';
 const button=(a,t,primary=false)=>'<button type="button" data-do="'+a+'" class="'+(primary?'go':'')+'">'+esc(t)+'</button>';
@@ -72,6 +80,13 @@ function start(root,event,control){
  function screen(html){
    posterFetch?.abort();clearInterval(clock);if(stopRules){stopRules();stopRules=null;}
    root.innerHTML='<header class="regTop"><div class="regBrand"><img src="v30/reg-badge.webp" width="38" height="38" alt=""><b>BS-ARA<small>RC CRAWLER · REGISTRATION</small></b></div>'+button(control?'close':demo?'demoDesk':'home',control?'Close':demo?'Demo organiser':'Event')+'</header><article>'+(demo?'<small>LOCAL DEMO · Sample data only</small>':'')+html+'<p role="alert"></p></article>';
+   for(const input of root.querySelectorAll('input[name="name"],input[name="member"]')){
+     input.setAttribute('autocapitalize','characters');
+     input.spellcheck=false;
+     uppercaseInput(input);
+     input.addEventListener('input',e=>{if(!e.isComposing)uppercaseInput(input)});
+     input.addEventListener('compositionend',()=>uppercaseInput(input));
+   }
    root.parentElement.scrollTop=0;if(!control)window.scrollTo(0,0);
  }
  async function api(action,args={}){
@@ -262,7 +277,7 @@ function start(root,event,control){
    }
    screen((params.has('checkin')?passFields('Event check-in'):'')+
      '<img alt="Event banner" class="hero" decoding="async">'+eventCard()+
-     (c.show?'<details class="confirmed"><summary>Confirmed entries ('+info.roster.length+')</summary>'+(info.roster.length?info.roster.map(r=>'<p><b>#'+esc(r.num)+'</b> '+esc(r.name)+'</p>').join(''):'<small>No confirmed entries yet.</small>')+'</details>':'')+
+     (c.show?'<section class="confirmed"><h2>Registered Driver ('+info.roster.length+')</h2>'+(info.roster.length?info.roster.map(r=>'<p><b>#'+esc(r.num)+'</b> '+esc(capitalName(r.name))+'</p>').join(''):'<small>No registered drivers yet.</small>')+'</section>':'')+
      publicRules()+(info.open&&info.used<1000&&(!c.max||info.used<c.max)&&!params.has('checkin')?button('begin','Register '+unit()+' →',true):''));
    const banner=query('img.hero');banner.onerror=()=>banner.hidden=true;
    if(params.has('checkin'))banner.hidden=true;else drawPoster31(banner,info);
@@ -344,6 +359,7 @@ function start(root,event,control){
    next.onclick=()=>{
      if(busy)return;
      for(const el of details){
+       if(el.name==='name'||el.name==='member')uppercaseInput(el);
        el.value=el.value.trim();
        el.setCustomValidity(el.name==='phone'?(!/^\+?[\d -]+$/.test(el.value)||!/^\d{8,15}$/.test(el.value.replace(/\D/g,''))?'Enter a WhatsApp number with 8 to 15 digits.':''):/[<>]/.test(el.value)?'Remove < and > from the name.':'');
        el.oninput=()=>el.setCustomValidity('');
@@ -396,7 +412,7 @@ function start(root,event,control){
      if(file.size>3145728)throw Error('Maximum receipt size is 3 MB');
      raw=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(Error('Cannot read receipt'));r.readAsDataURL(file)});
    }
-   pass=await api('submit',{id:pass.id,token,name:d.get('name'),phone:d.get('phone'),version:info.version,members:d.getAll('member'),method:d.get('method'),file:raw,accepted:d.has('accept')});
+   pass=await api('submit',{id:pass.id,token,name:capitalName(d.get('name')),phone:d.get('phone'),version:info.version,members:d.getAll('member').map(capitalName),method:d.get('method'),file:raw,accepted:d.has('accept')});
    showPass();
  }
  function settings(){
@@ -414,7 +430,7 @@ function start(root,event,control){
    field('minutes','Reservation minutes',x.minutes??30,'type="number" min="1" max="1440" required')+
    field('deadline','Close registration (local time)',dt(x.deadline),'type="datetime-local"')+
    field('cashUntil','Unapproved cash expiry (optional)',dt(x.cashUntil),'type="datetime-local"')+
-   box('open','Open registration',x.open??true)+box('show','Show confirmed entries',x.show??true)+
+   box('open','Open registration',x.open??true)+box('show','Show Registered Driver list',x.show??true)+
    button('publish','Publish registration',true)+button('desk','Refresh dashboard')+'</form>');
    const getBanner=attachPhoto('banner',x.banner),getQR=attachPhoto('qr',x.qrPhoto||x.qr);
    const f=query('form'),pay=f.elements.pay,amount=f.elements.fee,note=f.elements.instructions;
@@ -498,7 +514,7 @@ function start(root,event,control){
      field('deadline','Close registration · device local time',local(x.deadline),'type="datetime-local"')+
      field('minutes','Reservation minutes for new entries',x.minutes,'type="number" min="1" max="1440" required inputmode="numeric"')+
      '<small>Existing reservations keep their original expiry.</small></div>'+
-     '<div class="cardBox"><h2>Event display</h2>'+field('venue','Venue & time',x.venue,'maxlength="300"')+box('show','Show confirmed entries',x.show)+
+     '<div class="cardBox"><h2>Event display</h2>'+field('venue','Venue & time',x.venue,'maxlength="300"')+box('show','Show Registered Driver list',x.show)+
      '<label>Additional rules<textarea name="rules" maxlength="4000" rows="5">'+esc(x.rules)+'</textarea></label>'+
      '<details><summary>Change event banner</summary>'+photoField('banner','Event banner')+'</details></div>'+
      '<div class="cardBox"><h2>Payment</h2><small>'+esc(x.pay)+' · '+fee()+' · Locked</small>'+
@@ -532,7 +548,7 @@ function start(root,event,control){
        patch[k]=k==='deadline'?(el[k].value?Date.parse(el[k].value):0):['max','minutes'].includes(k)?Number(el[k].value):el[k].value.trim();
        names.push(label+(k==='max'?' · '+x.max+' → '+patch.max:''));
      }
-     if(el.show.checked!==!!x.show){patch.show=el.show.checked;names.push('Confirmed entries visibility')}
+     if(el.show.checked!==!!x.show){patch.show=el.show.checked;names.push('Registered Driver list visibility')}
      const image=banner();
      if(image!==(x.banner||'')){patch.banner=image;names.push('Event banner')}
      if(getQR){
@@ -717,12 +733,12 @@ function start(root,event,control){
          return syncWalkIn(r);
        case 'walkSave':{
          const f=query('form');if(!f.reportValidity())return;
-         const d=new FormData(f),name=d.get('name').trim(),method=d.get('method');
+         const d=new FormData(f),name=capitalName(d.get('name')).trim(),method=d.get('method');
          if(!d.has('present')||(method!=='Free'&&!d.has('received')))throw Error('Verify attendance and payment before registering.');
          const snap=control.snapshot();
          if(!control.canRemove())throw Error('Walk-ins are closed after group setup or race activity.');
          if(!confirm('Check in '+name+' · '+method+' · '+fee()+'?'))return;
-         const item=await api('walkStart',{name,phone:d.get('phone'),members:d.getAll('member'),method,
+         const item=await api('walkStart',{name,phone:d.get('phone'),members:d.getAll('member').map(capitalName),method,
            present:true,received:d.has('received'),manualCount:snap.manual.length});
          b.disabled=true;
          return syncWalkIn(item);
