@@ -10,8 +10,8 @@ function clearRows(){
   $('rows').replaceChildren();
 }
 function logout(){
-  generation++;clearTimeout(timer);clearInterval(accessCheck);clearRows();rows=[];token='';
-  document.onvisibilitychange=null;login.reset();events.replaceChildren();$('search').value=$('filter').value='';
+  generation++;clearTimeout(timer);clearInterval(accessCheck);clearEvent();resetFilters();token='';
+  document.onvisibilitychange=null;login.reset();events.replaceChildren();
   $('title').textContent=$('count').textContent=notice.textContent='';
   login.hidden=false;desk.hidden=$('logout').hidden=true;
 }
@@ -39,74 +39,193 @@ async function request(op,r){
 async function run(fn){
   if(busy)return;
   const current=generation;
-  busy=true;desk.inert=login.inert=true;notice.textContent='Working…';
+  busy=true;desk.inert=login.inert=true;desk.setAttribute('aria-busy','true');notice.textContent='Updating…';
   try{
     const message=await fn(()=>current===generation);
-    if(current===generation)notice.textContent=message||'';
+    if(current===generation)showNotice(message||'');
   }catch(err){
-    if(current===generation)notice.textContent=(err instanceof SyntaxError||err instanceof TypeError||err.name==='AbortError')?
-      'Connection interrupted. Refresh and check the entry before repeating any action.':err.message;
-  }finally{busy=false;desk.inert=login.inert=false}
+    if(current===generation)showNotice((err instanceof SyntaxError||err instanceof TypeError||err.name==='AbortError')?
+      'Connection interrupted. Refresh and check the entry before repeating any action.':err.message);
+  }finally{busy=false;desk.inert=login.inert=false;desk.removeAttribute('aria-busy')}
 }
 function add(parent,tag,value){
   const el=document.createElement(tag);el.textContent=value;parent.append(el);return el;
 }
-function render(){
-  clearRows();
-  const query=$('search').value.toLowerCase().trim(),filter=$('filter').value;
-  const matches=rows.filter(r=>(!filter||filter===r.status||(filter==='due'&&r.status==='approved'&&r.method==='Cash'&&!r.paid))&&
-    [r.id,r.name,r.num,r.phone,...(r.members||[])].join(' ').toLowerCase().includes(query));
-  $('count').textContent=matches.length+' of '+rows.length+' entries · '+rows.filter(r=>r.status==='pending').length+' pending review';
-  for(const r of matches){
-    const card=add($('rows'),'article','');
-    const status={approved:'Confirmed #'+r.num,pending:'Pending review',syncing:r.reviewed?'Accountant approved · Waiting for Main roster sync':'Roster sync pending',revise:'Correction requested',walkSync:'Walk-in sync pending',removing:'Removal pending'};
-    add(card,'b',r.id+' · '+(status[r.status]||r.status));
-    add(card,'h2',r.name);
-    add(card,'p',[r.phone,...(r.members||[])].filter(Boolean).join(' · '));
-    add(card,'p',r.method==='Free'?'Free entry':r.method+' · '+(r.paid?'Paid':r.method==='QR'?(r.reviewed?'Verified':'Check payment'):'Cash due'));
-    const actions=add(card,'section',''),preview=add(card,'div','');
-    function action(label,op,question,style){
-      const btn=add(actions,'button',label);btn.className=style;
-      btn.onclick=()=>{if(confirm(question+'\n'+r.id+' · '+r.name))run(async active=>{
-        await request(op,r);
-        if(!active())return;
-        await refresh(active);
-        return op==='approve'?'Approved for roster sync. Main must assign the race number.':op==='cash'?'Cash recorded.':'Rejected. Place released.';
-      })};
-      return btn;
-    }
-    let verify;
-    if(r.hasReceipt){
-      const btn=add(actions,'button','View receipt');
-      btn.onclick=()=>run(async active=>{
-        const file=await request('receipt',r);
-        if(!active())return;
-        if(!['image/jpeg','image/png','application/pdf'].includes(file.type))throw Error('Invalid receipt type');
-        const url=URL.createObjectURL(new Blob([Uint8Array.from(atob(file.data),ch=>ch.charCodeAt(0))],{type:file.type}));
-        previews.add(url);
-        const media=add(preview,file.type==='application/pdf'?'iframe':'img','');
-        media.title=media.alt='Payment receipt';media.src=url;
-        const link=add(preview,'a','Open full receipt');link.href=url;link.target='_blank';link.rel='noopener noreferrer';
-        btn.hidden=true;if(verify)verify.disabled=false;
-      });
-    }
-    if(r.status==='pending'){
-      if(r.method==='QR'){
-        verify=action('Verify payment & approve','approve','Have you matched the receipt to the payment received?','primary');
-        verify.disabled=true;
-      }else action('Approve','approve','Approve for Main roster sync?','primary');
-      action('Reject','reject','Reject this registration and release the place?','danger');
-    }
-    if(r.status==='approved'&&r.method==='Cash'&&!r.paid)action('Record cash received','cash','Confirm cash was received in full?','primary');
+const P=RegistrationPayments;
+let filter='all',totals,eventName='',asOf='',pendingAction=null;
+const modal=$('confirmDialog'),report=$('summaryDialog');
+function clearEvent(){
+  clearRows();rows=[];totals=null;eventName=asOf='';
+  $('results').hidden=true;
+  for(const key of ['title','fee','updated','totalValue','expected','exceptions','eventCode','count','filters'])$(key).replaceChildren();
+  for(const key of ['qr','cash','due']){
+    $(key).querySelector('strong').textContent=$(key).querySelector('small').textContent='';
+  }
+  if(modal.open)modal.close();
+  if(report.open)report.close();
+  pendingAction=null;
+  for(const key of ['confirmWho','confirmText'])$(key).textContent='';
+  $('report').value='';
+}
+function resetFilters(){
+  filter='all';$('search').value='';$('sort').value='priority';
+}
+function changeFilter(key){
+  filter=filter===key?'all':key;
+  render();
+}
+function paintSummary(){
+  const {count,amount,percent}=totals;
+  $('totalValue').textContent=P.money(amount.received);
+  $('expected').textContent=amount.expected?
+    percent+'% of '+P.money(amount.expected)+' in confirmed fees':
+    count.approved?'No fees for confirmed entries':'No confirmed fees yet';
+  for(const k of ['qr','cash','due']){
+    const b=$(k);
+    b.querySelector('strong').textContent=P.money(amount[k]);
+    b.dataset.long=String(amount[k]>=100000);
+    b.querySelector('small').textContent=P.plural(count[k]);
+    $('bar'+k[0].toUpperCase()+k.slice(1)).style.width=(amount.expected?amount[k]/amount.expected*100:0)+'%';
+  }
+  const notes=P.notes(totals);
+  $('exceptions').textContent=notes.join(' ');$('exceptions').hidden=!notes.length;
+  const nav=$('filters');nav.replaceChildren();
+  const keys=['all','pending','approved','sync'];
+  for(const k of ['revise','removing','unpaid','free'])if(count[k]||filter===k)keys.push(k);
+  for(const k of keys){
+    const btn=add(nav,'button',P.labels[k]);
+    add(btn,'span',count[k]);
+    btn.dataset.key=k;btn.onclick=()=>changeFilter(k);
   }
 }
+function showNotice(message){
+  notice.textContent=message;
+  if(message&&notice.getBoundingClientRect().bottom<0)notice.scrollIntoView({block:'nearest'});
+}
+function ask(r,op,label){
+  const sum=P.money(totals.unit);
+  const who=r.id+(r.num?' · #'+r.num:'')+' · '+r.name.toUpperCase();
+  const message=op==='cash'?'Confirm you received '+sum+' in cash. This marks the full fee as collected.':
+    op==='reject'?'This will release the place. Check any payment received before rejecting.':
+    r.method==='QR'?'Confirm the receipt matches '+sum+' received in the bank account. Main will assign the race number.':
+    (r.method==='Cash'?sum+' will be due after roster sync. ':'')+'Main will assign the race number.';
+  $('confirmTitle').textContent=label+'?';$('confirmWho').textContent=who;$('confirmText').textContent=message;
+  $('commitAction').textContent=op==='cash'?'Confirm collection':op==='reject'?'Reject entry':'Confirm approval';
+  $('commitAction').className=op==='reject'?'danger':'primary';
+  pendingAction={r,op,event:events.value};
+  modal.showModal();
+}
+$('cancelAction').onclick=()=>{pendingAction=null;modal.close()};
+modal.oncancel=()=>{pendingAction=null};
+$('commitAction').onclick=()=>{
+  const task=pendingAction;pendingAction=null;modal.close();
+  if(!task||busy||task.event!==events.value||!rows.includes(task.r))return;
+  const {op,r}=task;
+  run(async active=>{
+    const message=r.id+' · '+(op==='approve'?'Approved. Waiting for Main roster sync.':
+      op==='cash'?P.money(totals.unit)+' cash recorded.':'Rejected. Place released.');
+    let saved=false;
+    try{
+      const result=await request(op,r);
+      if(!active())return;
+      if(!result?.saved)throw Error('Save not confirmed.');
+      saved=true;
+      await refresh(active);
+      return message;
+    }catch(error){
+      if(!active())return;
+      // A successful write followed by a failed list request must not leave
+      // a stale collection button or an obsolete summary available.
+      if(saved)clearEvent();
+      else{
+        try{await refresh(active)}catch{if(active())clearEvent()}
+      }
+      throw Error(saved?message+' Refresh to reload the totals.':
+        r.id+' · '+(error instanceof TypeError||error instanceof SyntaxError||error.name==='AbortError'?'Save not confirmed.':error.message)+' Check the latest status before trying again.');
+    }
+  });
+};
+function render(){
+  if(!totals)return;
+  clearRows();
+  for(const el of $('filters').children)el.setAttribute('aria-pressed',String(filter===el.dataset.key));
+  for(const k of ['received','qr','cash','due'])$(k).setAttribute('aria-pressed',String(filter===k));
+  const query=$('search').value;
+  const matches=P.select(rows,filter,query,$('sort').value);
+  $('count').textContent=(filter==='all'?'':P.labels[filter]+' · ')+matches.length+' of '+P.plural(rows.length);
+  $('clear').hidden=filter==='all'&&!query;
+  if(!matches.length)add($('rows'),'p',rows.length?'No matching entries. Try another filter or search.':'No registrations submitted yet.').className='empty';
+  for(const r of matches)renderEntry(r);
+}
+function renderEntry(r){
+  const kind=P.category(r);
+  const card=add($('rows'),'article','');
+  const head=add(card,'div','');head.className='head';
+  const identity=add(head,'div','');identity.className='identity';
+  const id=add(identity,'div','');id.className='ident';
+  if(r.num)add(id,'b','#'+r.num);
+  add(id,'span',r.id);
+  add(id,'span',({approved:'Confirmed',pending:'Pending review',syncing:'Awaiting sync',revise:'Correction requested',walkSync:'Walk-in sync',removing:'Removal pending'})[r.status]);
+  add(identity,'h3',r.name.toUpperCase());
+  const amount=add(head,'div','');amount.className='money';
+  const badge=kind==='free'?'Free entry':kind==='qr'?'QR received':kind==='cash'?'Cash collected':kind==='due'?'Cash due':
+    kind==='unpaid'?'Check QR':r.method==='QR'&&r.status==='syncing'&&r.reviewed?'QR verified':r.method;
+  add(amount,'span',badge).className='status '+kind;
+  if(r.method!=='Free')add(amount,'strong',P.money(totals.unit));
+  if(r.phone)add(card,'p',r.phone);
+  if(r.members?.length)add(card,'p',r.members.map(n=>n.toUpperCase()).join(' · '));
+  if(kind==='sync')add(card,'p',r.status==='walkSync'?'Walk-in awaiting Main. Check payment before collecting again.':'Waiting for Main to assign a race number.').className='hint';
+  if(kind==='pending'&&r.method==='QR')add(card,'p',r.hasReceipt?'Open the receipt and match it to the bank payment.':'Receipt missing. Contact the organiser.').className='hint';
+  const actions=add(card,'section','');actions.className='actions';
+  const preview=add(card,'div','');preview.className='preview';
+  function action(label,op,style){
+    const btn=add(actions,'button',label);btn.className=style;
+    btn.onclick=()=>ask(r,op,label);return btn;
+  }
+  let verify,url;
+  if(r.hasReceipt){
+    const btn=add(actions,'button','View receipt');
+    btn.onclick=()=>{
+      if(url){
+        preview.replaceChildren();URL.revokeObjectURL(url);previews.delete(url);url=null;
+        btn.textContent='View receipt';card.classList.remove('expanded');return;
+      }
+      run(async active=>{
+        const file=await request('receipt',r);
+        if(!active()||!card.isConnected)return;
+        if(!['image/jpeg','image/png','application/pdf'].includes(file.type))throw Error('Invalid receipt type');
+        url=URL.createObjectURL(new Blob([Uint8Array.from(atob(file.data),ch=>ch.charCodeAt(0))],{type:file.type}));
+        previews.add(url);card.classList.add('expanded');
+        const media=add(preview,file.type==='application/pdf'?'iframe':'img','');
+        media.title=media.alt='Payment receipt for '+r.id;media.src=url;
+        const link=add(preview,'a','Open full receipt ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+        btn.textContent='Hide receipt';if(verify)verify.disabled=false;
+      });
+    };
+  }
+  if(kind==='pending'){
+    if(r.method==='QR'){
+      verify=action('Verify & approve','approve','primary');verify.disabled=true;
+    }else action('Approve','approve','primary');
+    action('Reject','reject','danger');
+  }
+  if(kind==='due')action('Record cash received','cash','primary');
+}
 async function refresh(active){
-  clearRows();rows=[];$('title').textContent=$('count').textContent='';
+  const event=events.value;
+  if(!totals)$('eventCode').textContent=event;
   const result=await request('list');
-  if(!active())return;
-  rows=result.rows;
-  $('title').textContent=result.name+' · RM '+Number(result.fee||0).toFixed(2)+' per entry';
-  render();
+  if(!active()||events.value!==event)return;
+  const next=P.calculate(result.rows,result.fee);
+  rows=result.rows;totals=next;eventName=result.name;
+  const now=new Date();
+  const stamp=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kuala_Lumpur'})+' MYT';
+  asOf=now.toLocaleDateString('en-GB',{timeZone:'Asia/Kuala_Lumpur'})+' · '+stamp;
+  $('updated').textContent='Updated '+stamp;
+  $('title').textContent=eventName;
+  $('eventCode').textContent=events.hidden?event:'';
+  $('fee').textContent=next.unit?P.money(next.unit)+' per entry':'Free entry';
+  paintSummary();render();$('results').hidden=false;
 }
 login.onsubmit=e=>{
   e.preventDefault();
@@ -122,10 +241,12 @@ login.onsubmit=e=>{
     const ids=await request('events');
     if(!active())return;
     const target=new URLSearchParams(location.search).get('event');
-    if(target&&!ids.includes(target))throw Error('Access closed for this event. Contact the organiser.');
-    if(!ids.length)throw Error('No events enabled. Contact the organiser.');
+    if(!ids.length||(target&&!ids.includes(target))){
+      logout();notice.textContent=target?'Access closed for this event. Contact the organiser.':'No events enabled. Contact the organiser.';return;
+    }
     events.replaceChildren(...ids.map(id=>new Option(id,id)));
     if(target)events.value=target;
+    events.hidden=ids.length===1;
     const session=generation;
     async function recheck(){
       if(busy||document.hidden||session!==generation||desk.hidden)return;
@@ -144,8 +265,24 @@ login.onsubmit=e=>{
   });
 };
 $('logout').onclick=logout;
-events.onchange=$('refresh').onclick=()=>run(refresh);
-$('search').oninput=$('filter').onchange=render;
+events.onchange=()=>{clearEvent();resetFilters();run(refresh)};
+$('refresh').onclick=()=>run(refresh);
+$('search').oninput=$('sort').onchange=render;
+$('clear').onclick=()=>{filter='all';$('search').value='';render()};
+for(const key of ['received','qr','cash','due'])$(key).onclick=()=>changeFilter(key);
+$('copy').onclick=async()=>{
+  if(!totals)return;
+  const current=generation;
+  const text=P.summary(eventName,events.value,asOf,totals);
+  try{
+    await navigator.clipboard.writeText(text);
+    if(current===generation)showNotice('Event summary copied without driver details.');
+  }catch{
+    if(current!==generation)return;
+    $('report').value=text;report.showModal();$('report').select();
+  }
+};
+$('closeReport').onclick=()=>report.close();
 window.addEventListener('pagehide',logout);
 login.querySelector('button').disabled=false;
 })();

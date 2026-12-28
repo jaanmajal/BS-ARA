@@ -21,3 +21,11 @@ Run node v30/review.test.cjs from the repository root. The tests use simulated s
 In Main → Registration centre, use Event PDF on Publish event or Edit settings. Choose one PDF up to 2 MB and confirm publication. Replacing or removing it changes the public link for that event only. The link always retrieves the current document. Public viewers can save copies. Previous uploads remain private in the event folder. Do not attach a receipt or personal records.
 
 The backend must be updated before enabling the new form. Only the organiser can set the PDF. The public view returns a filename and size, then loads the PDF on demand. Payment receipts use separate authenticated requests.
+
+## Accountant dashboard
+
+Tap QR received, Cash collected, Cash due or Total received to see the matching records. Status tabs replace the active payment filter. Search narrows the list, while the money cards and Copy summary always cover the whole event at the last successful refresh. The summary excludes drivers’ names, phone numbers and receipts. Refresh after changes made in Main.
+
+Totals use one full event fee per confirmed, chargeable registration, including a team as one entry. Received includes paid QR and collected cash. A submitted receipt alone contributes nothing. Accountant-verified QR awaiting roster sync appears separately until Main confirms the entry. Cash due counts confirmed, unpaid cash entries only. There is no bank feed or partial payment reconciliation. If a write succeeds but the list cannot reload, the portal clears the stale view. Refresh before repeating any action.
+
+Run node v30/accounting.test.cjs for dashboard and payment tests with simulated data.
