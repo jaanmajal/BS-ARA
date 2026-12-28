@@ -94,3 +94,43 @@ assert.ok(!ui.includes('<details class="confirmed">'));
 assert.ok(ui.includes('esc(capitalName(r.name))'));
 assert.equal(ui.match(/members:d.getAll\('member'\).map\(capitalName\)/g).length,2);
 console.log('Uppercase entry, cursor, team names and non-collapsible roster checks passed.');
+// In-memory private Drive, with a distinct event file and no public sharing.
+const docs=new Map();
+const eventFolder={createFile:(blob,content)=>{
+  if(typeof blob==='string'){state=JSON.parse(content);return {getId:()=> 'private'}}
+  const id='document-'+docs.size;docs.set(id,blob);
+  return {getId:()=>id};
+}};
+const getExisting=ctx.DriveApp.getFileById;
+ctx.DriveApp.Access={PRIVATE:'private'};
+ctx.DriveApp.getFolderById=()=>({getSharingAccess:()=> 'private',getFoldersByName:()=>({hasNext:()=>true,next:()=>eventFolder})});
+ctx.DriveApp.getFileById=id=>docs.has(id)?{getSize:()=>docs.get(id).bytes.length,getMimeType:()=>docs.get(id).mime,
+  getBlob:()=>({getBytes:()=>docs.get(id).bytes})}:getExisting(id);
+ctx.MimeType={PLAIN_TEXT:'text/plain'};
+Object.assign(ctx.Utilities,{base64Decode:x=>Buffer.from(x,'base64'),base64Encode:x=>x.toString('base64'),
+  newBlob:(bytes,mime)=>({bytes,mime,getDataAsString:()=>bytes.toString()})});
+const one={name:'Race guide.pdf',data:Buffer.from('%PDF-1.4\nsample\n%%EOF').toString('base64')};
+const two={name:'Revised.pdf',data:Buffer.from('%PDF-1.7\nrevision\n%%EOF').toString('base64')};
+const docCall=(args={})=>call('',{event:'pdf-test',action:'view',part:'eventPdf',...args});
+const setDoc=(eventPdf,revision,extras={})=>docCall({...admin,action:'editSettings',manualCount:0,revision,changes:{eventPdf},...extras});
+const publish={...admin,action:'publish',config:{...config,pay:'Free',size:1,max:50,minutes:30,eventPdf:one}};
+assert.ok(docCall({...publish,key:''}).error);assert.equal(docs.size,0);
+assert.ok(docCall(publish).result);
+assert.deepEqual(docCall({fileId:'picture'}).result,one);
+const summary=docCall({part:'summary31'}).result;
+assert.equal(summary.c.eventPdf.name,one.name);
+assert.ok(!JSON.stringify(summary).includes('document-0')&&!JSON.stringify(summary).includes(one.data));
+assert.ok(setDoc(two,0,{key:''}).error);
+assert.ok(setDoc({...two,data:'YWJj'},0).error);
+assert.ok(setDoc({...two,data:'A'.repeat(2796208)},0).error);
+assert.ok(setDoc({name:'receipt.pdf',id:'picture'},0).error);
+assert.equal(docs.size,1);
+assert.ok(setDoc(two,0).result.saved);
+assert.deepEqual(docCall().result,two);
+assert.ok(setDoc(null,0).error);
+assert.ok(setDoc(null,1).result.saved);
+assert.ok(docCall({fileId:'document-0'}).error);
+assert.ok(setDoc(one,2).result.saved);
+assert.deepEqual(docCall().result,one);
+assert.equal(state.version,1);
+console.log('Event PDF publish, read, replace, remove, later upload, stale edit, size and privacy checks passed.');

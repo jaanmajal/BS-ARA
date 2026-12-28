@@ -37,6 +37,7 @@ function doPost(e){
       if(result.saved)file.setContent(JSON.stringify(state));
       return out({result});
     }
+    if(p.action==='view' && p.part==='eventPdf')return out({result:readEventPdf_(state)});
     function folder(){
       const root=DriveApp.getFolderById(props.getProperty('FOLDER_ID'));
       check(root.getSharingAccess()===DriveApp.Access.PRIVATE,'Use a restricted folder');
@@ -54,6 +55,8 @@ function doPost(e){
     const previous=p.action==='submit'&&state.entries.find(r=>r.id===p.id);
     const before=previous&&previous.status;
     const result=route(state,p,admin,Date.now(),upload);
+    if(admin && ((p.action==='publish' && 'eventPdf' in p.config) ||
+       (p.action==='editSettings' && 'eventPdf' in p.changes)))saveEventPdf_(state,folder);
     // Optional compact responses for newer clients. Keep the stored settings intact.
     if(p.action==='view' && p.part==='poster'){
       const {name,date,venue,banner}=result.c;
@@ -112,7 +115,7 @@ function route(s,p,admin,now,upload){
     const paymentLocked=active.some(r=>r.status!=='approved');
     if(a==='desk')return {c,revision,used:active.length+manual,manual,paymentLocked};
     check(p.revision===revision,'Settings changed. Reopen Edit settings.');
-    const x=p.changes,allowed=['max','minutes','deadline','venue','show','banner','qr','qrPhoto','instructions','rules'];
+    const x=p.changes,allowed=['max','minutes','deadline','venue','show','banner','qr','qrPhoto','instructions','rules','eventPdf'];
     check(x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length>0&&Object.keys(x).every(k=>allowed.includes(k)),'Invalid or locked setting');
     check(Number.isInteger(p.manualCount)&&p.manualCount>=0,'Refresh the race list');
     const count=active.length+Math.max(manual,p.manualCount);
@@ -346,4 +349,30 @@ function reviewEntry_(s,p,now,uid){
   if(!s.reviewLog)s.reviewLog=[];
   s.reviewLog.push({uid,at:now,id:r.id,rev:r.rev,op:p.op});
   return {saved:true};
+}
+
+// Only the organiser's validated publish/edit path can attach a public document.
+// Keep the Drive ID outside config. Never resolve a client-supplied file ID.
+function saveEventPdf_(state,folder){
+  const doc=state.config.eventPdf;
+  if(doc===null){
+    delete state.eventPdfId;
+    delete state.config.eventPdf;
+    return;
+  }
+  check(doc && typeof doc.name==='string' && /\.pdf$/i.test(doc.name) && doc.name.length<=160 &&
+    !/[<>\/\\\x00-\x1f]/.test(doc.name),'Choose a PDF with a simple file name');
+  check(typeof doc.data==='string' && doc.data.length<=2796204 && /^[A-Za-z0-9+/]+={0,2}$/.test(doc.data),'Invalid PDF or over 2 MB');
+  const bytes=Utilities.base64Decode(doc.data);
+  check(bytes.length<=2097152 && [37,80,68,70,45].every((n,i)=>bytes[i]===n),'Invalid PDF or over 2 MB');
+  const file=folder().createFile(Utilities.newBlob(bytes,'application/pdf','event-'+Date.now()+'.pdf'));
+  state.eventPdfId=file.getId();
+  state.config.eventPdf={name:doc.name,size:bytes.length};
+}
+function readEventPdf_(state){
+  const meta=state.config&&state.config.eventPdf;
+  check(meta && state.eventPdfId,'No event PDF is available. Refresh registration.');
+  const f=DriveApp.getFileById(state.eventPdfId);
+  check(f.getMimeType()==='application/pdf' && f.getSize()===meta.size && meta.size<=2097152,'Event PDF unavailable');
+  return {name:meta.name,data:Utilities.base64Encode(f.getBlob().getBytes())};
 }

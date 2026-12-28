@@ -207,12 +207,54 @@ function start(root,event,control){
      return current();
    };
  }
+ function pdfLink(doc){
+   if(!doc)return '';
+   const url=new URL(base.href);url.searchParams.set('document','pdf');
+   return '<p style="overflow-wrap:anywhere"><a target="_blank" rel="noopener noreferrer" href="'+esc(url.href)+'">View event PDF ↗</a><br><small>'+esc(doc.name)+' · '+Math.ceil(doc.size/1024)+' KB</small></p>';
+ }
+ function pdfField(doc){
+   if(demo)return '';
+   return '<section class="cardBox"><h2>Event PDF</h2>'+pdfLink(doc)+
+     '<label>'+(doc?'Replace PDF':'Upload PDF (optional)')+'<input id="eventPdf" type="file" accept=".pdf,application/pdf" style="padding:10px;font-size:16px"></label>'+
+     '<small>One PDF up to 2 MB. Public on registration. Never attach payment receipts or private information.</small>'+
+     (doc?'<label><input type="checkbox" id="removePdf"> Remove current PDF on save</label>':'')+'</section>';
+ }
+ async function selectedPdf(){
+   const file=query('#eventPdf')?.files[0];
+   if(query('#removePdf')?.checked){
+     if(file)throw Error('Choose either Replace PDF or Remove current PDF.');
+     return null;
+   }
+   if(!file)return undefined;
+   if(!/\.pdf$/i.test(file.name)||file.size>2097152||file.size<5)throw Error('Choose a PDF up to 2 MB.');
+   const raw=await new Promise((ok,no)=>{
+     const reader=new FileReader();
+     reader.onload=()=>ok(reader.result);reader.onerror=reader.onabort=()=>no(Error('Cannot read PDF.'));
+     reader.readAsDataURL(file);
+   });
+   const data=raw.slice(raw.indexOf(',')+1);
+   if(!atob(data.slice(0,8)).startsWith('%PDF-'))throw Error('Choose a valid PDF.');
+   return {name:file.name,data};
+ }
+ async function showDocument(){
+   screen('<h1>Event PDF</h1><p role="status">Loading document…</p>');
+   const doc=await api('view',{part:'eventPdf'});
+   if(!doc?.data)throw Error('PDF unavailable. Refresh the registration page.');
+   const bytes=Uint8Array.from(atob(doc.data),ch=>ch.charCodeAt(0));
+   const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+   screen('<h2 style="overflow-wrap:anywhere">'+esc(doc.name)+'</h2>'+
+     '<p><a id="openDocument">Open full PDF</a> · <a id="downloadDocument">Download</a></p>'+
+     '<iframe title="Event PDF" id="eventPreview" style="width:100%;height:68vh;border:0;background:white"></iframe>');
+   query('#openDocument').href=query('#downloadDocument').href=query('#eventPreview').src=url;
+   query('#downloadDocument').download=doc.name;
+   window.addEventListener('pagehide',e=>{if(!e.persisted)URL.revokeObjectURL(url)},{once:true});
+ }
  function publicRules(){
    const stages=String(c.stages||'').split('\n').filter(Boolean).map(line=>{
      const cells=line.split(' · ');
      return cells.length===3?'<tr>'+cells.map(t=>'<td style="padding:6px 0;border-bottom:1px solid #414248">'+esc(t)+'</td>').join('')+'</tr>':'<tr><td colspan="3">'+esc(line)+'</td></tr>';
    }).join('');
-   return '<section id="eventRules"><h2>Event rules</h2>'+
+   return '<section id="eventRules"><h2>Event rules</h2>'+pdfLink(c.eventPdf)+
      (stages?'<h3>Special stages</h3><table style="width:100%;border-collapse:collapse;text-align:left"><thead><tr><th>Stage</th><th>Gates</th><th>Time limit</th></tr></thead><tbody>'+stages+'</tbody></table>':'')+
      (c.rules?'<h3>Additional rules</h3><pre>'+esc(c.rules)+'</pre>':'')+
      '<div id="publishedRules"><small>Published summary · Open the rules link below if live rules are unavailable.</small><h3>'+esc(c.scoring)+'</h3><pre>'+esc(c.penalties)+'</pre></div>'+
@@ -262,6 +304,7 @@ function start(root,event,control){
  async function home(){
    key='';
    if(!demo&&!/^[a-zA-Z0-9-]{1,80}$/.test(event||'')){screen('<h1>Event link needed</h1><p>Open the full registration link from the organiser.</p>');return}
+   if(!demo&&params.get('document')==='pdf')return showDocument();
    if(!info&&!demo){
      const ad=cachedPoster()?.ad;
      const preview=ad&&!params.has('paymentQR')&&!params.has('checkin');
@@ -419,7 +462,7 @@ function start(root,event,control){
    const x=c||{},dt=t=>t?new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,16):'';
    const eventInfo=control.snapshot();
    screen('<h1>Publish event</h1><small>'+esc(event)+' · Public event details</small><form>'+
-   field('venue','Venue & time',x.venue)+photoField('banner','Event banner (optional)')+
+   field('venue','Venue & time',x.venue)+photoField('banner','Event banner (optional)')+pdfField(x.eventPdf)+
    '<section><h2>Event rules</h2><small>From New Event · Same rules page as Results</small>'+ruleSummary(eventInfo)+'</section>'+
    '<label>Additional rules<textarea name="rules" maxlength="4000" rows="2">'+esc(x.rules)+'</textarea></label>'+
    select('pay','Payment',[['Free','Free'],['Cash','Cash only'],['QR','QR only'],['Both','QR and cash']],x.pay)+
@@ -516,7 +559,7 @@ function start(root,event,control){
      '<small>Existing reservations keep their original expiry.</small></div>'+
      '<div class="cardBox"><h2>Event display</h2>'+field('venue','Venue & time',x.venue,'maxlength="300"')+box('show','Show Registered Driver list',x.show)+
      '<label>Additional rules<textarea name="rules" maxlength="4000" rows="5">'+esc(x.rules)+'</textarea></label>'+
-     '<details><summary>Change event banner</summary>'+photoField('banner','Event banner')+'</details></div>'+
+     '<details><summary>Change event banner</summary>'+photoField('banner','Event banner')+'</details></div>'+pdfField(x.eventPdf)+
      '<div class="cardBox"><h2>Payment</h2><small>'+esc(x.pay)+' · '+fee()+' · Locked</small>'+
      (canPay?'<details><summary>Payment instructions'+(qr?' & QR':'')+'</summary><label>Instructions<textarea name="instructions" maxlength="4000" rows="6">'+esc(x.instructions)+'</textarea></label>'+(qr?photoField('qr','Payment QR'):'')+'</details>':'<small>QR and instructions are locked while entries are on hold, under review or syncing.</small>')+'</div>'+
      '<small>Event ID, '+esc(title())+', fee, payment methods and scoring format stay unchanged.</small>'+
@@ -543,6 +586,11 @@ function start(root,event,control){
    saveSettings=async()=>{
      if(!f.reportValidity())return;
      const patch={},names=[];
+     const pdf=await selectedPdf();
+     if(pdf!==undefined){
+       patch.eventPdf=pdf;
+       names.push(pdf?'Publish event PDF · '+pdf.name:'Remove public event PDF');
+     }
      for(const [k,label] of Object.entries({max:'Capacity',minutes:'Reservation minutes',deadline:'Registration deadline',venue:'Venue & time',rules:'Additional rules',instructions:'Payment instructions'})){
        if(!el[k]||initial.get(k)===el[k].value)continue;
        patch[k]=k==='deadline'?(el[k].value?Date.parse(el[k].value):0):['max','minutes'].includes(k)?Number(el[k].value):el[k].value.trim();
@@ -652,7 +700,7 @@ function start(root,event,control){
    run(async()=>{
      const [action,id]=b.dataset.do.split(':'),r=rows.find(x=>x.id===id);
      switch(action){
-       case 'home':if(query('#entryForm')&&!confirm('Leave registration? Unsent details will be lost.'))return;return home();
+       case 'home':if(params.get('document')==='pdf'){location.replace(base.href);return}if(query('#entryForm')&&!confirm('Leave registration? Unsent details will be lost.'))return;return home();
        case 'resumePass':return track(saved());
        case 'lookup':return screen(passFields('Entry pass'));
        case 'demoDesk':key='demo';return desk();
@@ -681,8 +729,9 @@ function start(root,event,control){
        case 'publish':{
          const f=query('form');if(!f.reportValidity())return;
          if(c)throw Error('Published settings are locked.');
-         if(!confirm('Publish this event? Format, fee and payment methods will be locked.'))return;
-         const x=Object.fromEntries(new FormData(f));prepareSettings(x);
+         const pdf=await selectedPdf();
+         if(!confirm('Publish this event? Format, fee and payment methods will be locked.'+(pdf?'\nPublic PDF · '+pdf.name:'')))return;
+         const x=Object.fromEntries(new FormData(f));prepareSettings(x);if(pdf)x.eventPdf=pdf;
          for(const n of ['fee','max','minutes'])x[n]=Number(x[n]);
          for(const n of ['deadline','cashUntil'])x[n]=x[n]?Date.parse(x[n]):0;
          await api('publish',{first:true,config:{...x,...control.snapshot(),show:!!x.show,open:!!x.open,gate:c?.gate||false}});

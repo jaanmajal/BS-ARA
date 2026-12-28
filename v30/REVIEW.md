@@ -15,3 +15,9 @@ The separate accountant page is registration.html. Use a separate browser profil
 Check the payment against the bank record before approving a QR entry. Cash stays due until recorded after roster sync. Rejection releases the place. An approval locks the entry against resubmission and places it in Main → Registration centre → Refresh → Sync to roster. The organiser assigns any required late-entry group there. The entrant gets a confirmed number only after Main finishes the existing transaction. If interrupted, refresh and retry roster sync for the same entry. Never manually duplicate a queued driver.
 
 Run node v30/review.test.cjs from the repository root. The tests use simulated services. For rollback, disable accountant events, finish queued entries through Main and select the previous version on the same deployment.
+
+## Event PDF
+
+In Main → Registration centre, use Event PDF on Publish event or Edit settings. Choose one PDF up to 2 MB and confirm publication. Replacing or removing it changes the public link for that event only. The link always retrieves the current document. Public viewers can save copies. Previous uploads remain private in the event folder. Do not attach a receipt or personal records.
+
+The backend must be updated before enabling the new form. Only the organiser can set the PDF. The public view returns a filename and size, then loads the PDF on demand. Payment receipts use separate authenticated requests.
