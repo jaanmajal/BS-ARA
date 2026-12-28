@@ -7,7 +7,15 @@ const button=(a,t,primary=false)=>'<button type="button" data-do="'+a+'" class="
 const field=(n,t,v='',attrs='required')=>'<label>'+esc(t)+(attrs.includes('maxlength="80"')?' · max 80 characters':'')+'<input name="'+n+'" value="'+esc(v)+'" '+attrs+'></label>';
 const select=(n,t,options,v)=>'<label>'+t+'<select name="'+n+'">'+options.map(([k,l])=>'<option value="'+k+'" '+(v===k?'selected':'')+'>'+l+'</option>').join('')+'</select></label>';
 const box=(n,t,v)=>'<label><input type="checkbox" name="'+n+'" '+(v?'checked':'')+'>'+t+'</label>';
+const summaries31=new WeakMap();
 function start(root,event,control){
+ const scope=control?.summaryScope;
+ let posterFetch;
+ function preview31(){
+   const prev=scope&&summaries31.get(scope);
+   if(!prev||prev.event!==event||Date.now()-prev.at>300000)return '';
+   return '<small>Last loaded '+esc(new Date(prev.at).toLocaleTimeString())+' · Checking for updates…</small><div class="stats">'+metric('Pending review',prev.pending)+metric('Approved',prev.approved)+'</div>';
+ }
  let key='',c,info,pass,token,rows=[],busy=false;
  const storage=(demo?'demo-':'')+'bsara-pass-'+event;let memory='';
  let viewTime=0,lastList,reading,writing=false;
@@ -20,12 +28,36 @@ function start(root,event,control){
    if(demo)return;
    try{const item=JSON.parse(sessionStorage.getItem(posterKey));if(item?.until>Date.now())return item}catch{}
  }
+ function cache31(result){
+   const {name,date,venue,banner}=result.c;
+   if(!demo)try{sessionStorage.setItem(posterKey,JSON.stringify({until:Date.now()+300000,version:result.version,posterRevision:result.c.posterRevision||0,ad:{name,date,venue,banner}}))}catch{}
+ }
+ async function media31(part,controller){
+   const timer=setTimeout(()=>controller.abort(),20000);
+   try{
+     const r=await fetch(window.BSARA_ENDPOINT,{method:'POST',body:JSON.stringify({action:'view',event,part}),credentials:'omit',signal:controller.signal});
+     if(!r.ok)throw Error();
+     const out=await r.json();
+     if(!out.result)throw Error();
+     return out.result;
+   }finally{clearTimeout(timer)}
+ }
+ async function drawPoster31(img,data){
+   const use=url=>{img.src=imageData(url)||(/^https:\/\//.test(url)?url:'v30/crawler.jpg');img.hidden=false};
+   if(data.c.banner||!data.media31?.poster)return use(data.c.banner);
+   img.hidden=true;
+   const ctrl=posterFetch=new AbortController();
+   try{
+     const a=await media31('poster',ctrl);
+     if(!img.isConnected||a.version!==data.version||(a.posterRevision||0)!==(data.c.posterRevision||0))return;
+     data.c.banner=a.c.banner;cache31(data);use(a.c.banner);
+   }catch{if(img.isConnected&&!ctrl.signal.aborted)use('')}
+ }
  async function loadView(){
    const cache=cachedPoster();
-   const result=await api('view',cache?.version&&cache.ad?.banner?{bannerVersion:cache.version,posterRevision:cache.posterRevision}:{});
-   if(result.reuseBanner&&cache)result.c.banner=cache.ad.banner;
-   const {name,date,venue,banner}=result.c;
-   if(!demo)try{sessionStorage.setItem(posterKey,JSON.stringify({until:Date.now()+300000,version:result.version,posterRevision:result.c.posterRevision,ad:{name,date,venue,banner}}))}catch{}
+   const result=await api('view',demo||params.has('paymentQR')?{}:{part:'summary31'});
+   if(result.media31?.poster&&cache?.version===result.version&&(cache.posterRevision||0)===(result.c.posterRevision||0))result.c.banner=cache.ad.banner;
+   cache31(result);
    viewTime=Date.now();
    return result;
  }
@@ -42,7 +74,7 @@ function start(root,event,control){
  const title=()=>c.size>1?'Team of '+c.size:'Solo driver';
  const metric=(a,b)=>'<div><small>'+esc(a)+'</small><b>'+esc(b)+'</b></div>';
  function screen(html){
-   clearInterval(clock);if(stopRules){stopRules();stopRules=null;}
+   posterFetch?.abort();clearInterval(clock);if(stopRules){stopRules();stopRules=null;}
    root.innerHTML='<header class="regTop"><div class="regBrand"><img src="v30/reg-badge.webp" width="38" height="38" alt=""><b>BS-ARA<small>RC CRAWLER · REGISTRATION</small></b></div>'+button(control?'close':demo?'demoDesk':'home',control?'Close':demo?'Demo organiser':'Event')+'<span class="regProgress" role="status"></span></header><article>'+(demo?'<small>LOCAL DEMO · Sample data only</small>':'')+html+'<p role="alert"></p></article>';
    root.parentElement.scrollTop=0;if(!control)window.scrollTo(0,0);
  }
@@ -52,7 +84,7 @@ function start(root,event,control){
    if(demo)return window.demoAPI(p);
    if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(window.BSARA_ENDPOINT))throw Error('Online registration is not connected. Configure v30/config.js first.');
    const read=['view','desk','track'].includes(action);
-   if(!read){lastList=null;writing=true}
+   if(!read){if(scope)summaries31.delete(scope);lastList=null;writing=true}
    const abort=new AbortController();
    if(read&&!writing){reading=abort;root.dataset.reading='1'}
    const label=({desk:args.part==='settings'?'Loading settings':'Loading registrations',view:'Checking availability',track:'Checking entry',submit:'Submitting registration',reserve:'Reserving your place',checkin:'Checking in',toggle:'Updating registration',lock:'Checking entry',finish:'Confirming entry'})[action]||'Saving changes';
@@ -78,7 +110,7 @@ function start(root,event,control){
      control.assertAccess();
      if(!root.isConnected||root.parentElement?.open===false)throw Error('Registration centre closed.');
      if(['Check organiser key','Organiser only','Organiser key required'].includes(out.error)){
-       control.rememberKey('');key='';login();
+       if(scope)summaries31.delete(scope);control.rememberKey('');key='';login();
      }
    }
    if(out.error)throw Error(out.error);return out.result;
@@ -241,7 +273,7 @@ function start(root,event,control){
      (c.show?'<details class="confirmed"><summary>Confirmed entries ('+info.roster.length+')</summary>'+(info.roster.length?info.roster.map(r=>'<p><b>#'+esc(r.num)+'</b> '+esc(r.name)+'</p>').join(''):'<small>No confirmed entries yet.</small>')+'</details>':'')+
      publicRules()+(info.open&&info.used<1000&&(!c.max||info.used<c.max)&&!params.has('checkin')?button('begin','Register '+unit()+' →',true):''));
    const banner=query('img.hero');banner.onerror=()=>banner.hidden=true;
-   banner.src=imageData(c.banner)||(/^https:\/\//.test(c.banner)?c.banner:'v30/crawler.jpg');
+   if(params.has('checkin'))banner.hidden=true;else drawPoster31(banner,info);
    if(params.has('checkin'))query('#passLookup').scrollIntoView();
    else if(!control&&!demo)query('header button').outerHTML=button('lookup','Entry pass');
    else query('article').insertAdjacentHTML('beforeend',button('lookup','Entry pass'));
@@ -262,7 +294,8 @@ function start(root,event,control){
  }
  function form(){
    const methods=(c.pay==='Both'?['QR','Cash']:[c.pay]).map(m=>[m,({QR:'QR transfer',Cash:'Cash at event',Free:'Free entry'})[m]]);
-   const team=c.size>1,qr=imageData(c.qrPhoto)||safeUrl(c.qr);
+   const deferred=info.media31?.payment&&!c.qrPhoto;
+   const team=c.size>1,qr=deferred?'':imageData(c.qrPhoto)||safeUrl(c.qr);
    const hold=pass.until&&['held','revise'].includes(pass.status);
    screen('<small class="eyebrow">'+esc(c.name)+'</small><h1>'+ (team?'Team':'Driver')+' registration</h1>'+
      '<div class="steps"><span>1 &nbsp; Details</span><span>2 &nbsp; Review &amp; submit</span></div>'+
@@ -281,6 +314,25 @@ function start(root,event,control){
    const submit=query('[data-do=send]'),next=query('#nextStep');
    const details=[...query('#identity').querySelectorAll('input')];
    f.elements.accept.required=true;
+   if(deferred){
+     const slot=document.createElement('div');query('#proof').prepend(slot);
+     let loading=false;
+     async function getQR(){
+       if(loading||slot.querySelector('img'))return;
+       slot.textContent='Loading payment QR…';loading=true;
+       try{
+         const data=await media31('payment31',new AbortController());
+         if(!slot.isConnected)return;
+         const src=imageData(data.qrPhoto);
+         if(!src||data.revision!==info.media31.revision)throw Error();
+         slot.innerHTML='<a target="_blank" rel="noreferrer" href="'+esc(qrPage)+'"><img class="payment" alt="Open payment QR" src="'+src+'"></a>';
+       }catch{
+         slot.innerHTML='<a target="_blank" rel="noreferrer" href="'+esc(qrPage)+'">Open current payment QR ↗</a>';
+       }finally{loading=false}
+     }
+     method.addEventListener('change',()=>{if(method.value==='QR')getQR()});
+     method.load31=getQR;
+   }
    method.onchange=()=>{
      const qr=method.value==='QR';
      query('#proof').hidden=receipt.disabled=!qr;
@@ -294,7 +346,7 @@ function start(root,event,control){
      query('.steps').classList.toggle('second',review);
      query('[role=alert]').textContent='';
      if(review)query('#recap').innerHTML=details.map(el=>'<div class="space"><small>'+esc(el.parentNode.firstChild.textContent)+'</small><b>'+esc(el.value)+'</b></div>').join('');
-     if(review)method.onchange();
+     if(review){method.onchange();if(method.value==='QR')method.load31?.()}
      root.parentElement.scrollTop=0;if(!control)window.scrollTo(0,0);
    }
    next.onclick=()=>{
@@ -334,7 +386,11 @@ function start(root,event,control){
  }
  async function track(code){
    const [id,t]=code.trim().split('-');if(!id||!t)throw Error('Enter the full private pass code.');token=t;
-   pass=await api('track',{id,token});
+   const found=await api('track',{id,token,...(demo?{}:{part:'pass31'})});
+   if(found.view31&&found.entry31){
+     pass=found.entry31;info=found.view31;c=info.c;viewTime=Date.now();return showPass();
+   }
+   pass=found;
    if(!info||Date.now()-viewTime>30000||['revise','held','pending'].includes(pass.status)&&pass.version!==info.version){
      info=await loadView();c=info.c;
    }
@@ -531,6 +587,7 @@ function start(root,event,control){
    const pendingCount=rows.filter(needsReview).length;
    control?.reviewCount?.(pendingCount);
    const confirmed=rows.filter(r=>r.status==='approved');
+   if(scope)summaries31.set(scope,{event,at:lastList.at,pending:pendingCount,approved:confirmed.length});
    let walk='';
    if(!demo&&response.walkInEnabled&&control.canRemove()){
      const total=rows.length+Number(response.manualAtPublish||0);
@@ -732,7 +789,7 @@ function start(root,event,control){
  }
  if(control&&!demo){
    key=control.readKey();
-   if(key){screen('<h1>Registration centre</h1><p>'+esc(event)+'</p>');run(openDashboard)}
+   if(key){screen('<h1>Registration centre</h1><p>'+esc(event)+'</p>'+preview31());run(openDashboard)}
    else login();
  }
  else run(home);
