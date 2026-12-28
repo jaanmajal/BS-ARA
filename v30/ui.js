@@ -10,7 +10,11 @@ const box=(n,t,v)=>'<label><input type="checkbox" name="'+n+'" '+(v?'checked':''
 function start(root,event,control){
  let key='',c,info,pass,token,rows=[],busy=false;
  const storage=(demo?'demo-':'')+'bsara-pass-'+event;let memory='';
- let viewTime=0;
+ let viewTime=0,lastList,reading,writing=false;
+ function progress(label){
+   const status=query('.regProgress');
+   if(status)status.textContent=label;
+ }
  const posterKey='bsara-public-header-1:'+event;
  function cachedPoster(){
    if(demo)return;
@@ -39,7 +43,7 @@ function start(root,event,control){
  const metric=(a,b)=>'<div><small>'+esc(a)+'</small><b>'+esc(b)+'</b></div>';
  function screen(html){
    clearInterval(clock);if(stopRules){stopRules();stopRules=null;}
-   root.innerHTML='<header><b><em>///</em> BS-ARA</b>'+button(control?'close':demo?'demoDesk':'home',control?'Close':demo?'Demo organiser':'Event')+'</header><article>'+(demo?'<small>LOCAL DEMO · Sample data only</small>':'')+html+'<p role="alert"></p></article>';
+   root.innerHTML='<header class="regTop"><div class="regBrand"><img src="v30/reg-badge.webp" width="38" height="38" alt=""><b>BS-ARA<small>RC CRAWLER · REGISTRATION</small></b></div>'+button(control?'close':demo?'demoDesk':'home',control?'Close':demo?'Demo organiser':'Event')+'<span class="regProgress" role="status"></span></header><article>'+(demo?'<small>LOCAL DEMO · Sample data only</small>':'')+html+'<p role="alert"></p></article>';
    root.parentElement.scrollTop=0;if(!control)window.scrollTo(0,0);
  }
  async function api(action,args={}){
@@ -47,8 +51,29 @@ function start(root,event,control){
    const p={event,action,...args};if(key)p.key=key;
    if(demo)return window.demoAPI(p);
    if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(window.BSARA_ENDPOINT))throw Error('Online registration is not connected. Configure v30/config.js first.');
-   const res=await fetch(window.BSARA_ENDPOINT,{method:'POST',body:JSON.stringify(p),credentials:'omit'});
-   const out=await res.json();
+   const read=['view','desk','track'].includes(action);
+   if(!read){lastList=null;writing=true}
+   const abort=new AbortController();
+   if(read&&!writing){reading=abort;root.dataset.reading='1'}
+   const label=({desk:args.part==='settings'?'Loading settings':'Loading registrations',view:'Checking availability',track:'Checking entry',submit:'Submitting registration',reserve:'Reserving your place',checkin:'Checking in',toggle:'Updating registration',lock:'Checking entry',finish:'Confirming entry'})[action]||'Saving changes';
+   const started=Date.now();
+   const show=()=>progress(label+' · '+Math.floor((Date.now()-started)/1000)+'s');
+   const progressTimer=setInterval(show,1000);
+   const timeout=setTimeout(()=>abort.abort(),read?20000:60000);
+   progress(label+'…');
+   let out;
+   try{
+     const res=await fetch(window.BSARA_ENDPOINT,{method:'POST',body:JSON.stringify(p),credentials:'omit',signal:abort.signal});
+     if(!res.ok)throw Error();
+     out=await res.json();
+   }catch(err){
+     if(!read)throw Error('Save not confirmed. Check the entry or dashboard before trying again. Do not pay twice.');
+     const issue=abort.signal.aborted?'No response after 20 seconds.':'Could not reach registration.';
+     throw Error((writing?'Check whether the change was saved before repeating it. ':'')+issue+' Check your connection and retry.');
+   }finally{
+     clearTimeout(timeout);clearInterval(progressTimer);progress('');
+     reading=null;delete root.dataset.reading;
+   }
    if(control&&!demo){
      control.assertAccess();
      if(!root.isConnected||root.parentElement?.open===false)throw Error('Registration centre closed.');
@@ -60,15 +85,16 @@ function start(root,event,control){
  }
  async function run(fn){
    if(busy)return;busy=true;root.setAttribute('aria-busy','true');
-   const msg=query('[role=alert]');if(msg)msg.textContent='Working…';
+   writing=false;const msg=query('[role=alert]');if(msg)msg.textContent='';
    try{await fn();if(msg)msg.textContent=''}
    catch(e){
+     if(control&&!demo&&(!root.isConnected||root.parentElement?.open===false))return;
      if(!query('[role=alert]'))screen('');
      const error=query('[role=alert]');error.textContent=e.message;
      if(!control&&query('article > [role=status]'))query('article > [role=status]').innerHTML=button('home','Retry');
      error.scrollIntoView({block:'nearest'});
    }
-   finally{busy=false;root.removeAttribute('aria-busy')}
+   finally{busy=false;writing=false;root.removeAttribute('aria-busy');progress('')}
  }
  function savePass(){
    const code=pass.id+'-'+token;
@@ -394,12 +420,13 @@ function start(root,event,control){
      (c.pay==='Free'?'':box('received','I verified receipt of '+money(c.fee),false))+
      box('present','Present at the venue · Check in now',false)+
      '<small>Check the roster first. For an existing entry, use its payment and check-in controls.</small>'+
-     button('walkSave','Register & check in',true)+button('desk','Back to dashboard')+'</form>');
+     button('walkSave','Register & check in',true)+button('backDesk','Back to dashboard')+'</form>');
    query('form').onsubmit=e=>e.preventDefault();
    query('[name=method]').onchange=()=>{const received=query('[name=received]');if(received)received.checked=false};
  }
  async function syncWalkIn(item){
    let num;
+   progress('Updating Main roster…');
    try{num=await control.approve(item,c)}
    catch(err){
      if(err.beforeWrite)await api('walkCancel',{id:item.id});
@@ -429,7 +456,7 @@ function start(root,event,control){
      '<div class="cardBox"><h2>Payment</h2><small>'+esc(x.pay)+' · '+fee()+' · Locked</small>'+
      (canPay?'<details><summary>Payment instructions'+(qr?' & QR':'')+'</summary><label>Instructions<textarea name="instructions" maxlength="4000" rows="6">'+esc(x.instructions)+'</textarea></label>'+(qr?photoField('qr','Payment QR'):'')+'</details>':'<small>QR and instructions are locked while entries are on hold, under review or syncing.</small>')+'</div>'+
      '<small>Event ID, '+esc(title())+', fee, payment methods and rules stay unchanged.</small>'+
-     button('saveSettings','Save changes',true)+button('desk','Cancel')+'</form>');
+     button('saveSettings','Save changes',true)+button('backDesk','Cancel')+'</form>');
    const f=query('form'),el=f.elements;
    f.onsubmit=e=>e.preventDefault();
    const initial=new FormData(f);
@@ -474,14 +501,19 @@ function start(root,event,control){
    };
  }
  async function desk(message=''){
+   lastList=null;
    const indicator=query('[data-do="desk"]')||query('[data-do="unlock"]');
    const label=indicator?.textContent;
    if(indicator){indicator.disabled=true;indicator.textContent='Loading registrations…'}
    let response;
    try{response=await api('desk',{part:'list'})}
    finally{if(indicator){indicator.disabled=false;indicator.textContent=label}}
-   ({c,rows}=response);
    if(!demo)await control.rememberKey(key);
+   lastList={at:Date.now(),response};
+   renderDesk(response,message);
+ }
+ function renderDesk(response,message){
+   ({c,rows}=response);
    const capable=Array.isArray(response.noShows)&&!!control?.removeAbsent;
    const unlocked=capable&&control.canRemove();
    const history=response.noShows||[];
@@ -545,6 +577,7 @@ function start(root,event,control){
  }
  root.onclick=e=>{
    const b=e.target.closest('[data-do]');if(!b)return;
+   if(b.dataset.do==='close'&&reading&&!writing){reading.abort();root.parentElement.close();return}
    run(async()=>{
      const [action,id]=b.dataset.do.split(':'),r=rows.find(x=>x.id===id);
      switch(action){
@@ -587,6 +620,12 @@ function start(root,event,control){
        }
        case 'editSettings':return editSettings();
        case 'saveSettings':return saveSettings();
+       case 'backDesk':
+         if(lastList&&Date.now()-lastList.at<30000){
+           if(!demo)control.assertAccess();
+           return renderDesk(lastList.response,'Last loaded '+new Date(lastList.at).toLocaleTimeString()+' · Refresh for updates');
+         }
+         return desk();
        case 'desk':return desk();
        case 'gate':case 'open':await api('toggle',{field:action,value:!c[action]});return desk();
        case 'share':case 'check':{
@@ -642,7 +681,7 @@ function start(root,event,control){
          b.disabled=true;
          try{
            const locked=resume?r:await api('lock',{id,rev:r.rev});
-           step='Main roster';
+           step='Main roster';progress('Updating Main roster…');
            try{num=await control.approve(locked,c,group)}
            catch(err){
              // On resume a prior write may have succeeded even if its reply was lost.
@@ -693,7 +732,7 @@ function start(root,event,control){
  }
  if(control&&!demo){
    key=control.readKey();
-   if(key){screen('<h1>Registration centre</h1><p>Loading registrations…</p>');run(openDashboard)}
+   if(key){screen('<h1>Registration centre</h1><p>'+esc(event)+'</p>');run(openDashboard)}
    else login();
  }
  else run(home);

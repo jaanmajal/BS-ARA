@@ -141,3 +141,14 @@ body.araMobile #mainDriverRegistration #add{min-height:48px}
 body.araMobile #mainDriverRegistration #rosterFind{font-size:16px!important}
 body.araMobile #mainDriverRegistration #openCentre{margin:10px 0}
 }
+/* Marshal-style registration header */
+#race header.regTop{position:sticky;top:0;z-index:5;background:#101d2d;padding:9px 12px!important;gap:6px 9px;flex-wrap:wrap;border-bottom:1px solid #334459}
+#race .regBrand{display:flex;align-items:center;gap:9px;min-width:0}
+#race .regBrand img{object-fit:contain;flex:none}
+#race .regBrand b{font:950 italic 19px/1.12 system-ui;letter-spacing:-1px;color:#f5f8ff}
+#race .regBrand b:before{content:"";display:inline-block;width:5px;height:15px;transform:skew(-17deg);margin:0 8px 0 6px;background:#ffd169;box-shadow:-4px 0 #9c7530}
+#race .regBrand small{display:block;font:750 9px/1.4 system-ui;color:#b5c4d6;letter-spacing:.5px;margin:2px 0 0;white-space:nowrap}
+#race .regProgress{flex:0 0 100%;font:600 13px/1.4 system-ui;color:#ffda86;font-variant-numeric:tabular-nums}
+#race .regProgress:empty{display:none}
+#race[data-reading] header [data-do=close]{pointer-events:auto;opacity:1}
+@media(max-width:370px){#race .regBrand small{font-size:8px;letter-spacing:.2px}#race .regBrand{gap:5px}#race header.regTop button{padding:7px 9px;font-size:13px}}
