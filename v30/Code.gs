@@ -267,12 +267,23 @@ function route(s,p,admin,now,upload){
   if(a==='handover'){
     check(admin,'Organiser only');
     check(!c.handoverClosed,'Final laptop handover has already closed online registration.');
-    check(!(c.groupRotationV28||{}).enabled,'Main group draw has already started. For Plan C primary operation, transfer before drawing groups on Main.');
-    const unresolved=list.filter(live).filter(r=>r.status!=='approved');
-    check(!unresolved.length,'Resolve all pending, syncing, walk-in sync and correction records before final handover ('+unresolved.length+' unresolved).');
+    // Verify the actual Main race record, not the separate registration-service config.
+    const liveRoster=rosterRead_(p.event),race=liveRoster.race,plan=race.groupRotationV28||{};
+    const recorded=tree=>Object.values(tree||{}).some(stages=>Object.values(stages||{}).some(x=>
+      x!=null&&x!==''&&(typeof x!=='object'||Object.values(x).some(y=>y!=null))));
+    check(!plan.enabled&&!race.marshalFinishedAt&&!plan.finishedAt&&!plan.scoringFormatLockedAt&&
+      (!plan.phase||plan.phase==='SETUP')&&!Object.values(race.drawLocks||{}).some(Boolean)&&
+      !recorded(race.results)&&!recorded(race.penalties),
+      'Main group draw or race activity has started. Use the Plan C emergency takeover workflow instead.');
+    const unresolved=list.filter(live).filter(r=>r.status!=='approved'&&r.status!=='held');
+    check(!unresolved.length,'Resolve all pending, syncing and correction records before final handover ('+unresolved.length+' unresolved).');
+    const holds=list.filter(live).filter(r=>r.status==='held');
+    check(!holds.length,'Wait for or release '+holds.length+' unfinished online reservations before final handover.');
     c.open=false;c.gate=false;c.handoverClosed=true;c.handoverAt=now;
+    c.handoverRaceRevision=Number(race.revision43||0);
+    c.handoverSnapshotTag=String(liveRoster.tag||'');
     s.version=(s.version||0)+1;
-    return {closed:true,at:now,approved:list.filter(r=>r.status==='approved').length};
+    return {closed:true,at:now,approved:list.filter(r=>r.status==='approved').length,raceRevision:c.handoverRaceRevision};
   }
 
   const approved=list.filter(r=>r.status==='approved');
