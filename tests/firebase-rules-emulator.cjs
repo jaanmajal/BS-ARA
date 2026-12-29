@@ -51,6 +51,7 @@ async function main() {
       await seedEvent('PLAN-B-TEST', false);
       await seedEvent('PLAN-C-LOCK-TEST', true);
       await seedEvent('HANDOVER-TEST', false);
+      await set(ref(db, 'controlSessions/HANDOVER-TEST'), { activeSessionId: 'old-device', runActive: false });
       await set(ref(db, 'raceModes/PLAN-B-TEST'), { mode: 'A', version: 0 });
       await set(ref(db, 'raceModes/PLAN-C-LOCK-TEST'), { mode: 'A', version: 0 });
     });
@@ -61,6 +62,10 @@ async function main() {
     }).database();
     const unassignedMarshalDb = env.authenticatedContext('marshal-2', {
       firebase: { sign_in_provider: 'anonymous' }
+    }).database();
+    const accountantDb = env.authenticatedContext('accountant-test', {
+      email: 'bsreg@gmail.com',
+      firebase: { sign_in_provider: 'password' }
     }).database();
 
     // Plan A -> Plan B is permitted for the organiser.
@@ -99,14 +104,36 @@ async function main() {
       token: 'new-token'
     }));
 
+    // Only the organiser may reclaim Main Control; accountant and Marshal roles cannot.
+    await assertSucceeds(set(ref(organiserDb, 'controlSessions/HANDOVER-TEST'), {
+      activeSessionId: 'organiser-device', runActive: false
+    }));
+    await assertFails(set(ref(accountantDb, 'controlSessions/HANDOVER-TEST'), {
+      activeSessionId: 'accountant-device', runActive: false
+    }));
+    await assertFails(set(ref(assignedMarshalDb, 'controlSessions/HANDOVER-TEST'), {
+      activeSessionId: 'marshal-device', runActive: false
+    }));
+
+    // Accountant and Marshal roles cannot activate Plan C primary control either.
+    await assertFails(set(ref(accountantDb, 'events/HANDOVER-TEST/planCPrimary47'), {
+      active: true, eventId: 'HANDOVER-TEST'
+    }));
+    await assertFails(set(ref(assignedMarshalDb, 'events/HANDOVER-TEST/planCPrimary47'), {
+      active: true, eventId: 'HANDOVER-TEST'
+    }));
+
     // Organiser can commit the final handover marker once; subsequent Main writes are denied.
     await assertSucceeds(set(ref(organiserDb, 'events/HANDOVER-TEST/planCPrimary47'), {
       active: true,
       eventId: 'HANDOVER-TEST'
     }));
     await assertFails(update(ref(organiserDb, 'events/HANDOVER-TEST'), { revision43: 2 }));
+    await assertFails(set(ref(organiserDb, 'controlSessions/HANDOVER-TEST'), {
+      activeSessionId: 'late-main-device', runActive: false
+    }));
 
-    console.log('PASS Firebase RTDB emulator: organiser-only one-way mode, assigned Marshal reads, Plan A/B scoring, Plan C primary lock and final handover lock.');
+    console.log('PASS Firebase RTDB emulator: organiser-only Main Control reclaim and Plan C activation; accountant/Marshal denied; one-way Plan B; assigned Marshal reads; Plan A/B scoring; Plan C primary and final handover locks.');
   } finally {
     await env.cleanup();
   }
