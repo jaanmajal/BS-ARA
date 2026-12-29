@@ -36,11 +36,12 @@ Status: development branch only; no production deployment authorised.
 ### Payment
 - Full payment only; no partial payments or outstanding partial balances.
 - Cash is paid only when the full configured entry fee is physically received.
-- QR is paid only after the organiser independently verifies the full incoming bank transaction and records its bank reference.
-- A QR screenshot alone is not proof of payment.
+- QR is paid only after the organiser/accountant views the uploaded receipt, independently checks the full incoming bank transaction, and confirms payment.
+- No manual bank-reference entry is required; the system records the confirming user's identity, timestamp and full amount.
+- A receipt screenshot alone is not proof that the bank transfer was received.
 - Free entries are permitted only when explicitly configured for the event, with zero fee and zero amount received.
 - Payment amount must equal the configured full event fee; reject zero, partial or excess amounts for paid entries.
-- Retain payment transaction history, audit actor, timestamp and reference; prevent duplicates.
+- Retain payment transaction history, audit actor and timestamp; prevent duplicate confirmations. A bank reference is optional metadata, not a required user input.
 - Cancel must work regardless of invalid form values; Save retains validation.
 
 ### Main registration synchronisation
@@ -75,7 +76,7 @@ Status: development branch only; no production deployment authorised.
 ## Required test gates
 - Legacy and current station.sqlite migration; PRAGMA integrity_check; verified pre-migration backup and rollback.
 - All participant create/edit/withdraw/restore paths, phone and team-member persistence.
-- Full-payment Cash, QR pending/verified, Free configuration, invalid amounts, duplicate references and duplicate submissions.
+- Full-payment Cash, QR receipt review and confirmation, Free configuration, invalid amounts and duplicate submissions.
 - Main registration import, repeated sync, conflict handling, local override preservation, final handover and reconciliation.
 - Group draw lifecycle: event creation without draw, leader draft, random/manual assignment, complete laptop/TV overview, official save initializes disabled PREPARATION rotation, Start Race activates rotation.
 - Check-in local Wi-Fi, 4G relay staging, duplicates, teams, offline fallback and Lucky Draw eligibility.
