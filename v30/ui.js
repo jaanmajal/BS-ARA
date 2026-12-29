@@ -948,7 +948,11 @@ function start(root,event,control){
    });
  };
  function login(){
-   screen('<h1>Registration centre</h1><p>'+esc(event)+'</p><small>'+(control?.trusted?.()?'Unlock once on this private device. Disconnect in Main to forget access.':'Unlock once for this Main Control session.')+'</small>'+field('key','Private organiser key','','type="password" autocomplete="off"')+button('unlock','Continue',true));
+   const trusted=!!control?.trusted?.();
+   const note=trusted
+    ?'Enter the private organiser key configured in Apps Script. If this browser storage was cleared, unlock again. Disconnect in Main to forget saved access.'
+    :'First-time unlock: enter the private organiser key configured in Apps Script. This unlock applies only to this Main Control session. If you use another device or clear browser data, unlock again.';
+   screen('<h1>Registration centre</h1><p>'+esc(event)+'</p><small>'+esc(note)+'</small>'+field('key','Private organiser key','','type="password" autocomplete="off"')+button('unlock','Continue',true));
  }
  async function openDashboard(){
    try{await desk()}
