@@ -576,7 +576,7 @@ function reviewEntry_(s,p,now,uid){
   if(!['list','receipt'].includes(p.op))check(!s.config.handoverClosed,'Main is read-only after final laptop handover. Use the laptop Event Day Centre.');
   if(p.op==='list')return {autoNumber:true,name:s.config.name,fee:s.config.fee,rows:rows.map(r=>({
     id:r.id,rev:r.rev,name:r.name,members:r.members,phone:r.phone,num:r.num,status:r.status,
-    method:r.method,paid:!!r.paid,hasReceipt:!!r.receipt,reviewed:!!r.accountantApproved,
+    method:r.method,paid:!!r.paid,hasReceipt:!!r.receipt,reviewed:!!r.accountantApproved,paymentReference:r.paymentReference||'',paymentVerifiedAt:r.paymentVerifiedAt||0,paymentVerifiedBy:r.paymentVerifiedBy||'',cashReceivedAt:r.cashReceivedAt||0,cashReceivedBy:r.cashReceivedBy||'',paymentAmountCents:r.paymentAmountCents||0,paymentHistory:Array.isArray(r.paymentHistory)?r.paymentHistory:[],
     paymentReference:String(r.paymentReference||''),paymentVerifiedAt:Number(r.paymentVerifiedAt||0),paymentVerifiedBy:String(r.paymentVerifiedBy||''),cashReceivedAt:Number(r.cashReceivedAt||0),cashReceivedBy:String(r.cashReceivedBy||''),paymentAmountCents:Number(r.paymentAmountCents||0),paymentHistory:Array.isArray(r.paymentHistory)?r.paymentHistory:[]
   }))};
   const r=rows.find(x=>x.id===p.id);
@@ -590,14 +590,14 @@ function reviewEntry_(s,p,now,uid){
   }
   if(p.op==='cash'){
     check(r.method==='Cash' && r.status==='approved' && !r.paid,'Refresh payment status.');
-    r.paid=true;r.cashReceivedAt=now;r.cashReceivedBy=uid;r.paymentAmountCents=Math.round(Number(s.config.fee||0)*100);r.rev=(r.rev||0)+1;
+    r.paid=true;r.cashReceivedAt=now;r.cashReceivedBy=uid;r.paymentAmountCents=Math.round(Number(s.config.fee||0)*100);r.paymentHistory=Array.isArray(r.paymentHistory)?r.paymentHistory:[];r.paymentHistory.push({paymentId:'CASH-'+r.id+'-'+now,amountCents:r.paymentAmountCents,method:'Cash',status:'received',recordedAt:now,recordedBy:uid,note:'Full cash payment confirmed.'});r.rev=(r.rev||0)+1;
   }else{
     check(r.status==='pending','Already reviewed. Refresh the list.');
     if(p.op==='reject'){
       r.status='expired';r.until=now;
     }else{
       check(p.op==='approve' && (r.method!=='QR'||(r.receipt&&p.verified===true&&typeof p.reference==='string'&&p.reference.trim().length>=3&&p.reference.trim().length<=120)),'For QR, open the receipt, independently verify the full incoming bank transaction and enter its bank reference.');
-      if(r.method==='QR'){r.paymentReference=p.reference.trim();r.paymentVerifiedAt=now;r.paymentVerifiedBy=uid;r.paymentAmountCents=Math.round(Number(c.fee||0)*100);}
+      if(r.method==='QR'){r.paymentReference=p.reference.trim();r.paymentVerifiedAt=now;r.paymentVerifiedBy=uid;r.paymentAmountCents=Math.round(Number(c.fee||0)*100);r.paymentHistory=Array.isArray(r.paymentHistory)?r.paymentHistory:[];r.paymentHistory.push({paymentId:'QR-'+r.id+'-'+now,amountCents:r.paymentAmountCents,method:'QR',status:'verified',reference:r.paymentReference,recordedAt:now,recordedBy:uid,note:'Bank transaction independently verified by organiser.'});}
       // Reuse the existing durable lock. Persist before the conditional roster write.
       r.accountantApproved=true;r.status='syncing';r.until=0;
     }
