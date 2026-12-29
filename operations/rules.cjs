@@ -1,7 +1,17 @@
 // Transform an organiser-provided copy of current RTDB rules. Never publish automatically.
 module.exports=function build(snapshot,admin){
- if(!/^auth != null && /.test(admin)||admin.includes('REPLACE_WITH'))throw Error('Supply verified organiser predicate');
- const out=structuredClone(snapshot),r=out.rules;
+ const match=/^auth != null && auth\\.uid == '([A-Za-z0-9_-]{10,128})'$/.exec(String(admin||''));
+ if(!match)throw Error('Supply the exact verified organiser UID predicate.');
+ const uid=match[1];
+ const out=structuredClone(snapshot);
+ if(!out||!out.rules||!out.rules.events?.$eventId)throw Error('Supply the current complete Firebase Rules JSON.');
+ const substitute=value=>{
+  if(Array.isArray(value)){for(let i=0;i<value.length;i++)value[i]=substitute(value[i]);return value;}
+  if(value&&typeof value==='object'){for(const k of Object.keys(value))value[k]=substitute(value[k]);return value;}
+  return typeof value==='string'?value.replaceAll('REPLACE_WITH_ORGANIZER_UID',uid):value;
+ };
+ substitute(out);
+ const r=out.rules;
  if(r.raceModes||r.raceOperations||r['.write']||r.events['.write'])throw Error('Unexpected inherited policy');
  const a="root.child('raceModes').child($eventId).child('mode').val() != 'B'";
  // Admin SDK transactions are the only official writes while a B visit is in progress.
@@ -36,5 +46,7 @@ module.exports=function build(snapshot,admin){
   if(typeof n?.['.write']!=='string')throw Error('Review '+path);
   n['.write']='('+n['.write']+') && (('+free+' && ('+admin+')) || (auth != null && '+ok+' && '+a+'))';
  }
+ const serialized=JSON.stringify(out);
+ if(serialized.includes('REPLACE_WITH_ORGANIZER_UID'))throw Error('Unresolved organiser UID placeholder remains in generated rules.');
  return out;
 };
