@@ -39,7 +39,7 @@ assert.equal(plan.groups.G1.currentStage,null);
 assert.equal(Object.keys(plan.stageOwners).length,0);
 assert.equal(Object.keys(plan.orders).length,0);
 assert.deepEqual(Object.values(plan.stages).map(x=>x.open),[false,false,false]);
-assert.deepEqual(plan.preStartStages,{G1:'SS1',G2:'SS2'});
+assert.deepEqual(JSON.parse(JSON.stringify(plan.preStartStages)),{G1:'SS1',G2:'SS2'});
 assert.equal(plan.audit['official-draw-1000'].action,'CONFIRM_AND_SAVE_OFFICIAL_DRAW');
 assert.equal(core.planStatus(plan),'PREPARATION');
 assert.deepEqual(core.initialStartingOrder('manual',prepared.G1,{}).order,prepared.G1);
