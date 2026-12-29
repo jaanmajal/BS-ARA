@@ -30,6 +30,13 @@ const call=(op,x={})=>ctx.doPost({postData:{length:100,contents:JSON.stringify({
 const deny=(op,x)=>assert.ok(call(op,x).error,op);
 deny('list',{idToken:'x.y.z'});deny('list',{event:'other'});
 props.ACCOUNTANT_UID='another';deny('list');props.ACCOUNTANT_UID='reviewer';
+const qrApproval={config:{pay:'QR',fee:30},entries:[{id:'Q1',rev:1,method:'QR',status:'pending',receipt:'https://drive.google.com/file/d/qr/view'}]};
+assert.throws(()=>ctx.reviewEntry_(qrApproval,{op:'approve',id:'Q1',rev:1,verified:true,reference:''},Date.now(),'reviewer'));
+assert.throws(()=>ctx.reviewEntry_(qrApproval,{op:'approve',id:'Q1',rev:1,verified:true,reference:'AB'},Date.now(),'reviewer'));
+assert.ok(ctx.reviewEntry_(qrApproval,{op:'approve',id:'Q1',rev:1,verified:true,reference:'BANK-QR-123'},Date.now(),'reviewer').saved);
+assert.equal(qrApproval.entries[0].paymentAmountCents,3000);
+assert.equal(qrApproval.entries[0].paymentHistory[0].amountCents,3000);
+assert.equal(qrApproval.entries[0].paymentHistory[0].recordedBy,'reviewer');
 for(const action of ['desk','toggle','editSettings','finish','lock','unlock','paid','absentStart','walkStart']){
   deny(action);deny('list',{action});
 }
