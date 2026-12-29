@@ -114,7 +114,7 @@ function start(root,event,control){
      reading=null;delete root.dataset.reading;
    }
    if(control&&!demo){
-     control.assertAccess();
+     if(action!=='handover')control.assertAccess();
      if(!root.isConnected||root.parentElement?.open===false)throw Error('Registration centre closed.');
      if(['Check organiser key','Organiser only','Organiser key required'].includes(out.error)){
        if(scope)summaries31.delete(scope);control.rememberKey('');key='';login();
@@ -613,9 +613,9 @@ function start(root,event,control){
    };
  }
 
- function downloadPlanC47(finalHandover){
-   control.assertAccess();
-   control.snapshot();const raw=structuredClone(control.exportRaceSnapshot47());
+ function downloadPlanC47(finalHandover,sourceOverride=null){
+   if(!sourceOverride){control.assertAccess();control.snapshot()}
+   const raw=sourceOverride?structuredClone(sourceOverride):structuredClone(control.exportRaceSnapshot47());
    if(!raw||!raw.drivers)throw Error('Refresh Main Control before exporting.');
    if(raw.groupRotationV28?.enabled||Object.values(raw.results||{}).some(v=>Object.keys(v||{}).length)||Object.values(raw.penalties||{}).some(v=>Object.keys(v||{}).length))
      throw Error('Export to Plan C before Main group draw or race activity. Use laptop for the official draw.');
@@ -672,9 +672,14 @@ function start(root,event,control){
      const result=await api('handover');
      if(!result?.closed)throw Error('Main did not confirm final handover. Refresh and check registration status.');
    }
-   await desk();
-   downloadPlanC47(true);
-   return desk('Final laptop handover package exported');
+   const result=await api('handover');
+   if(!result?.closed)throw Error('Main did not confirm final handover.');
+   if(result.desk){
+     c=result.desk.c;rows=result.desk.rows;lastList={at:Date.now(),response:result.desk};
+     renderDesk(result.desk,'Online registration closed · final laptop package ready');
+   }
+   downloadPlanC47(true,raceSnapshot);
+   return;
  }
  async function importPlanCReconciliation47(){
    control.assertAccess();
