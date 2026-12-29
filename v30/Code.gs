@@ -645,9 +645,20 @@ function reviewRecipient_(props){
   const address=(props.getProperty('ORGANISER_ALERT_EMAIL')||'').trim();
   return /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(address)&&address.toLowerCase()!=='bsreg@gmail.com'?address:'';
 }
+function accountantRecipient_(props){
+  const address=(props.getProperty('ACCOUNTANT_ALERT_EMAIL')||'').trim();
+  return /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(address)&&address.toLowerCase()!=='bsreg@gmail.com'?address:'';
+}
 function checkReviewEmail(){
-  check(reviewRecipient_(PropertiesService.getScriptProperties()),'Configure ORGANISER_ALERT_EMAIL.');
-  console.log('Organiser configured. Available recipients '+MailApp.getRemainingDailyQuota());
+  const props=PropertiesService.getScriptProperties();
+  check(reviewRecipient_(props),'Configure ORGANISER_ALERT_EMAIL.');
+  console.log('Organiser alert recipient configured. Accountant alert recipient '+(accountantRecipient_(props)?'configured':'not configured')+
+    '. Remaining daily mail quota '+MailApp.getRemainingDailyQuota());
+}
+function installRegistrationNotificationTrigger(){
+  const existing=ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='registrationNotifications');
+  if(!existing.length)ScriptApp.newTrigger('registrationNotifications').timeBased().everyMinutes(1).create();
+  console.log('Registration notification trigger '+(existing.length?'already installed':'installed')+'.');
 }
 function moneyAlert_(sen){return 'RM '+(sen/100).toFixed(2)}
 function digest_(rows,fee){
@@ -670,8 +681,8 @@ function registrationNotifications(){
   const mutex=LockService.getUserLock();
   if(!mutex.tryLock(1))return;
   try{
-    const props=PropertiesService.getScriptProperties(),to=reviewRecipient_(props);
-    if(!to)return;
+    const props=PropertiesService.getScriptProperties(),to=reviewRecipient_(props),accountantTo=accountantRecipient_(props);
+    if(!to&&!accountantTo)return;
     const all=props.getProperties(),now=Date.now(),stamp=Utilities.formatDate(new Date(now),'Asia/Kuching','yyyy-MM-dd HH:mm');
     const day=stamp.slice(0,10),night=stamp.slice(11)>='21:00';
     const enabled=reviewEvents_(props);
@@ -686,13 +697,16 @@ function registrationNotifications(){
         const state=JSON.parse(DriveApp.getFileById(all['event:'+event]).getBlob().getDataAsString());
         const list=reviewEntry_(state,{op:'list'},now);
         const link='https://jaanmajal.github.io/BS-ARA/registration.html?event='+event;
-        const send=(subject,body)=>{
-          if(MailApp.getRemainingDailyQuota()<1)throw Error('Mail quota');
-          MailApp.sendEmail({to,name:'BS-ARA Registration',subject:'[BS-ARA] '+event+' | '+subject,
+        const send=(subject,body,includeAccountant=false)=>{
+          const recipients=[to,includeAccountant&&enabled.includes(event)?accountantTo:''].filter(Boolean);
+          const unique=[...new Set(recipients)];
+          if(!unique.length)return;
+          if(MailApp.getRemainingDailyQuota()<unique.length)throw Error('Mail quota');
+          MailApp.sendEmail({to:unique.join(','),name:'BS-ARA Registration',subject:'[BS-ARA] '+event+' | '+subject,
             body:'BS-ARA REGISTRATION\n'+list.name+'\n'+stamp+' MYT\n\n'+body+'\n\n'+
               (enabled.includes(event)?'Open registration\n'+link:'Registration portal access is closed.')});
         };
-        if(daily){
+        if(daily&&to){
           send('Daily summary · '+day,digest_(list.rows,list.fee));
           memo.day=day;props.setProperty(key,JSON.stringify(memo));
         }
@@ -708,7 +722,7 @@ function registrationNotifications(){
           }
         }
         if(waiting)continue;
-        if(lines.length)send('Registration needs attention ('+lines.length+')',lines.join('\n')+'\n\nVerify QR payments against the bank record before approval.');
+        if(lines.length)send('Registration needs attention ('+lines.length+')',lines.join('\n')+'\n\nVerify QR payments against the bank record before approval.',true);
         props.setProperty(key,JSON.stringify({seq:state.alertSequence||0,version,checked:now,day:memo.day}));
       }catch(_){console.warn('Notification retry scheduled for '+event)}
     }
