@@ -72,6 +72,9 @@ function apply(root,auth,p,now=Date.now()){
  }
  if(p.action==='mode'){
   check(admin&&['A','B'].includes(p.mode)&&p.version===state.version,'Refresh Main before changing mode');
+  check(!(state.mode==='B'&&p.mode==='A'),'Plan B is permanent for this event. Create a new event to use Plan A.');
+  if(p.mode===state.mode)return {state,unchanged:true};
+  check(state.mode==='A'&&p.mode==='B','Only the one-way Plan A to Plan B transition is allowed.');
   check(!ctl.runActive&&!list().length&&!Object.keys(locks).length&&!Object.values(sessions).some(s=>s.activeLock)&&!blocked(),'Active timer, reservation or conflict');
   check(!Object.values(root.marshalSyncStatus?.[id]||{}).some(s=>s.pending||s.conflicts)&&
    !Object.values(root.marshalRecoveryInbox?.[id]||{}).some(box=>Object.values(box).some(x=>x.status==='pending')),'Pending results or unresolved review');
