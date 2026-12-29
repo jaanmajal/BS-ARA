@@ -488,19 +488,19 @@ function route(s,p,admin,now,upload){
     for(const r of (pkg.localWalkins||[])){
       check(r&&String(r.registrationId||'').startsWith('LOCAL-')&&r.source==='Local','Invalid local walk-in record.');
       if(byRegistration.has(r.registrationId))continue;
-      const d=roster[r.driverId];
+      const d=roster[r.driverId],reg=byDriver[r.driverId];
       check(d&&String(d.num||'')&&String(d.name||'')&&/^\d+$/.test(String(d.num)),'Local walk-in is missing valid roster details.');
       check(!s.entries.some(x=>String(x.num)===String(d.num)),'Race number conflict for local walk-in #'+d.num+'. Resolve manually.');
       const memberMap=d.members||{},members=Object.keys(memberMap).sort((a,b)=>Number(a.slice(1))-Number(b.slice(1))).map(k=>memberMap[k]).filter(Boolean);
       const memberAttendance=attendance.filter(a=>a.driverId===r.driverId).map(a=>({memberIndex:a.memberIndex,checkedInAt:a.checkedInAt}));
       const late=(pkg.lateEntries||{})[r.driverId],exhibition=(pkg.exhibition||{})[r.driverId];
-      const entry={id:r.registrationId,token:Utilities.getUuid(),name:String(d.name),phone:String(r.phone||''),members,
-        method:String(r.method||'Cash'),status:'approved',rev:1,num:String(d.num),paid:r.paymentStatus==='paid',
-        paymentPending:r.paymentStatus==='pending',paymentDue:r.paymentStatus==='due',
-        paymentAmountCents:Number(r.amountCents||0),paymentHistory:(paymentByDriver[r.driverId]||[]).slice(),
-        paymentReference:String(r.paymentReference||''),paymentVerifiedAt:Number(r.paymentVerifiedAt||0),
-        paymentVerifiedBy:String(r.paymentVerifiedBy||''),cashReceivedAt:Number(r.cashReceivedAt||0),
-        cashReceivedBy:String(r.cashReceivedBy||''),
+      const entry={id:r.registrationId,token:Utilities.getUuid(),name:String(d.name),phone:String(r.phone||reg.phone||''),members,
+        method:String(reg.method||r.method||'Cash'),status:'approved',rev:1,num:String(d.num),paid:reg.paymentStatus==='paid',
+        paymentPending:reg.paymentStatus==='pending',paymentDue:reg.paymentStatus==='due',
+        paymentAmountCents:Number(reg.amountCents||0),paymentHistory:(paymentByDriver[r.driverId]||[]).slice(),
+        paymentReference:String(reg.paymentReference||''),paymentVerifiedAt:Number(reg.paymentVerifiedAt||0),
+        paymentVerifiedBy:String(reg.paymentVerifiedBy||''),cashReceivedAt:Number(reg.cashReceivedAt||0),
+        cashReceivedBy:String(reg.cashReceivedBy||''),
         arrived:memberAttendance.length>0,memberAttendance,walkIn:true,localPlanC:true,
         lateEntryMode:late?'catchup':exhibition?'exhibition':'standard',exhibition:!!exhibition};
       s.entries.push(entry);byRegistration.set(entry.id,entry);added.push(entry.id);
