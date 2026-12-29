@@ -142,6 +142,16 @@ function doPost(e){
   finally{if(lock.hasLock())lock.releaseLock()}
 }
 function check(ok,msg){if(!ok){const e=new Error(msg);e.userMessage=msg;throw e}}
+
+function canonicalPlanC47_(value){
+  if(value===null||typeof value!=='object')return JSON.stringify(value);
+  if(Array.isArray(value))return '['+value.map(canonicalPlanC47_).join(',')+']';
+  return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonicalPlanC47_(value[k])).join(',')+'}';
+}
+function planC47Sha256_(value){
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,canonicalPlanC47_(value),Utilities.Charset.UTF_8)
+    .map(b=>(b&255).toString(16).padStart(2,'0')).join('');
+}
 function route(s,p,admin,now,upload){
   const a=p.action, list=s.entries;
   let c=s.config;
@@ -314,6 +324,8 @@ function route(s,p,admin,now,upload){
     check(pkg&&pkg.format==='BSARA-PLAN-C-RECONCILIATION'&&pkg.schema===1&&pkg.eventId===p.event,'Invalid or different-event reconciliation package.');
     check(typeof pkg.reconciliationId==='string'&&/^REC-[A-Za-z0-9_-]{16,80}$/.test(pkg.reconciliationId),'Invalid reconciliation ID.');
     check(typeof pkg.contentHash==='string'&&/^[a-f0-9]{64}$/i.test(pkg.contentHash),'Invalid reconciliation checksum.');
+    const hashInput=Object.assign({},pkg);delete hashInput.contentHash;
+    check(planC47Sha256_(hashInput)===pkg.contentHash,'Reconciliation file was changed after export. Export a fresh package from the laptop.');
     s.reconciliations=s.reconciliations||{};
     if(s.reconciliations[pkg.reconciliationId]){check(s.reconciliations[pkg.reconciliationId].contentHash===pkg.contentHash,'Reconciliation ID was reused with different content.');return {alreadyImported:true,summary:s.reconciliations[pkg.reconciliationId]};}
     const roster=pkg.roster||{},registrations=pkg.registrations||[],payments=pkg.payments||[],attendance=pkg.attendance||[];
@@ -379,6 +391,10 @@ function route(s,p,admin,now,upload){
     }
     const summary={added:added.length,updated:updated.length,payments:paymentIds.size,attendance:attendance.length,importedAt:now};
     s.reconciliations[pkg.reconciliationId]={...summary,contentHash:pkg.contentHash};
+    s.planCReconciliationHistory=s.planCReconciliationHistory||{};
+    s.planCReconciliationHistory[pkg.reconciliationId]={importedAt:now,sourceSnapshot:pkg.sourceSnapshot||'',summary,
+      winners:(pkg.winners||[]).map(w=>({slot:w.slot,name:w.name,prize:w.prize,drawId:w.drawId||'',eligibleCount:w.eligibleCount||0,drawAt:w.drawAt||0})),
+      luckyDrawSession:pkg.luckyDrawSession?{sessionId:pkg.luckyDrawSession.sessionId,eligibleCount:pkg.luckyDrawSession.eligibleCount,startedAt:pkg.luckyDrawSession.startedAt,endedAt:pkg.luckyDrawSession.endedAt}:null};
     s.version=(s.version||0)+1;
     return {alreadyImported:false,summary};
   }
