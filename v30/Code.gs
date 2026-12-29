@@ -182,7 +182,8 @@ function route(s,p,admin,now,upload){
     const x=p.config;
     check(!c,'Registration settings are locked after first publication.');
     check(['Free','QR','Cash','Both'].includes(x.pay)&&Number.isInteger(x.size)&&x.size>=1&&x.size<=99&&Number.isInteger(x.max)&&x.max>=0&&x.minutes>=1&&x.minutes<=1440,'Check event settings');
-    check(x.pay==='Free'||Number.isFinite(x.fee)&&x.fee>0,'Enter a fee');
+    if(x.pay==='Free')check(Number(x.fee)===0,'Free events must have a zero configured entry fee.');
+    else check(Number.isFinite(x.fee)&&x.fee>0,'Enter a fee');
     check(!['Both','QR'].includes(x.pay)||/^https:\/\//.test(x.qr),'Add a public payment QR image URL');
     if(c&&list.filter(r=>!r.until||r.until>now).some(r=>!['held','expired'].includes(r.status)))check(['size','pay','fee'].every(k=>x[k]===c[k]),'Payment and format locked after submission');
     s.version=(s.version||0)+1;s.config=x;return true;
@@ -440,11 +441,11 @@ function route(s,p,admin,now,upload){
       const records=paymentByDriver[r.driverId]||[];
       const active=records.filter(x=>x.status!=='superseded');
       const confirmed=active.filter(x=>x.status==='received'||x.status==='verified');
-      check(Number(r.entryFeeCents)===feeCents,'Participant entry fee does not match the configured full fee.');
       if(method==='Free'){
-        check(info.allowFree===true&&status==='free'&&amount===0&&records.length===0,
-          'Free entry is not explicitly enabled or contains a payment amount.');
+        check(info.allowFree===true&&status==='free'&&amount===0&&Number(r.entryFeeCents)===0&&records.length===0,
+          'Free entry is not explicitly enabled or contains a fee or payment amount.');
       }else{
+        check(Number(r.entryFeeCents)===feeCents,'Participant entry fee does not match the configured full fee.');
         check(allowed.includes(method),'Participant payment method is not enabled for this event.');
         if(method==='Cash'){
           check(status==='paid'||status==='due','Cash payment status is invalid.');
