@@ -41,3 +41,5 @@ jobs:
         run: node v30/alerts.test.cjs
       - name: Test official group draw and Start Race lifecycle
         run: node v30/group-draw.test.cjs
+      - name: Test Main-to-Plan-C payment settings export
+        run: node v30/plan-c-export.test.cjs
