@@ -72,13 +72,13 @@ function start(root,event,control){
  const fee=()=>c.pay==='Free'?'Free':money(c.fee)+' per '+(c.size>1?'team':'driver');
  const status=r=>r.status==='walkSync'?'Walk-in · Sync incomplete':r.status==='removing'?'No-show sync in progress':r.status==='held'?'Form started · Not submitted':r.status==='approved'?'Approved · #'+r.num:r.status==='revise'?'Corrections requested':r.status==='syncing'?'Approval in progress':'Awaiting review';
  const payment=r=>r.status==='walkSync'?'Payment recorded on completion · Do not collect twice':r.method==='Free'?'Free entry':r.paid?'Paid · '+money(c.fee):r.method==='Cash'?'Cash due · '+money(c.fee):'Receipt under review';
- let stopRules,clock,deskQuery='',deskFilter='all';
+ let stopRules,clock,deskQuery='',deskFilter='all',deskPoll,organiserAlertPending=false;
  const dateTime=t=>new Date(t).toLocaleString('en-MY',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
  const unit=()=>c.size>1?'team':'driver';
  const title=()=>c.size>1?'Team of '+c.size:'Solo driver';
  const metric=(a,b)=>'<div><small>'+esc(a)+'</small><b>'+esc(b)+'</b></div>';
  function screen(html){
-   posterFetch?.abort();clearInterval(clock);if(stopRules){stopRules();stopRules=null;}
+   posterFetch?.abort();clearInterval(clock);clearInterval(deskPoll);deskPoll=null;if(stopRules){stopRules();stopRules=null;}
    root.innerHTML='<header class="regTop"><div class="regBrand"><img src="v30/reg-badge.webp" width="38" height="38" alt=""><b>BS-ARA<small>RC CRAWLER · REGISTRATION</small></b></div>'+button(control?'close':demo?'demoDesk':'home',control?'Close':demo?'Demo organiser':'Event')+'</header><article>'+(demo?'<small>LOCAL DEMO · Sample data only</small>':'')+html+'<p role="alert"></p></article>';
    for(const input of root.querySelectorAll('input[name="name"],input[name="member"]')){
      input.setAttribute('autocapitalize','characters');
@@ -89,7 +89,7 @@ function start(root,event,control){
    }
    root.parentElement.scrollTop=0;if(!control)window.scrollTo(0,0);
  }
- async function api(action,args={}){
+ async function api(action,args={},quiet=false){
    if(control&&!demo&&!['handover','handoverExport'].includes(action))control.assertAccess();
    const p={event,action,...args};if(key){p.key=key;p.returnDesk=true}
    if(demo)return window.demoAPI(p);
@@ -99,7 +99,7 @@ function start(root,event,control){
    const abort=new AbortController();
    if(read&&!writing){reading=abort;root.dataset.reading='1'}
    const timeout=setTimeout(()=>abort.abort(),read?20000:60000);
-   const status=query('[role=alert]');if(status)status.textContent='Working…';
+   const status=query('[role=alert]');if(status&&!quiet)status.textContent='Working…';
    let out;
    try{
      const res=await fetch(window.BSARA_ENDPOINT,{method:'POST',body:JSON.stringify(p),credentials:'omit',signal:abort.signal});
@@ -719,7 +719,40 @@ function start(root,event,control){
    finally{if(indicator)indicator.disabled=false}
    if(!demo)await control.rememberKey(key);
    lastList={at:Date.now(),response};
+   organiserAlertPending=false;
    renderDesk(response,message);
+ }
+ function startDeskPolling(){
+   clearInterval(deskPoll);
+   if(demo||!control)return;
+   const poll=async()=>{
+     if(!root.isConnected||root.parentElement?.open===false||!query('#organiserAlerts')){
+       clearInterval(deskPoll);deskPoll=null;return;
+     }
+     if(busy||writing||reading||document.hidden)return;
+     const previous=lastList?.response?.rows||rows;
+     try{
+       const fresh=await api('desk',{part:'list'},true);
+       if(!root.isConnected||!query('#organiserAlerts'))return;
+       const freshRows=fresh.rows||[];
+       const pending=freshRows.filter(r=>r.status==='pending').length;
+       const syncing=freshRows.filter(r=>['syncing','walkSync'].includes(r.status)).length;
+       const newPending=freshRows.filter(r=>r.status==='pending'&&
+         !previous.some(old=>old.id===r.id&&old.rev===r.rev)).length;
+       if(newPending)organiserAlertPending=true;
+       const alert=query('#organiserAlerts');
+       alert.textContent=(organiserAlertPending?'New registration received · ':'Live status · ')+
+         pending+' pending review · '+syncing+' awaiting sync. '+
+         (organiserAlertPending?'Tap Refresh to review.':'Auto-check every 60 seconds.');
+       alert.classList.toggle('new',organiserAlertPending);
+       control.reviewCount?.(pending+syncing);
+       lastList={at:Date.now(),response:fresh};
+     }catch(_){
+       const alert=query('#organiserAlerts');
+       if(alert)alert.textContent='Live update check unavailable. Use Refresh to check the latest entries.';
+     }
+   };
+   deskPoll=setInterval(poll,60000);
  }
  function renderDesk(response,message){
    ({c,rows}=response);
@@ -760,6 +793,7 @@ function start(root,event,control){
      (enabled?'Close access':'Allow access')+'</button>'+button('copyReview','Copy link')+'</div><small id="accessNote" role="status"></small></section>';
    const entries=rows.filter(r=>r.status!=='held').sort((a,b)=>Number(needsReview(b))-Number(needsReview(a)));
    screen('<small class="eyebrow">'+esc(c.name)+'</small><h1>Registration centre</h1>'+(message?'<p role="status" class="flag">'+esc(message)+'</p>':'')+
+   '<section id="organiserAlerts" class="cardBox" role="status" aria-live="polite">Live status · '+pendingCount+' pending review · '+rows.filter(r=>['syncing','walkSync'].includes(r.status)).length+' awaiting sync. Auto-check every 60 seconds.</section>'+
    '<div class="stats">'+metric('Pending review',pendingCount)+metric('Approved',confirmed.length)+metric('Checked in',confirmed.filter(r=>r.arrived).length)+metric('Received',money(confirmed.filter(r=>r.paid).length*c.fee))+'</div><small>Online + walk-ins · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
    (demo?'':'<div class="cardBox"><div class="space"><b>Capacity</b><span>'+esc(c.max||'No custom limit')+' '+(c.size>1?'teams':'drivers')+'</span></div>'+button('editSettings','Edit settings')+'</div>')+
    '<div class="'+(walk?'grid':'')+'">'+walk+button('desk','Refresh')+(demo?'':(c.handoverClosed?button('exportFinal','Download final laptop package'):button('exportLaptop','Export update for Plan C')+button('finalHandover','Close online registration & export final')))+'</div><details><summary>Registration controls & sharing</summary><small>Format & fee locked · '+esc(title())+' · '+fee()+'</small>'+(c.handoverClosed?'<p class="flag">ONLINE REGISTRATION CLOSED · LAPTOP IS EVENT-DAY AUTHORITY</p>':button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+(demo?'':button('share','Share registration')+button('check','Share check-in')))+'<div id="share"></div></details>'+
@@ -789,6 +823,7 @@ function start(root,event,control){
    search.oninput=filter;
    root.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{deskFilter=b.dataset.filter;filter()});
    filter();
+   startDeskPolling();
 
  }
  root.onclick=e=>{
