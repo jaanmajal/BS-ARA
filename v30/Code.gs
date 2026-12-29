@@ -131,7 +131,7 @@ function doPost(e){
       if(p.action==='submit')lock.releaseLock();
       if(!['reserve','checkin'].includes(p.action))signalDesk_(props,p.event);
     }
-    if(admin&&p.returnDesk&&['editSettings','finish','paid','decline','revise','toggle','walkFinish','absentFinish'].includes(p.action)){
+    if(admin&&p.returnDesk&&['editSettings','finish','paid','decline','revise','toggle','walkFinish','absentFinish','handover','reconcile'].includes(p.action)){
       const desk=route(state,{action:'desk',part:'list'},true,Date.now());
       const {banner,qrPhoto,manual,...summary}=desk.c;
       desk.c=summary;desk.summaryOnly=true;desk.reviewEnabled=reviewEvents_(props).includes(p.event);
@@ -142,6 +142,16 @@ function doPost(e){
   finally{if(lock.hasLock())lock.releaseLock()}
 }
 function check(ok,msg){if(!ok){const e=new Error(msg);e.userMessage=msg;throw e}}
+
+function canonicalPlanC47_(value){
+  if(value===null||typeof value!=='object')return JSON.stringify(value);
+  if(Array.isArray(value))return '['+value.map(canonicalPlanC47_).join(',')+']';
+  return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonicalPlanC47_(value[k])).join(',')+'}';
+}
+function planC47Sha256_(value){
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,canonicalPlanC47_(value),Utilities.Charset.UTF_8)
+    .map(b=>(b&255).toString(16).padStart(2,'0')).join('');
+}
 function route(s,p,admin,now,upload){
   const a=p.action, list=s.entries;
   let c=s.config;
@@ -162,6 +172,7 @@ function route(s,p,admin,now,upload){
   // Registration settings v312. Called under the existing script lock.
   if(a==='editSettings'||(a==='desk'&&p.part==='settings')){
     check(admin,'Organiser only');
+    check(!c.handoverClosed,'Main settings are read-only after final laptop handover.');
     const active=list.filter(live),revision=s.settingsRevision||0;
     const manual=(c.manual||[]).length;
     const paymentLocked=active.some(r=>r.status!=='approved');
@@ -202,7 +213,7 @@ function route(s,p,admin,now,upload){
   // End registration settings v312.
   if(a==='desk' && admin && p.part==='list'){
     const rows=list.filter(live).map(r=>({...own(r),receipt:r.receipt}));
-    return {c,rows,walkInEnabled:true,manualAtPublish:(c.manual||[]).length,noShows:s.noShows||[]};
+    return {c,rows,walkInEnabled:!c.handoverClosed,manualAtPublish:(c.manual||[]).length,noShows:s.noShows||[]};
   }
   if(['absentStart','absentCancel','absentFinish'].includes(a)){
     check(admin,'Organiser only');
@@ -229,6 +240,7 @@ function route(s,p,admin,now,upload){
   // On-site entries use the same serial, capacity and roster sync as online entries.
   if(a==='walkStart'){
     check(admin,'Organiser only');
+    check(!c.handoverClosed,'Online walk-ins are closed after final laptop handover. Use the laptop Event Day Centre.');
     const name=clean(p.name,80),phone=clean(p.phone,20),method=p.method;
     check(/^\+?[\d -]+$/.test(phone)&&/^\d{8,15}$/.test(phone.replace(/\D/g,'')),'Check WhatsApp number');
     check((c.pay==='Both'?['Cash','QR']:[c.pay]).includes(method),'Check the payment method');
@@ -261,6 +273,47 @@ function route(s,p,admin,now,upload){
   }
   const used=list.filter(live).length+(c.manual||[]).length;
   const open=c.open&&(!c.deadline||now<c.deadline);
+
+  if(a==='handoverExport'){
+    check(admin&&c.handoverClosed&&s.handoverSnapshot,'No completed final handover snapshot is available.');
+    return {closed:true,snapshot:s.handoverSnapshot,c};
+  }
+  if(a==='handover'){
+    check(admin,'Organiser only');
+    check(!c.handoverClosed,'Final laptop handover has already closed online registration.');
+    // Verify the actual Main race record, not the separate registration-service config.
+    const liveRoster=rosterRead_(p.event),race=liveRoster.race,plan=race.groupRotationV28||{};
+    const recorded=tree=>Object.values(tree||{}).some(stages=>Object.values(stages||{}).some(x=>
+      x!=null&&x!==''&&(typeof x!=='object'||Object.values(x).some(y=>y!=null))));
+    check(!plan.enabled&&!race.marshalFinishedAt&&!plan.finishedAt&&!plan.scoringFormatLockedAt&&
+      (!plan.phase||plan.phase==='SETUP')&&!Object.values(race.drawLocks||{}).some(Boolean)&&
+      !recorded(race.results)&&!recorded(race.penalties),
+      'Main group draw or race activity has started. Use the Plan C emergency takeover workflow instead.');
+    const unresolved=list.filter(live).filter(r=>r.status!=='approved'&&r.status!=='held');
+    check(!unresolved.length,'Resolve all pending, syncing and correction records before final handover ('+unresolved.length+' unresolved).');
+    const holds=list.filter(live).filter(r=>r.status==='held');
+    check(!holds.length,'Wait for or release '+holds.length+' unfinished online reservations before final handover.');
+    c.open=false;c.gate=false;c.handoverClosed=true;c.handoverAt=now;
+    // Persist a read-only handover marker on the live Firebase race record.
+    // If the response was lost after Firebase committed, retrying is safe.
+    if(race.planCPrimary47?.active){
+      check(race.planCPrimary47.eventId===p.event,'A different Plan C handover marker already exists.');
+    }else{
+      race.planCPrimary47={active:true,eventId:p.event,at:now,source:'BS-ARA Plan C 4.7'};
+      race.revision43=Number(race.revision43||0)+1;
+      const locked=rosterRequest_(p.event,{method:'put',contentType:'application/json',
+        headers:{'If-Match':liveRoster.tag},payload:JSON.stringify(race)});
+      check(locked.getResponseCode()===200,'Could not lock Main race control. Registration remains open; refresh and retry handover.');
+    }
+    s.handoverSnapshot=JSON.parse(JSON.stringify(race));
+    c.handoverRaceRevision=Number(race.revision43||0);
+    c.handoverSnapshotTag=String(liveRoster.tag||'');
+    c.handoverSnapshotId=Utilities.getUuid().replace(/-/g,'');
+    c.handoverExportedAt=now;
+    s.version=(s.version||0)+1;
+    return {closed:true,at:now,approved:list.filter(r=>r.status==='approved').length,raceRevision:c.handoverRaceRevision};
+  }
+
   const approved=list.filter(r=>r.status==='approved');
   if(a==='view')return {c:{...c,manual:[]},open,used,version:s.version,roster:c.show?[...(c.manual||[]),...approved.map(({name,num})=>({name,num}))]:[]};
   if(a==='desk'){
@@ -268,7 +321,89 @@ function route(s,p,admin,now,upload){
     return {c,rows:list.filter(live).map(r=>({...own(r),receipt:r.receipt}))};
   }
   s.entries=list.filter(live);
-  if(a==='toggle'){check(admin,'Organiser only');c[p.field==='gate'?'gate':'open']=!!p.value;return true}
+
+  if(a==='reconcile'){
+    check(admin,'Organiser only');
+    check(c.handoverClosed===true&&c.open===false,'Complete final laptop handover before importing reconciliation.');
+    const pkg=p.package;
+    check(pkg&&pkg.format==='BSARA-PLAN-C-RECONCILIATION'&&pkg.schema===1&&pkg.eventId===p.event,'Invalid or different-event reconciliation package.');
+    check(typeof pkg.reconciliationId==='string'&&/^REC-[A-Za-z0-9_-]{16,80}$/.test(pkg.reconciliationId),'Invalid reconciliation ID.');
+    check(typeof pkg.contentHash==='string'&&/^[a-f0-9]{64}$/i.test(pkg.contentHash),'Invalid reconciliation checksum.');
+    const hashInput=Object.assign({},pkg);delete hashInput.contentHash;
+    check(planC47Sha256_(hashInput)===pkg.contentHash,'Reconciliation file was changed after export. Export a fresh package from the laptop.');
+    s.reconciliations=s.reconciliations||{};
+    if(s.reconciliations[pkg.reconciliationId]){check(s.reconciliations[pkg.reconciliationId].contentHash===pkg.contentHash,'Reconciliation ID was reused with different content.');return {alreadyImported:true,summary:s.reconciliations[pkg.reconciliationId]};}
+    const roster=pkg.roster||{},registrations=pkg.registrations||[],payments=pkg.payments||[],attendance=pkg.attendance||[];
+    check(Array.isArray(registrations)&&Array.isArray(payments)&&Array.isArray(attendance)&&Array.isArray(pkg.localWalkins||[]),'Incomplete reconciliation data.');
+    const byDriver=Object.fromEntries(registrations.map(r=>[r.driverId,r]));
+    check(Object.keys(byDriver).length===registrations.length,'Duplicate registration driver IDs.');
+    const byRegistration=new Map(s.entries.map(r=>[r.id,r]));
+    const added=[],updated=[];
+    for(const r of (pkg.localWalkins||[])){
+      check(r&&String(r.registrationId||'').startsWith('LOCAL-')&&r.source==='Local','Invalid local walk-in record.');
+      if(byRegistration.has(r.registrationId))continue;
+      const d=roster[r.driverId];
+      check(d&&String(d.num||'')&&String(d.name||'')&&/^\d+$/.test(String(d.num)),'Local walk-in is missing valid roster details.');
+      check(!s.entries.some(x=>String(x.num)===String(d.num)),'Race number conflict for local walk-in #'+d.num+'. Resolve manually.');
+      const memberMap=d.members||{},members=Object.keys(memberMap).sort((a,b)=>Number(a.slice(1))-Number(b.slice(1))).map(k=>memberMap[k]).filter(Boolean);
+      const memberAttendance=attendance.filter(a=>a.driverId===r.driverId).map(a=>({memberIndex:a.memberIndex,checkedInAt:a.checkedInAt}));
+      const late=(pkg.lateEntries||{})[r.driverId],exhibition=(pkg.exhibition||{})[r.driverId];
+      const entry={id:r.registrationId,token:Utilities.getUuid(),name:String(d.name),phone:String(r.phone||''),members,
+        method:String(r.method||'Cash'),status:'approved',rev:1,num:String(d.num),paid:['paid','free'].includes(r.paymentStatus),
+        paymentPending:r.paymentStatus==='pending',paymentDue:r.paymentStatus==='due',
+        arrived:memberAttendance.length>0,memberAttendance,walkIn:true,localPlanC:true,
+        lateEntryMode:late?'catchup':exhibition?'exhibition':'standard',exhibition:!!exhibition};
+      s.entries.push(entry);byRegistration.set(entry.id,entry);added.push(entry.id);
+    }
+    for(const r of registrations){
+      const entry=r.registrationId?byRegistration.get(r.registrationId):null;
+      if(!entry)continue;
+      if(r.source==='LocalOverride'&&r.phone)entry.phone=String(r.phone);
+      entry.method=String(r.method||entry.method||'Unknown');
+      entry.paymentPending=r.paymentStatus==='pending';
+      entry.paymentDue=r.paymentStatus==='due';
+      if(r.paymentStatus==='paid'||r.paymentStatus==='free'){entry.paid=true;entry.paymentDue=false;entry.paymentPending=false;}
+      const marks=attendance.filter(a=>a.driverId===r.driverId);
+      if(marks.length){entry.arrived=true;entry.memberAttendance=marks.map(a=>({memberIndex:a.memberIndex,checkedInAt:a.checkedInAt}));}
+      const late=(pkg.lateEntries||{})[r.driverId],exhibition=(pkg.exhibition||{})[r.driverId];
+      if(late){entry.lateEntryMode='catchup';entry.catchupRequiredStages=late.requiredStages||[];entry.catchupMissedStages=late.missedStages||[];entry.catchupOverallEligible=!!late.overallEligible;}
+      if(exhibition){entry.lateEntryMode='exhibition';entry.exhibition=true;}
+      updated.push(entry.id);
+    }
+    const paymentIds=new Set(),seenPayments=new Set();
+    for(const pay of payments){
+      if(!pay||pay.recordedBy==='Main Registration')continue;
+      check(typeof pay.paymentId==='string'&&pay.paymentId.length>0&&!seenPayments.has(pay.paymentId),'Duplicate or invalid payment ID.');
+      seenPayments.add(pay.paymentId);
+      check(byDriver[pay.driverId]&&Number.isSafeInteger(pay.amountCents)&&pay.amountCents>0&&['Cash','QR'].includes(pay.method)&&['pending','received','verified','superseded'].includes(pay.status),'Invalid payment record.');
+      if(pay.method==='Cash')check(pay.status==='received'||pay.status==='superseded','Cash ledger entries must represent received cash.');
+      if(pay.method==='QR'&&pay.status==='received')check(false,'QR transfers must be independently verified.');
+      if(pay.method==='QR'&&pay.status==='verified')check(typeof pay.reference==='string'&&pay.reference.trim(),'Verified QR payment requires a bank reference.');
+      const r=byDriver[pay.driverId],entry=r.registrationId?byRegistration.get(r.registrationId):null;
+      if(!entry)continue;
+      entry.offlinePayments=entry.offlinePayments||[];
+      if(entry.offlinePayments.some(x=>x.paymentId===pay.paymentId))continue;
+      entry.offlinePayments.push({paymentId:pay.paymentId,amountCents:pay.amountCents,method:pay.method,status:pay.status,reference:pay.reference,recordedAt:pay.recordedAt,recordedBy:pay.recordedBy});
+      if(['received','verified'].includes(pay.status)){entry.paid=true;entry.method=pay.method;entry.paymentPending=false;entry.paymentDue=false;paymentIds.add(pay.paymentId);}
+      else if(pay.status==='pending')entry.paymentPending=true;
+    }
+    const attendanceTickets=new Set();
+    for(const mark of attendance){
+      check(mark&&byDriver[mark.driverId]&&typeof mark.ticket==='string'&&!attendanceTickets.has(mark.ticket),'Invalid or duplicate attendance record.');
+      attendanceTickets.add(mark.ticket);
+      const row=byDriver[mark.driverId],memberMap=roster[mark.driverId]?.members||{},memberCount=Array.isArray(memberMap)?memberMap.length:Object.keys(memberMap).length,team=memberCount>0;
+      check(team?Number.isInteger(mark.memberIndex)&&mark.memberIndex>=0&&mark.memberIndex<memberCount:mark.memberIndex===-1,'Attendance member does not match registration.');
+    }
+    const summary={added:added.length,updated:updated.length,payments:paymentIds.size,attendance:attendance.length,importedAt:now};
+    s.reconciliations[pkg.reconciliationId]={...summary,contentHash:pkg.contentHash};
+    s.planCReconciliationHistory=s.planCReconciliationHistory||{};
+    s.planCReconciliationHistory[pkg.reconciliationId]={importedAt:now,sourceSnapshot:pkg.sourceSnapshot||'',summary,
+      winners:(pkg.winners||[]).map(w=>({slot:w.slot,name:w.name,prize:w.prize,drawId:w.drawId||'',eligibleCount:w.eligibleCount||0,drawAt:w.drawAt||0})),
+      luckyDrawSession:pkg.luckyDrawSession?{sessionId:pkg.luckyDrawSession.sessionId,eligibleCount:pkg.luckyDrawSession.eligibleCount,startedAt:pkg.luckyDrawSession.startedAt,endedAt:pkg.luckyDrawSession.endedAt}:null};
+    s.version=(s.version||0)+1;
+    return {alreadyImported:false,summary};
+  }
+  if(a==='toggle'){check(admin,'Organiser only');if(c.handoverClosed&&p.value===true)check(false,'Main registration and check-in are closed after final laptop handover.');c[p.field==='gate'?'gate':'open']=!!p.value;return true}
   if(a==='reserve'){
     check(open&&p.version===s.version,'Reload event details');
     check(used<1000,'Online entry limit reached');
@@ -319,7 +454,7 @@ function route(s,p,admin,now,upload){
   }
   if(a==='finish'){
     check(r.status==='syncing'&&/^\d+$/.test(p.num),'Refresh the dashboard');
-    Object.assign(r,{status:'approved',num:p.num,paid:r.method==='QR',until:0});return true;
+    Object.assign(r,{status:'approved',num:p.num,paid:r.method==='QR',until:0,rev:(r.rev||0)+1});return true;
   }
   check(false,'Unknown request');
 }
@@ -437,6 +572,7 @@ function reviewEvents_(props){
 }
 function reviewEntry_(s,p,now,uid){
   const rows=s.entries.filter(r=>r.status!=='held' && r.status!=='expired' && (!r.until||r.until>now));
+  if(!['list','receipt'].includes(p.op))check(!s.config.handoverClosed,'Main is read-only after final laptop handover. Use the laptop Event Day Centre.');
   if(p.op==='list')return {autoNumber:true,name:s.config.name,fee:s.config.fee,rows:rows.map(r=>({
     id:r.id,rev:r.rev,name:r.name,members:r.members,phone:r.phone,num:r.num,status:r.status,
     method:r.method,paid:!!r.paid,hasReceipt:!!r.receipt,reviewed:!!r.accountantApproved
@@ -452,7 +588,7 @@ function reviewEntry_(s,p,now,uid){
   }
   if(p.op==='cash'){
     check(r.method==='Cash' && r.status==='approved' && !r.paid,'Refresh payment status.');
-    r.paid=true;
+    r.paid=true;r.rev=(r.rev||0)+1;
   }else{
     check(r.status==='pending','Already reviewed. Refresh the list.');
     if(p.op==='reject'){
