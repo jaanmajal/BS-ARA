@@ -24,3 +24,25 @@ This is a test build based on jaanmajal/BS-ARA, V29.4 index.html Git blob 66adf9
 ## Local checks
 
 Run node v30/test.cjs from the project root. Tests use mock storage. The standalone demo works offline with in-memory data only. Reloading clears its entries. Use sample details only. No real payment or Google access is needed.
+
+
+## Plan C 4.7 primary laptop handover
+
+The Main Control source in this branch adds repeatable registration export, a final laptop handover action, and laptop reconciliation import. Review and deploy the updated `index.html`, `v30/ui.js`, and `v30/Code.gs` to the existing Main/Apps Script deployment only after staging tests.
+
+**Firebase rules are also updated in `firebase_rules_v28.json` and `firebase_rules_v28_copy_paste.txt`.** They add an event-specific `planCPrimary47.active` guard to event, marshal, stage-lock and recovery writes. Publish the updated rules in the correct Firebase project before using final handover. Do not replace the organiser UID placeholder; retain the actual UID from the live project. Verify Plan A and Plan B test events still write normally and the selected Plan C event becomes read-only after handover.
+
+Final handover is only for Plan C primary operation before Main group draw or race activity. Emergency Plan B → C takeover remains a separate recovery workflow. The final handover snapshot is retained for re-export if the browser loses the first download response.
+
+Do not deploy this branch directly to production without the staging checklist and Firebase Rules validation.
+
+## Notification configuration (organiser + accountant)
+
+In the private Apps Script project's **Script Properties**, configure:
+- `ORGANISER_ALERT_EMAIL`: `jaanmajal@gmail.com`.
+- `ACCOUNTANT_ALERT_EMAIL`: `jaanmajal@gmail.com`.
+- `bsreg@gmail.com` is the accountant portal login only, not a notification address.
+
+The 9:00 PM Malaysia-time daily summary is sent to the organiser only. New-registration and roster-sync alerts are sent to the organiser and, while accountant access is enabled for that event, the accountant recipient. The accountant portal checks for new items every 60 seconds. The organiser Registration Centre checks for new items every 60 seconds while it is open; it does not interrupt an active form or overwrite the entry list.
+
+After configuring the Script Properties, run `checkReviewEmail()` once from the Apps Script editor to verify the notification recipients and quota. Then run `installRegistrationNotificationTrigger()` once and approve the time-trigger permission. It creates one one-minute trigger for `registrationNotifications()`; the function sends the daily summary at 9:00 PM Asia/Kuching and queues event alerts without placing email or Firebase calls in the registration submission path.

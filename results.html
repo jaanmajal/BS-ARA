@@ -436,7 +436,7 @@ body:not(.results-hidden) #resultsVisibilityNotice{display:none}
     </aside>
   </section>
 
-  <section class="card" aria-label="Group rotation overview"><h2>GROUP ROTATION · LIVE</h2><p class="muted">Stages may be OPEN, CLOSED or CANCELLED. Each group shows its current stage and remaining drivers.</p><div id="bs28PublicGroups" class="bs28-card-grid"><div class="muted">Waiting for group assignments…</div></div></section>
+  <section class="card" aria-label="Official group overview"><h2>OFFICIAL GROUP OVERVIEW</h2><p class="muted">Review group leaders, full driver membership and planned starting SS. During PREPARATION, all stages remain closed and no race rotation is active.</p><div id="bs28PublicGroups" class="bs28-card-grid"><div class="muted">Waiting for group assignments…</div></div></section>
 <footer>
     <div class="brand-footer"><img src="logo.png" alt="RC CRAWLER logo by TEC-ARTS CRAWLER"><div><div class="brand-name">TEC-ARTS CRAWLER</div><small>SABAH · CRAWL HARD, COMPETE HARDER</small></div></div>
     <div class="footer-caption">RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · PUBLIC LIVE RESULTS · V29</div>
@@ -652,12 +652,17 @@ function renderSummary(){const rows=allDriverRecords();$('driverCount').textCont
 
 function bs28RenderPublic(){
  const host=$('bs28PublicGroups');if(!host)return;
- const p=data.groupRotationV28;if(!p?.enabled){host.textContent='Group race has not started.';return}
- host.innerHTML=Object.entries(p.groups||{}).filter(([,g])=>g.type!=='CATCHUP').map(([gid,g])=>{
-  const st=g.currentStage,ids=Object.keys(g.members||{}).filter(id=>g.members[id]),done=st?ids.filter(id=>!!result(id,BS28.stageIndex(st))).length:0,
-  order=p.orders?.[gid]?.[st]?.order||[],name=id=>{const d=data.drivers[id]||{};return '#'+esc(d.num||'?')+' '+esc(d.name||id)},
-  upcoming=order.filter(id=>ids.includes(id)&&!result(id,BS28.stageIndex(st))).map(name);
-  return `<div class="bs28-group"><strong>GROUP ${esc(gid)} · ${esc(g.status||'WAITING')}</strong><div>${st?esc(st)+' · '+done+'/'+ids.length+' SAVED':'Awaiting marshal selection'}</div><small>Completed: ${Object.entries(g.completedStages||{}).filter(([s,x])=>x).map(([s])=>s).join(', ')||'None'}</small><small>${upcoming.length?'NEXT · '+upcoming.join(' / '):'No remaining drivers at this stage'}</small></div>`;
+ const p=data.groupRotationV28;
+ const prepared=p?.preparedGroups||{};
+ if(!p){host.textContent='Group draw has not been prepared.';return}
+ if(!p.enabled&&p.drawStatus!=='OFFICIAL'){host.textContent='Group draw has not been confirmed.';return}
+ const source=p.enabled?Object.entries(p.groups||{}).filter(([,g])=>g.type!=='CATCHUP').map(([gid,g])=>[gid,Object.keys(g.members||{}).filter(id=>g.members[id]),g.leaderId||p.leaderSelections?.[gid]||'',g.currentStage||'',g.status||'WAITING']):Object.entries(prepared).map(([gid,ids])=>[gid,ids,String(p.leaderSelections?.[gid]||''),p.preStartStages?.[gid]||'NOT ASSIGNED','PREPARATION']);
+ host.innerHTML=source.map(([gid,ids,leaderId,stage,status])=>{
+  const leader=data.drivers[leaderId]||{},done=stage&&stage!=='NOT ASSIGNED'?ids.filter(id=>!!result(id,BS28.stageIndex(stage))).length:0;
+  const name=id=>{const d=data.drivers[id]||{};return '#'+esc(d.num||'?')+' '+esc(d.name||id)};
+  const queue=p.enabled?(p.orders?.[gid]?.[stage]?.order||[]).filter(id=>ids.includes(String(id))&&!result(id,BS28.stageIndex(stage))).map(name):[];
+  const members=ids.map(name).join(' · ');
+  return `<div class="bs28-group"><strong>GROUP ${esc(gid)} · ${esc(status)}</strong><div><b>LEADER · ${leaderId?name(leaderId):'Not assigned'}</b></div><div>STARTING SS · ${esc(stage||'NOT ASSIGNED')}${p.enabled?' · '+done+'/'+ids.length+' SAVED':' · CLOSED'}</div><small>DRIVERS · ${members||'No members assigned'}</small>${p.enabled?`<small>Completed: ${Object.entries(p.groups?.[gid]?.completedStages||{}).filter(([ss,x])=>x).map(([ss])=>ss).join(', ')||'None'}</small><small>${queue.length?'NEXT · '+queue.join(' / '):'No remaining drivers at this stage'}</small>`:''}</div>`;
  }).join('');
 }
 

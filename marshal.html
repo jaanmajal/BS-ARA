@@ -1483,7 +1483,7 @@ body.m17 #raceControlPanel .mSave #saveResult:disabled{color:#9aaec3;background:
   if(syncMsg)host.appendChild(syncMsg);
 })();
 </script>
-<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=director46"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=director45"></script><script src="mobile/marshal-reservations.js?v=director45"></script><script src="mobile/spark-engine.js?v=director46"></script><script src="mobile/spark-db.js?v=release1"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
+<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=director484"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=director484"></script><script src="mobile/marshal-reservations.js?v=director484"></script><script src="mobile/spark-engine.js?v=director484"></script><script src="mobile/spark-db.js?v=484"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
 (()=>{'use strict';
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
 function hideConnectionToast(){if(connectionToastTimer){clearTimeout(connectionToastTimer);connectionToastTimer=null}if(connectionToastNode){connectionToastNode.classList.remove('visible');const old=connectionToastNode;setTimeout(()=>old.remove(),220);connectionToastNode=null}}
@@ -1873,6 +1873,7 @@ async function recoverOldFalseStart(lock,visit,d,s){
  return true;
 }
 async function acquireStageLock(driverId,stageIndex,fromStart=false){
+ if(window.RaceOps?.blocked?.())return false;
  if(releasing){setMsg('Release in progress. Wait for Main.',true);return false}
  if(marshalLinkMode){
   let approved;
@@ -2106,6 +2107,7 @@ function queueDurable(id,s,r){
 }
 let checkedVisit=null,visitRead=0;
 function planBReady(){
+ if(window.RaceOps?.blocked?.())return false;
  if(!window.RaceOps?.modeB())return true;
  return !!(checkedVisit&&marshalSessionVerified&&!marshalAccessRevoked&&!expiredMarshal()&&
   BSARA_MARSHAL_RESERVATIONS.valid(checkedVisit,activeEventId(),Number(stage),auth?.currentUser?.uid,marshalSessionId,String(selected()),data));
@@ -2301,7 +2303,7 @@ async function reconcileRuns(owner,bound){
   if((r.status==='conflict'||data?.results?.[r.driverId]?.[r.stageIndex]?.corrected)&&r.authUid===auth.currentUser.uid&&r.sessionId===marshalSessionId){
    const remote=(await bound.get()).val(),R=BSARA_MARSHAL_RESERVATIONS
    const digest=await R.digest45(owner,String(r.epoch||''),r.driverId,r.stageIndex,R.proof(r.result,r.penalties))
-   const ticket=remote?.decisions45?.[digest],stamp=remote?.director45?.[ticket]
+   const ticket=remote?.decisions45?.[digest],stamp=remote?.director484?.[ticket]
    if(ready()&&String(remote?.raceResetId||'')===String(r.epoch||'')&&stamp?.d===r.driverId&&stamp.s===r.stageIndex&&remote.results?.[r.driverId]?.[r.stageIndex]?.corrected){
     if(!r.reservationId){
      await R.releaseRun(app.database().ref('stageLocks/'+owner+'/SS'+(r.stageIndex+1)),r)
@@ -2310,7 +2312,7 @@ async function reconcileRuns(owner,bound){
      if(JSON.parse(localStorage.getItem(stageLockLocalKey(owner))||'null')?.runId===r.runId)localStorage.removeItem(stageLockLocalKey(owner))
     }
     if(!ready())break
-    await BSARA_OFFLINE_STORE.markAcknowledged(r.id,{verified:true,serverPath:path,serverAt:stamp.at,director45:ticket})
+    await BSARA_OFFLINE_STORE.markAcknowledged(r.id,{verified:true,serverPath:path,serverAt:stamp.at,director484:ticket})
     removePendingIfMatches(path,r.result,owner)
     if(prior&&sameValue(normalizePenaltyList(prior.value),normalizePenaltyList(r.penalties)))removePendingIfMatches(pen,prior.value,owner)
     setMsg('Main decision confirmed. Official score retained.')
@@ -3824,6 +3826,7 @@ async function bs28ReleaseUnstartedStageLock(id,si){
 }
 
 async function bs28ValidateStart(id,si){
+ if(window.RaceOps?.blocked?.())return false;
  if(!bs28IsActive())return true;
  let approved;
  try{approved=await localVisit(si,id)}catch(e){alert(e.message);return false}

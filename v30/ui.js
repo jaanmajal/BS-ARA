@@ -72,13 +72,13 @@ function start(root,event,control){
  const fee=()=>c.pay==='Free'?'Free':money(c.fee)+' per '+(c.size>1?'team':'driver');
  const status=r=>r.status==='walkSync'?'Walk-in · Sync incomplete':r.status==='removing'?'No-show sync in progress':r.status==='held'?'Form started · Not submitted':r.status==='approved'?'Approved · #'+r.num:r.status==='revise'?'Corrections requested':r.status==='syncing'?'Approval in progress':'Awaiting review';
  const payment=r=>r.status==='walkSync'?'Payment recorded on completion · Do not collect twice':r.method==='Free'?'Free entry':r.paid?'Paid · '+money(c.fee):r.method==='Cash'?'Cash due · '+money(c.fee):'Receipt under review';
- let stopRules,clock,deskQuery='',deskFilter='all';
+ let stopRules,clock,deskQuery='',deskFilter='all',deskPoll,organiserAlertPending=false;
  const dateTime=t=>new Date(t).toLocaleString('en-MY',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
  const unit=()=>c.size>1?'team':'driver';
  const title=()=>c.size>1?'Team of '+c.size:'Solo driver';
  const metric=(a,b)=>'<div><small>'+esc(a)+'</small><b>'+esc(b)+'</b></div>';
  function screen(html){
-   posterFetch?.abort();clearInterval(clock);if(stopRules){stopRules();stopRules=null;}
+   posterFetch?.abort();clearInterval(clock);clearInterval(deskPoll);deskPoll=null;if(stopRules){stopRules();stopRules=null;}
    root.innerHTML='<header class="regTop"><div class="regBrand"><img src="v30/reg-badge.webp" width="38" height="38" alt=""><b>BS-ARA<small>RC CRAWLER · REGISTRATION</small></b></div>'+button(control?'close':demo?'demoDesk':'home',control?'Close':demo?'Demo organiser':'Event')+'</header><article>'+(demo?'<small>LOCAL DEMO · Sample data only</small>':'')+html+'<p role="alert"></p></article>';
    for(const input of root.querySelectorAll('input[name="name"],input[name="member"]')){
      input.setAttribute('autocapitalize','characters');
@@ -89,7 +89,7 @@ function start(root,event,control){
    }
    root.parentElement.scrollTop=0;if(!control)window.scrollTo(0,0);
  }
- async function api(action,args={}){
+ async function api(action,args={},quiet=false){
    if(control&&!demo&&!['handover','handoverExport'].includes(action))control.assertAccess();
    const p={event,action,...args};if(key){p.key=key;p.returnDesk=true}
    if(demo)return window.demoAPI(p);
@@ -99,7 +99,7 @@ function start(root,event,control){
    const abort=new AbortController();
    if(read&&!writing){reading=abort;root.dataset.reading='1'}
    const timeout=setTimeout(()=>abort.abort(),read?20000:60000);
-   const status=query('[role=alert]');if(status)status.textContent='Working…';
+   const status=query('[role=alert]');if(status&&!quiet)status.textContent='Working…';
    let out;
    try{
      const res=await fetch(window.BSARA_ENDPOINT,{method:'POST',body:JSON.stringify(p),credentials:'omit',signal:abort.signal});
@@ -524,8 +524,9 @@ function start(root,event,control){
      field('phone','WhatsApp number','','type="tel" required maxlength="20"')+
      (c.size>1?Array.from({length:c.size},(_,i)=>field('member','Member '+(i+1),'','required maxlength="80"')).join(''):'')+
      select('method','Payment method',methods,methods[0][0])+
-     (c.pay==='Free'?'':box('received','I verified receipt of '+money(c.fee),false))+
+     (c.pay==='Free'?'':box('received','I confirm the full '+money(c.fee)+' entry fee was received. For QR, I independently verified the bank transaction.',false))+
      box('present','Present at the venue · Check in now',false)+
+     '<small>For QR, check the incoming bank payment before confirming the full fee.</small>'+
      '<small>Check the roster first. For an existing entry, use its payment and check-in controls.</small>'+
      button('walkSave','Register & check in',true)+button('backDesk','Back to dashboard')+'</form>');
    query('form').onsubmit=e=>e.preventDefault();
@@ -535,7 +536,8 @@ function start(root,event,control){
    let num;
    try{num=await control.approve(item,c)}
    catch(err){
-     if(err.beforeWrite)await api('walkCancel',{id:item.id});
+     const paymentRecorded=(item.paymentHistory||[]).some(x=>x&&['received','verified'].includes(x.status));
+     if(err.beforeWrite&&!paymentRecorded)await api('walkCancel',{id:item.id});
      throw Error(err.message+' Refresh the dashboard before retrying. Do not collect payment again.');
    }
    try{await api('walkFinish',{id:item.id,num})}
@@ -617,6 +619,27 @@ function start(root,event,control){
    if(!sourceOverride){control.assertAccess();control.snapshot()}
    const raw=sourceOverride?structuredClone(sourceOverride):structuredClone(control.exportRaceSnapshot47());
    if(!raw||!raw.drivers)throw Error('Refresh Main Control before exporting.');
+   // Registration Centre is the payment-settings authority. Include the same
+   // validated values at package root and inside the event snapshot so both
+   // laptop import paths receive an identical fee/method pair.
+   const paymentCandidates=[
+     {fee:c?.fee,paymentMethods:c?.pay},
+     raw.registrationInfo47,
+     raw.registrationInfo
+   ].filter(x=>x&&typeof x==='object').map(x=>{
+     const fee=x.fee!==undefined&&x.fee!==null&&x.fee!==''?Number(x.fee):
+       x.feeCents!==undefined&&x.feeCents!==null&&x.feeCents!==''?Number(x.feeCents)/100:NaN;
+     const method=String(x.paymentMethods??x.pay??'').trim();
+     const valid=Number.isFinite(fee)&&fee>=0&&
+       ((method==='Free'&&fee===0)||(['Cash','QR','Both'].includes(method)&&fee>0));
+     return {fee,method,valid};
+   });
+   const paymentSettings=paymentCandidates.find(x=>x.valid);
+   if(!paymentSettings)throw Error('Event payment settings are missing or invalid. Open Main Registration Centre and check the full entry fee and payment method before exporting to Plan C.');
+   const entryFee=Number(paymentSettings.fee.toFixed(2));
+   const paymentMethod=paymentSettings.method;
+   const registrationInfo={fee:entryFee,feeCents:Math.round(entryFee*100),pay:paymentMethod,
+     paymentMethods:paymentMethod,allowFree:paymentMethod==='Free',size:Number(c?.size||raw.registration?.size||1),currency:'MYR'};
    if(raw.groupRotationV28?.enabled||Object.values(raw.results||{}).some(v=>Object.keys(v||{}).length)||Object.values(raw.penalties||{}).some(v=>Object.keys(v||{}).length))
      throw Error('Export to Plan C before Main group draw or race activity. Use laptop for the official draw.');
    // Whitelist event/setup data only. Never export Main device, marshal-session,
@@ -627,11 +650,13 @@ function start(root,event,control){
      venue:String(raw.venue||c.venue||''),banner:String(raw.banner||c.banner||''),
      registration:{mode:raw.registration?.mode|| (Number(c.size)>1?'team':'solo'),
        size:Number(raw.registration?.size||c.size||1),members:Object.fromEntries(Object.entries(raw.registration?.members||{}).filter(([driverId])=>Object.hasOwn(activeDrivers,driverId)))},
-     drivers:activeDrivers,scoringFormat:raw.scoringFormat,
+     drivers:activeDrivers,raceResetId:String(raw.raceResetId||''),scoringFormat:raw.scoringFormat,
      cutoffs:structuredClone(raw.cutoffs||[]),gateTotals:structuredClone(raw.gateTotals||[]),
      penaltyRules:structuredClone(raw.penaltyRules||[]),dnfUnclearedGateMinutes:raw.dnfUnclearedGateMinutes,
      penaltyTimeUnit:raw.penaltyTimeUnit,sorrCaBonusPoints:raw.sorrCaBonusPoints,
      publicResultsEnabled:raw.publicResultsEnabled!==false,results:{},penalties:{},
+     registrationInfo47:{fee:entryFee,paymentMethods:paymentMethod,currency:'MYR'},
+     registrationInfo:{...registrationInfo},
      groupRotationV28:{enabled:false},drawOrders:{},drawLocks:{}
    };
    const exportedAt=finalHandover?Number(c.handoverExportedAt):Date.now();
@@ -646,7 +671,7 @@ function start(root,event,control){
        driverId=match[0];
      }
      seen.add(driverId);
-     regs.push({driverId,registrationId:r.id,raceNumber:String(r.num),name:String(r.name||''),phone:String(r.phone||''),members:Array.isArray(r.members)?r.members:[],method:String(r.method||'Unknown'),paid:!!r.paid,amountCents:Math.round(Number(c.fee||0)*100),revision:Number(r.rev||0),status:r.status,source:'Registration Centre'});
+     regs.push({driverId,registrationId:r.id,raceNumber:String(r.num),name:String(r.name||''),phone:String(r.phone||''),members:Array.isArray(r.members)?r.members:[],method:String(r.method||'Unknown'),paid:!!r.paid,paymentStatus:r.paid?'paid':r.method==='Free'?'free':r.method==='Cash'?'due':r.method==='QR'?'pending':'unknown',amountCents:Number(r.paymentAmountCents||0),entryFeeCents:r.method==='Free'?0:Math.round(entryFee*100),paymentVerifiedAt:Number(r.paymentVerifiedAt||0),paymentVerifiedBy:String(r.paymentVerifiedBy||''),cashReceivedAt:Number(r.cashReceivedAt||0),cashReceivedBy:String(r.cashReceivedBy||''),receiptStatus:r.hasReceipt?'uploaded':'none',paymentHistory:Array.isArray(r.paymentHistory)?r.paymentHistory:[],legacyPaymentReview:r.paid&&r.method==='QR'&&(!r.paymentVerifiedAt||!r.paymentVerifiedBy)?'qr-legacy-reverify':r.paid&&r.method==='Cash'&&(!r.cashReceivedAt||!r.cashReceivedBy)?'cash-legacy-paid-no-audit':'',revision:Number(r.rev||0),status:r.status,source:'Registration Centre'});
    }
    for(const [driverId,d] of Object.entries(source.drivers)){
      if(seen.has(driverId))continue;
@@ -654,7 +679,7 @@ function start(root,event,control){
    }
    const pkg={format:'BSARA-PLAN-C-REGISTRATION',schema:1,eventId:event,snapshotId:finalHandover?String(c.handoverSnapshotId||''):crypto.randomUUID().replace(/-/g,''),exportedAt,
      finalHandover:!!finalHandover,onlineRegistrationOpen:!!c.open,handoverClosed:c.handoverClosed===true,
-     registrationInfo:{fee:Number(c.fee||0),pay:String(c.pay||''),size:Number(c.size||1)},event:source,registrations:regs,unresolved};
+     registrationInfo,event:source,registrations:regs,unresolved};
    if(finalHandover&&(!pkg.handoverClosed||pkg.onlineRegistrationOpen))throw Error('Final handover is not closed. Close registration first.');
    const blob=new Blob([JSON.stringify(pkg,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
    a.href=url;a.download='BS-ARA-'+event+'-'+(finalHandover?'FINAL-HANDOVER':'REGISTRATION-UPDATE')+'-'+Date.now()+'.json';a.click();
@@ -677,7 +702,7 @@ function start(root,event,control){
    if(raceSnapshot.groupRotationV28?.enabled||Object.values(raceSnapshot.results||{}).some(v=>Object.keys(v||{}).length)||Object.values(raceSnapshot.penalties||{}).some(v=>Object.keys(v||{}).length))
      throw Error('Main group draw or race activity has started. Use Plan C emergency takeover instead.');
    if(!confirm('Close public online registration permanently for '+event+' and prepare the final laptop handover? Resolve all pending approvals first.'))return;
-   const result=await api('handover');
+   const result=await api('handover',control.identity485?await control.identity485():{});
    if(!result?.closed)throw Error('Main did not confirm final handover. Refresh and retry.');
    if(returnedDesk){
      const closedDesk=returnedDesk;returnedDesk=null;c=closedDesk.c;rows=closedDesk.rows;
@@ -706,7 +731,40 @@ function start(root,event,control){
    finally{if(indicator)indicator.disabled=false}
    if(!demo)await control.rememberKey(key);
    lastList={at:Date.now(),response};
+   organiserAlertPending=false;
    renderDesk(response,message);
+ }
+ function startDeskPolling(){
+   clearInterval(deskPoll);
+   if(demo||!control)return;
+   const poll=async()=>{
+     if(!root.isConnected||root.parentElement?.open===false||!query('#organiserAlerts')){
+       clearInterval(deskPoll);deskPoll=null;return;
+     }
+     if(busy||writing||reading||document.hidden)return;
+     const previous=lastList?.response?.rows||rows;
+     try{
+       const fresh=await api('desk',{part:'list'},true);
+       if(!root.isConnected||!query('#organiserAlerts'))return;
+       const freshRows=fresh.rows||[];
+       const pending=freshRows.filter(r=>r.status==='pending').length;
+       const syncing=freshRows.filter(r=>['syncing','walkSync'].includes(r.status)).length;
+       const newPending=freshRows.filter(r=>r.status==='pending'&&
+         !previous.some(old=>old.id===r.id&&old.rev===r.rev)).length;
+       if(newPending)organiserAlertPending=true;
+       const alert=query('#organiserAlerts');
+       alert.textContent=(organiserAlertPending?'New registration received · ':'Live status · ')+
+         pending+' pending review · '+syncing+' awaiting sync. '+
+         (organiserAlertPending?'Tap Refresh to review.':'Auto-check every 60 seconds.');
+       alert.classList.toggle('new',organiserAlertPending);
+       control.reviewCount?.(pending+syncing);
+       lastList={at:Date.now(),response:fresh};
+     }catch(_){
+       const alert=query('#organiserAlerts');
+       if(alert)alert.textContent='Live update check unavailable. Use Refresh to check the latest entries.';
+     }
+   };
+   deskPoll=setInterval(poll,60000);
  }
  function renderDesk(response,message){
    ({c,rows}=response);
@@ -747,9 +805,16 @@ function start(root,event,control){
      (enabled?'Close access':'Allow access')+'</button>'+button('copyReview','Copy link')+'</div><small id="accessNote" role="status"></small></section>';
    const entries=rows.filter(r=>r.status!=='held').sort((a,b)=>Number(needsReview(b))-Number(needsReview(a)));
    screen('<small class="eyebrow">'+esc(c.name)+'</small><h1>Registration centre</h1>'+(message?'<p role="status" class="flag">'+esc(message)+'</p>':'')+
+   '<section id="organiserAlerts" class="cardBox" role="status" aria-live="polite">Live status · '+pendingCount+' pending review · '+rows.filter(r=>['syncing','walkSync'].includes(r.status)).length+' awaiting sync. Auto-check every 60 seconds.</section>'+
    '<div class="stats">'+metric('Pending review',pendingCount)+metric('Approved',confirmed.length)+metric('Checked in',confirmed.filter(r=>r.arrived).length)+metric('Received',money(confirmed.filter(r=>r.paid).length*c.fee))+'</div><small>Online + walk-ins · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
    (demo?'':'<div class="cardBox"><div class="space"><b>Capacity</b><span>'+esc(c.max||'No custom limit')+' '+(c.size>1?'teams':'drivers')+'</span></div>'+button('editSettings','Edit settings')+'</div>')+
    '<div class="'+(walk?'grid':'')+'">'+walk+button('desk','Refresh')+(demo?'':(c.handoverClosed?button('exportFinal','Download final laptop package'):button('exportLaptop','Export update for Plan C')+button('finalHandover','Close online registration & export final')))+'</div><details><summary>Registration controls & sharing</summary><small>Format & fee locked · '+esc(title())+' · '+fee()+'</small>'+(c.handoverClosed?'<p class="flag">ONLINE REGISTRATION CLOSED · LAPTOP IS EVENT-DAY AUTHORITY</p>':button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+(demo?'':button('share','Share registration')+button('check','Share check-in')))+'<div id="share"></div></details>'+
+   (demo||!control?.identity485?'':'<section class="cardBox"><h2>Plan C · Online sync</h2>'+
+    '<p>Use the paired laptop to preview approved entries and payments before Start Race.</p>'+
+    (c.handoverClosed?(response.paired485?'<p>Main is closed. Retrieve the final update on the paired laptop.</p>':'<p>Main is closed. Use the final registration file.</p>'):
+     button('enable485',response.paired485?'Show laptop connection':'Enable laptop sync')+
+     (response.paired485?button('disable485','Disable laptop sync')+button('release485','Close registration & release to Plan C'):'')+
+     '<div id="connection485" role="status"></div>')+'</section>')+
    access+(demo?'':'<details><summary>Plan C offline reconciliation</summary><label>Reconciliation JSON<input id="planCReconcileFile" type="file" accept=".json,application/json"></label>'+button('reconcileLaptop','Import laptop reconciliation')+'</details>')+noShowInfo+holdList+'<h2>Entries</h2><input id="entrySearch" type="search" aria-label="Search entries" placeholder="Name, race number or phone">'+
    '<div class="filters">'+[['all','All'],['pending','Review'],['approved','Approved'],['due','Cash due']].map(([id,label])=>'<button type="button" data-filter="'+id+'">'+label+'</button>').join('')+'</div>'+
    entries.map(r=>'<section class="entryRow"><small>'+esc(r.id)+(r.walkIn&&r.status==='approved'?' · Walk-in':'')+' · '+status(r)+'</small><h2>'+esc(r.name||'Registration')+'</h2>'+
@@ -776,6 +841,7 @@ function start(root,event,control){
    search.oninput=filter;
    root.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{deskFilter=b.dataset.filter;filter()});
    filter();
+   startDeskPolling();
 
  }
  root.onclick=e=>{
@@ -860,6 +926,29 @@ function start(root,event,control){
          query('#share').innerHTML='<a target="_blank" rel="noopener" href="'+esc(url)+'">'+esc(url)+'</a><canvas></canvas><a id="download" download="BS-ARA-'+action+'.png">Save QR</a><a class="btn" href="https://wa.me/?text='+encodeURIComponent(c.name+' · '+(action==='check'?'Check-in':'Registration')+' '+url)+'" target="_blank" rel="noreferrer">Share to WhatsApp</a>';
          drawQR(url);return;
        }
+       case 'enable485':case 'disable485':{
+         const enable=action==='enable485';
+         if(!confirm((enable?'Allow the paired laptop to fetch approved entries for ':'Stop paired laptop updates for ')+event+'?'))return;
+         await api('access485',{...await control.identity485(),enable});
+         await desk();
+         const panel=query('#connection485');
+         if(enable&&panel){
+           const value=window.BSARA_ENDPOINT+'#'+event;
+           panel.innerHTML='<label>Paste this connection into the laptop once<input readonly></label><button type="button">Copy connection</button><small>Keep your pairing key on the laptop.</small>';
+           const input=panel.querySelector('input');input.value=value;
+           panel.querySelector('button').onclick=async ev=>{
+             const button=ev.currentTarget;
+             try{await navigator.clipboard.writeText(value);button.textContent='Copied'}
+             catch{input.select();button.textContent='Select and copy the connection above'}
+           };
+         }
+         return;
+       }
+       case 'release485':{
+         if(!confirm('Permanently close registration and online scoring for '+event+'? Verify the latest laptop preview first. Then fetch the final sync on that laptop.'))return;
+         await api('handover',{...await control.identity485(),pairedFinal:true});
+         return desk();
+       }
        case 'exportLaptop':return exportPlanCUpdate47();
        case 'finalHandover':return finalHandoverPlanC47();
        case 'exportFinal':await desk();downloadPlanC47(true);return;
@@ -871,10 +960,12 @@ function start(root,event,control){
        case 'walkSave':{
          const f=query('form');if(!f.reportValidity())return;
          const d=new FormData(f),name=capitalName(d.get('name')).trim(),method=d.get('method');
-         if(!d.has('present')||(method!=='Free'&&!d.has('received')))throw Error('Verify attendance and payment before registering.');
+         if(!d.has('present')||(method!=='Free'&&!d.has('received')))throw Error('Verify attendance and full payment before registering.');
          const snap=control.snapshot();
          if(!control.canRemove())throw Error('Walk-ins are closed after group setup or race activity.');
-         if(!confirm('Check in '+name+' · '+method+' · '+fee()+'?'))return;
+         const paymentNote=method==='QR'?'the full QR transfer was checked in the bank and received':
+           method==='Cash'?'the full '+money(c.fee)+' cash fee was physically received':'this Free entry has zero amount received';
+         if(!confirm('Register '+name+' and check in? Confirm that '+paymentNote+'.'))return;
          const item=await api('walkStart',{name,phone:d.get('phone'),members:d.getAll('member').map(capitalName),method,
            present:true,received:d.has('received'),manualCount:snap.manual.length});
          b.disabled=true;
@@ -942,8 +1033,9 @@ function start(root,event,control){
          }
        }
        case 'decline':case 'paid':case 'revise':case 'checkin':
-         if(!confirm(b.textContent+' for '+r.name+'?'))return;
-         await api(action,{id,rev:r.rev});return desk();
+         const question=action==='paid'?'Confirm the full '+money(c.fee)+' cash entry fee was physically received from '+r.name+'?':b.textContent+' for '+r.name+'?';
+         if(!confirm(question))return;
+         await api(action,{id,rev:r.rev,cashReceived:action==='paid'});return desk();
      }
    });
  };

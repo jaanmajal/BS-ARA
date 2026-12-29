@@ -238,9 +238,8 @@ with sync_playwright() as w:
  assert not m.evaluate("snapshot('stageLocks/CAMP-77')")
  assert not m.evaluate("snapshot('marshalStageReservations/CAMP-77')")
  if not online_only:
-  press(m,'[data-mode="A"]')
-  for t in (a,b):t.wait_for_function("!RaceOps.modeB()")
-  m.wait_for_function("!document.querySelector('[data-mode=A]').disabled")
-  print('PASS Plan A restored after all visits verified')
+  m.wait_for_function("document.querySelector('[data-mode=A]').disabled")
+  for t in (m,a,b):assert t.evaluate("RaceOps.modeB()")
+  print('PASS Plan B remains locked after all visits are verified')
  assert not errors,errors
  print('PASS 8 distinct matching results, both groups finished, no residual owners, reservations or run locks')

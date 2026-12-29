@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id),clone=structuredClone,phone=host.phone,s
 const cache=id=>'bsara-mode:'+id;
 const ready=()=>window.BSARA_OPERATIONS_READY===true||!!(event&&localStorage.getItem('spark-ready:'+event)==='1');
 const pilot=()=>!ready()&&host.activeEventId()==='PLANB-TEST';
-let event='',sub,watch,state={mode:'A',version:0},loaded=false;
+let event='',sub,watch,primaryRef,primaryListener,state={mode:'A',version:0},loaded=false;
 const el=(tag,text,parent)=>{const n=document.createElement(tag);n.textContent=text;parent?.append(n);return n};
 const panel=el('section','');panel.id='raceOperations';panel.className='card';
 panel.setAttribute('aria-label','Race operation mode');
@@ -24,14 +24,22 @@ function button(parent,label,fn){
 async function request(action,body={}){
  const id=host.activeEventId(),user=host.auth?.currentUser;
  if(!host.online||!navigator.onLine||!host.connectedToServer||!user||host.dbRef?.key!==id||(!phone&&!host.controlSessionOwner))throw Error('Connect the correct event first.');
- const valid=()=>host.connectedToServer&&host.activeEventId()===id&&host.auth?.currentUser===user&&host.dbRef?.key===id;
+ if(blocked())throw Error('Plan C lock. Keep local backups.');
+ const valid=()=>!blocked()&&host.connectedToServer&&host.activeEventId()===id&&host.auth?.currentUser===user&&host.dbRef?.key===id;
  const out=await BSARA_SPARK(host.app.database(),{uid:user.uid,anonymous:user.isAnonymous,admin:!phone&&!user.isAnonymous},
   {...body,action,event:id,session:phone?host.marshalSessionId:host.controlSessionId,version:state.version},valid);
  if(!valid())throw Error('Session changed. Refresh and verify the assignment.');
  return out;
 }
+const blocked=()=>!!(host.data?.planCPrimary47?.active||host.data?.planCFreeze484||localStorage.getItem('planC-primary:'+host.activeEventId()));
 const modeB=()=>ready()&&event===host.activeEventId()&&state.mode==='B';
 function paint(){
+ if(blocked()){
+  panel.hidden=false;title.textContent='PLAN C  /  ONLINE SCORING PAUSED';
+  msg.textContent='Keep every backup. Export phone data before switching to the laptop.';
+  for(const b of controls.querySelectorAll('button'))b.disabled=true;
+  return;
+ }
  if($('pilotControls'))$('pilotControls').hidden=!pilot();
  if($('pilotVerify'))$('pilotVerify').hidden=!pilot();
  if(!ready()){
@@ -50,7 +58,7 @@ function paint(){
  for(const b of controls.querySelectorAll('[data-mode]')){
   const mode=b.dataset.mode,active=mode===state.mode,locked=state.mode==='B'&&mode==='A';
   b.disabled=busy||locked||active;
-  b.textContent=locked?'Plan A · Locked':active?'Plan B · Active':mode==='A'?'Plan A · Online':'Plan B · Smart Sync';
+  b.textContent=locked?'Plan A · Locked':active?'Plan '+mode+' · Active':mode==='A'?'Plan A · Online':'Plan B · Smart Sync';
   b.title=locked?'Plan B is permanent for this event. Create a new event to use Plan A.':mode==='B'&&!active?'Switching to Plan B is permanent for this event.':'';
   b.setAttribute('aria-pressed',String(active));
  }
@@ -60,11 +68,20 @@ function observe(){
  const id=host.activeEventId();
  if(event!==id||watch&&(!host.app||!host.auth?.currentUser||watch.root.toString()!==host.app.database().ref().toString())){
   if(watch)watch.off('value',sub);
+  if(primaryRef)primaryRef.off('value',primaryListener);
   event=id;watch=null;loaded=false;details.replaceChildren();info.textContent='';
   if(!phone)releases.replaceChildren();
   state=JSON.parse(localStorage.getItem(cache(id))||'null')||{mode:'A',version:0};
  }
  if(host.app&&host.online&&host.auth?.currentUser&&host.dbRef?.key===id&&!watch){
+  primaryRef=host.dbRef.child('planCPrimary47');
+  primaryListener=primaryRef.on('value',snapshot=>{
+   const marker=snapshot.val();
+   if(marker?.active===true&&marker.eventId===id){
+    localStorage.setItem('planC-primary:'+id,'1');
+    if(id===host.activeEventId())paint();
+   }
+  });
   watch=host.app.database().ref('raceModes/'+id);
   sub=watch.on('value',s=>{
    if(id!==host.activeEventId())return;
@@ -138,7 +155,9 @@ async function rotate(gid,dest){
 async function backup(){
  const id=host.activeEventId(),runs=await store.listAll(id),audits={};
  for(const v of runs)if(v.reservationId)audits[v.reservationId]=await auditFor(v);
- const a=el('a','');a.href=URL.createObjectURL(new Blob([JSON.stringify({event:id,runs,audits})],{type:'application/json'}));
+ const reservations=(await store.listReservations(id)).filter(v=>v.status==='active').map(v=>({reservationId:v.reservationId,stageIndex:v.stageIndex,epoch:v.epoch||''}));
+ const busy=!!(host.running||host.pendingRun||host.savingResult);
+ const a=el('a','');a.href=URL.createObjectURL(new Blob([JSON.stringify({event:id,runs,audits,reservations,busy})],{type:'application/json'}));
  a.download=id+'-marshal-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 }
 async function releaseMarshal(id,ss,item,mode,check,notice){
@@ -283,7 +302,7 @@ function manual(card,v,check){
   info.textContent=res.verified?'Recorded and verified':res.conflict;await inspect();
  });
 }
-window.RaceOps={pilot,ready,modeB,modeLoaded:()=>loaded&&event===host.activeEventId(),reconcileClosed,send,rotate,backup,observe,downloadVisit,request};
+window.RaceOps={pilot,ready,modeB,blocked,modeVersion:()=>state.version,modeLoaded:()=>loaded&&event===host.activeEventId(),reconcileClosed,send,rotate,backup,observe,downloadVisit,request};
 if(phone){
  Object.defineProperty(window,'BSARA_MARSHAL_RESERVATIONS_ENABLED',{get:()=>pilot()||modeB(),configurable:true});
 
@@ -293,7 +312,7 @@ if(phone){
   b.addEventListener('levelchange',update);b.addEventListener('chargingchange',update);update();
  }).catch(()=>{});
 }else{
- const loadBackup=()=>import('./main-emergency.js?v=300').then(m=>m.installBackup(host)).catch(e=>console.warn('Main backup unavailable',e));
+ const loadBackup=()=>import('./main-emergency.js?v=484').then(m=>m.installBackup(host)).catch(e=>console.warn('Main backup unavailable',e));
  if(document.readyState==='complete')loadBackup();
  else window.addEventListener('load',loadBackup,{once:true});
  for(const mode of ['A','B']){
