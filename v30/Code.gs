@@ -282,6 +282,8 @@ function route(s,p,admin,now,upload){
     c.open=false;c.gate=false;c.handoverClosed=true;c.handoverAt=now;
     c.handoverRaceRevision=Number(race.revision43||0);
     c.handoverSnapshotTag=String(liveRoster.tag||'');
+    c.handoverSnapshotId=Utilities.getUuid().replace(/-/g,'');
+    c.handoverExportedAt=now;
     s.version=(s.version||0)+1;
     return {closed:true,at:now,approved:list.filter(r=>r.status==='approved').length,raceRevision:c.handoverRaceRevision};
   }
