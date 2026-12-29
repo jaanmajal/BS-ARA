@@ -4,8 +4,8 @@ Build date: 29 December 2026
 Source baseline: organiser-supplied Plan C 4.7.4 Full Laptop backup
 
 ## Automated regression tests
-- Python: 40/40 passed.
-- JavaScript regression: 2/2 passed.
+- Python: 41/41 passed.
+- JavaScript regression: 3/3 passed, including Event Day Centre post-Start-Race form availability, Catch-up/Exhibition options, paid phone requirement and Free phone exemption.
 - All top-level JavaScript files passed node --check.
 - All top-level Python files passed python -m py_compile.
 
