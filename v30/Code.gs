@@ -274,6 +274,10 @@ function route(s,p,admin,now,upload){
   const used=list.filter(live).length+(c.manual||[]).length;
   const open=c.open&&(!c.deadline||now<c.deadline);
 
+  if(a==='handoverExport'){
+    check(admin&&c.handoverClosed&&s.handoverSnapshot,'No completed final handover snapshot is available.');
+    return {closed:true,snapshot:s.handoverSnapshot,c};
+  }
   if(a==='handover'){
     check(admin,'Organiser only');
     check(!c.handoverClosed,'Final laptop handover has already closed online registration.');
@@ -301,6 +305,7 @@ function route(s,p,admin,now,upload){
         headers:{'If-Match':liveRoster.tag},payload:JSON.stringify(race)});
       check(locked.getResponseCode()===200,'Could not lock Main race control. Registration remains open; refresh and retry handover.');
     }
+    s.handoverSnapshot=JSON.parse(JSON.stringify(race));
     c.handoverRaceRevision=Number(race.revision43||0);
     c.handoverSnapshotTag=String(liveRoster.tag||'');
     c.handoverSnapshotId=Utilities.getUuid().replace(/-/g,'');
