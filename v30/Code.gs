@@ -454,6 +454,7 @@ function route(s,p,admin,now,upload){
   }
   if(a==='finish'){
     check(r.status==='syncing'&&/^\d+$/.test(p.num),'Refresh the dashboard');
+    if(r.method==='QR')check(r.paymentReference&&r.paymentVerifiedAt&&r.paymentVerifiedBy,'QR bank verification reference is missing. Do not mark this entry paid.');
     Object.assign(r,{status:'approved',num:p.num,paid:r.method==='QR',until:0,rev:(r.rev||0)+1});return true;
   }
   check(false,'Unknown request');
@@ -575,7 +576,8 @@ function reviewEntry_(s,p,now,uid){
   if(!['list','receipt'].includes(p.op))check(!s.config.handoverClosed,'Main is read-only after final laptop handover. Use the laptop Event Day Centre.');
   if(p.op==='list')return {autoNumber:true,name:s.config.name,fee:s.config.fee,rows:rows.map(r=>({
     id:r.id,rev:r.rev,name:r.name,members:r.members,phone:r.phone,num:r.num,status:r.status,
-    method:r.method,paid:!!r.paid,hasReceipt:!!r.receipt,reviewed:!!r.accountantApproved
+    method:r.method,paid:!!r.paid,hasReceipt:!!r.receipt,reviewed:!!r.accountantApproved,
+    paymentReference:String(r.paymentReference||''),paymentVerifiedAt:Number(r.paymentVerifiedAt||0),paymentVerifiedBy:String(r.paymentVerifiedBy||''),cashReceivedAt:Number(r.cashReceivedAt||0),cashReceivedBy:String(r.cashReceivedBy||'')
   }))};
   const r=rows.find(x=>x.id===p.id);
   check(r && r.rev===p.rev,'Entry changed or expired. Refresh before reviewing.');
@@ -588,13 +590,14 @@ function reviewEntry_(s,p,now,uid){
   }
   if(p.op==='cash'){
     check(r.method==='Cash' && r.status==='approved' && !r.paid,'Refresh payment status.');
-    r.paid=true;r.rev=(r.rev||0)+1;
+    r.paid=true;r.cashReceivedAt=now;r.cashReceivedBy=uid;r.paymentAmountCents=Math.round(Number(s.config.fee||0)*100);r.rev=(r.rev||0)+1;
   }else{
     check(r.status==='pending','Already reviewed. Refresh the list.');
     if(p.op==='reject'){
       r.status='expired';r.until=now;
     }else{
-      check(p.op==='approve' && (r.method!=='QR'||(r.receipt&&p.verified===true)),'Verify the payment first.');
+      check(p.op==='approve' && (r.method!=='QR'||(r.receipt&&p.verified===true&&typeof p.reference==='string'&&p.reference.trim().length>=3&&p.reference.trim().length<=120)),'For QR, open the receipt, independently verify the full incoming bank transaction and enter its bank reference.');
+      if(r.method==='QR'){r.paymentReference=p.reference.trim();r.paymentVerifiedAt=now;r.paymentVerifiedBy=uid;r.paymentAmountCents=Math.round(Number(c.fee||0)*100);}
       // Reuse the existing durable lock. Persist before the conditional roster write.
       r.accountantApproved=true;r.status='syncing';r.until=0;
     }
