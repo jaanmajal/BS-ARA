@@ -131,7 +131,7 @@ function doPost(e){
       if(p.action==='submit')lock.releaseLock();
       if(!['reserve','checkin'].includes(p.action))signalDesk_(props,p.event);
     }
-    if(admin&&p.returnDesk&&['editSettings','finish','paid','decline','revise','toggle','walkFinish','absentFinish'].includes(p.action)){
+    if(admin&&p.returnDesk&&['editSettings','finish','paid','decline','revise','toggle','walkFinish','absentFinish','handover','reconcile'].includes(p.action)){
       const desk=route(state,{action:'desk',part:'list'},true,Date.now());
       const {banner,qrPhoto,manual,...summary}=desk.c;
       desk.c=summary;desk.summaryOnly=true;desk.reviewEnabled=reviewEvents_(props).includes(p.event);
@@ -142,6 +142,37 @@ function doPost(e){
   finally{if(lock.hasLock())lock.releaseLock()}
 }
 function check(ok,msg){if(!ok){const e=new Error(msg);e.userMessage=msg;throw e}}
+function fullFeeCents_(config){
+  const fee=Number(config&&config.fee);
+  const cents=Math.round(fee*100);
+  check(Number.isFinite(fee)&&fee>=0&&Number.isSafeInteger(cents),'Invalid configured entry fee.');
+  if(config&&config.pay==='Free')check(cents===0,'Free entries must have a zero entry fee.');
+  else check(cents>0,'Paid entries require a positive full entry fee.');
+  return cents;
+}
+function appendPaymentRecord_(entry,record){
+  entry.paymentHistory=Array.isArray(entry.paymentHistory)?entry.paymentHistory:[];
+  check(!entry.paymentHistory.some(x=>x&&x.paymentId===record.paymentId),'Duplicate payment record.');
+  entry.paymentHistory.push(record);
+}
+function mergePaymentHistory_(entry,records){
+  entry.paymentHistory=Array.isArray(entry.paymentHistory)?entry.paymentHistory:[];
+  const known=new Set(entry.paymentHistory.map(x=>x&&x.paymentId).filter(Boolean));
+  for(const record of (Array.isArray(records)?records:[])){
+    check(record&&typeof record.paymentId==='string'&&record.paymentId.length>0,'Invalid payment history record.');
+    if(!known.has(record.paymentId)){entry.paymentHistory.push(record);known.add(record.paymentId);}
+  }
+}
+
+function canonicalPlanC47_(value){
+  if(value===null||typeof value!=='object')return JSON.stringify(value);
+  if(Array.isArray(value))return '['+value.map(canonicalPlanC47_).join(',')+']';
+  return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonicalPlanC47_(value[k])).join(',')+'}';
+}
+function planC47Sha256_(value){
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,canonicalPlanC47_(value),Utilities.Charset.UTF_8)
+    .map(b=>(b&255).toString(16).padStart(2,'0')).join('');
+}
 function route(s,p,admin,now,upload){
   const a=p.action, list=s.entries;
   let c=s.config;
@@ -151,7 +182,8 @@ function route(s,p,admin,now,upload){
     const x=p.config;
     check(!c,'Registration settings are locked after first publication.');
     check(['Free','QR','Cash','Both'].includes(x.pay)&&Number.isInteger(x.size)&&x.size>=1&&x.size<=99&&Number.isInteger(x.max)&&x.max>=0&&x.minutes>=1&&x.minutes<=1440,'Check event settings');
-    check(x.pay==='Free'||Number.isFinite(x.fee)&&x.fee>0,'Enter a fee');
+    if(x.pay==='Free')check(Number(x.fee)===0,'Free events must have a zero configured entry fee.');
+    else check(Number.isFinite(x.fee)&&x.fee>0,'Enter a fee');
     check(!['Both','QR'].includes(x.pay)||/^https:\/\//.test(x.qr),'Add a public payment QR image URL');
     if(c&&list.filter(r=>!r.until||r.until>now).some(r=>!['held','expired'].includes(r.status)))check(['size','pay','fee'].every(k=>x[k]===c[k]),'Payment and format locked after submission');
     s.version=(s.version||0)+1;s.config=x;return true;
@@ -162,6 +194,7 @@ function route(s,p,admin,now,upload){
   // Registration settings v312. Called under the existing script lock.
   if(a==='editSettings'||(a==='desk'&&p.part==='settings')){
     check(admin,'Organiser only');
+    check(!c.handoverClosed,'Main settings are read-only after final laptop handover.');
     const active=list.filter(live),revision=s.settingsRevision||0;
     const manual=(c.manual||[]).length;
     const paymentLocked=active.some(r=>r.status!=='approved');
@@ -202,7 +235,7 @@ function route(s,p,admin,now,upload){
   // End registration settings v312.
   if(a==='desk' && admin && p.part==='list'){
     const rows=list.filter(live).map(r=>({...own(r),receipt:r.receipt}));
-    return {c,rows,walkInEnabled:true,manualAtPublish:(c.manual||[]).length,noShows:s.noShows||[]};
+    return {c,rows,walkInEnabled:!c.handoverClosed,manualAtPublish:(c.manual||[]).length,noShows:s.noShows||[]};
   }
   if(['absentStart','absentCancel','absentFinish'].includes(a)){
     check(admin,'Organiser only');
@@ -229,10 +262,18 @@ function route(s,p,admin,now,upload){
   // On-site entries use the same serial, capacity and roster sync as online entries.
   if(a==='walkStart'){
     check(admin,'Organiser only');
+    check(!c.handoverClosed,'Online walk-ins are closed after final laptop handover. Use the laptop Event Day Centre.');
     const name=clean(p.name,80),phone=clean(p.phone,20),method=p.method;
     check(/^\+?[\d -]+$/.test(phone)&&/^\d{8,15}$/.test(phone.replace(/\D/g,'')),'Check WhatsApp number');
     check((c.pay==='Both'?['Cash','QR']:[c.pay]).includes(method),'Check the payment method');
-    check(p.present===true&&(method==='Free'||p.received===true),'Confirm attendance and payment');
+    const feeCents=fullFeeCents_(c);
+    if(method==='Free'){
+      check(c.pay==='Free'&&feeCents===0&&!p.received,
+        'Free entries must have zero fee and zero amount received.');
+    }else{
+      check(feeCents>0&&p.received===true,
+        'Confirm the full entry fee was received. For QR, check the incoming bank payment first.');
+    }
     check(Array.isArray(p.members)&&p.members.length===(c.size===1?0:c.size),'Complete the team');
     const members=p.members.map(m=>clean(m,80));
     const active=list.filter(live);
@@ -242,7 +283,18 @@ function route(s,p,admin,now,upload){
     const count=active.length+Math.max((c.manual||[]).length,Number(p.manualCount)||0);
     check(count<1000&&(!c.max||count<c.max),'All places are taken or held.');
     const entry={id:'R'+(s.serial=(s.serial||0)+1),token:Utilities.getUuid(),name,phone,method,members,
-      walkIn:true,status:'walkSync',rev:1,until:0,version:s.version,started:now};
+      walkIn:true,status:'walkSync',rev:1,until:0,version:s.version,started:now,
+      paymentAmountCents:method==='Free'?0:feeCents,paid:false};
+    if(method==='Cash'){
+      entry.cashReceivedAt=now;entry.cashReceivedBy='organiser';
+      appendPaymentRecord_(entry,{paymentId:'CASH-'+entry.id+'-'+now,amountCents:feeCents,method:'Cash',
+        status:'received',recordedAt:now,recordedBy:'organiser',note:'Full cash payment confirmed.'});
+    }else if(method==='QR'){
+      entry.paymentVerifiedAt=now;entry.paymentVerifiedBy='organiser';
+      appendPaymentRecord_(entry,{paymentId:'QR-'+entry.id+'-'+now,amountCents:feeCents,method:'QR',
+        status:'verified',recordedAt:now,recordedBy:'organiser',
+        note:'Full QR transfer independently verified in bank.'});
+    }
     active.push(entry);
     s.entries=active;
     return own(entry);
@@ -252,15 +304,73 @@ function route(s,p,admin,now,upload){
     const entry=list.find(x=>x.id===p.id);
     check(entry&&entry.walkIn&&entry.status==='walkSync','Refresh dashboard before retrying.');
     if(a==='walkCancel'){
+      check(!(entry.paymentHistory||[]).some(x=>x&&['received','verified'].includes(x.status)),
+        'Payment already recorded. Keep this entry and resolve roster sync; do not delete its payment history.');
       s.entries=list.filter(x=>x.id!==entry.id);
       return true;
     }
     check(typeof p.num==='string'&&/^\d+$/.test(p.num),'Check race number');
-    Object.assign(entry,{status:'approved',num:p.num,paid:entry.method!=='Free',arrived:entry.started});
+    const feeCents=fullFeeCents_(c);
+    if(entry.method==='Free'){
+      check(c.pay==='Free'&&feeCents===0&&Number(entry.paymentAmountCents||0)===0&&
+        !(entry.paymentHistory||[]).length,'Free entry payment validation failed.');
+    }else{
+      const expectedStatus=entry.method==='QR'?'verified':'received';
+      const record=(entry.paymentHistory||[]).find(x=>x&&x.method===entry.method&&
+        x.status===expectedStatus&&x.amountCents===feeCents);
+      check(feeCents>0&&Number(entry.paymentAmountCents)===feeCents&&record,
+        'Full payment record is missing. Do not confirm this walk-in.');
+      if(entry.method==='QR')check(entry.paymentVerifiedAt&&entry.paymentVerifiedBy,
+        'QR payment confirmation audit is missing.');
+      if(entry.method==='Cash')check(entry.cashReceivedAt&&entry.cashReceivedBy,
+        'Cash receipt audit is missing.');
+    }
+    Object.assign(entry,{status:'approved',num:p.num,paid:entry.method!=='Free',arrived:entry.started,rev:(entry.rev||0)+1});
     return own(entry);
   }
   const used=list.filter(live).length+(c.manual||[]).length;
   const open=c.open&&(!c.deadline||now<c.deadline);
+
+  if(a==='handoverExport'){
+    check(admin&&c.handoverClosed&&s.handoverSnapshot,'No completed final handover snapshot is available.');
+    return {closed:true,snapshot:s.handoverSnapshot,c};
+  }
+  if(a==='handover'){
+    check(admin,'Organiser only');
+    check(!c.handoverClosed,'Final laptop handover has already closed online registration.');
+    // Verify the actual Main race record, not the separate registration-service config.
+    const liveRoster=rosterRead_(p.event),race=liveRoster.race,plan=race.groupRotationV28||{};
+    const recorded=tree=>Object.values(tree||{}).some(stages=>Object.values(stages||{}).some(x=>
+      x!=null&&x!==''&&(typeof x!=='object'||Object.values(x).some(y=>y!=null))));
+    check(!plan.enabled&&!race.marshalFinishedAt&&!plan.finishedAt&&!plan.scoringFormatLockedAt&&
+      (!plan.phase||plan.phase==='SETUP')&&!Object.values(race.drawLocks||{}).some(Boolean)&&
+      !recorded(race.results)&&!recorded(race.penalties),
+      'Main group draw or race activity has started. Use the Plan C emergency takeover workflow instead.');
+    const unresolved=list.filter(live).filter(r=>r.status!=='approved'&&r.status!=='held');
+    check(!unresolved.length,'Resolve all pending, syncing and correction records before final handover ('+unresolved.length+' unresolved).');
+    const holds=list.filter(live).filter(r=>r.status==='held');
+    check(!holds.length,'Wait for or release '+holds.length+' unfinished online reservations before final handover.');
+    c.open=false;c.gate=false;c.handoverClosed=true;c.handoverAt=now;
+    // Persist a read-only handover marker on the live Firebase race record.
+    // If the response was lost after Firebase committed, retrying is safe.
+    if(race.planCPrimary47?.active){
+      check(race.planCPrimary47.eventId===p.event,'A different Plan C handover marker already exists.');
+    }else{
+      race.planCPrimary47={active:true,eventId:p.event,at:now,source:'BS-ARA Plan C 4.7'};
+      race.revision43=Number(race.revision43||0)+1;
+      const locked=rosterRequest_(p.event,{method:'put',contentType:'application/json',
+        headers:{'If-Match':liveRoster.tag},payload:JSON.stringify(race)});
+      check(locked.getResponseCode()===200,'Could not lock Main race control. Registration remains open; refresh and retry handover.');
+    }
+    s.handoverSnapshot=JSON.parse(JSON.stringify(race));
+    c.handoverRaceRevision=Number(race.revision43||0);
+    c.handoverSnapshotTag=String(liveRoster.tag||'');
+    c.handoverSnapshotId=Utilities.getUuid().replace(/-/g,'');
+    c.handoverExportedAt=now;
+    s.version=(s.version||0)+1;
+    return {closed:true,at:now,approved:list.filter(r=>r.status==='approved').length,raceRevision:c.handoverRaceRevision};
+  }
+
   const approved=list.filter(r=>r.status==='approved');
   if(a==='view')return {c:{...c,manual:[]},open,used,version:s.version,roster:c.show?[...(c.manual||[]),...approved.map(({name,num})=>({name,num}))]:[]};
   if(a==='desk'){
@@ -268,7 +378,190 @@ function route(s,p,admin,now,upload){
     return {c,rows:list.filter(live).map(r=>({...own(r),receipt:r.receipt}))};
   }
   s.entries=list.filter(live);
-  if(a==='toggle'){check(admin,'Organiser only');c[p.field==='gate'?'gate':'open']=!!p.value;return true}
+
+  if(a==='reconcile'){
+    check(admin,'Organiser only');
+    check(c.handoverClosed===true&&c.open===false,'Complete final laptop handover before importing reconciliation.');
+    const pkg=p.package;
+    check(pkg&&pkg.format==='BSARA-PLAN-C-RECONCILIATION'&&pkg.schema===1&&pkg.eventId===p.event,'Invalid or different-event reconciliation package.');
+    check(typeof pkg.reconciliationId==='string'&&/^REC-[A-Za-z0-9_-]{16,80}$/.test(pkg.reconciliationId),'Invalid reconciliation ID.');
+    check(typeof pkg.contentHash==='string'&&/^[a-f0-9]{64}$/i.test(pkg.contentHash),'Invalid reconciliation checksum.');
+    const hashInput=Object.assign({},pkg);delete hashInput.contentHash;
+    check(planC47Sha256_(hashInput)===pkg.contentHash,'Reconciliation file was changed after export. Export a fresh package from the laptop.');
+    s.reconciliations=s.reconciliations||{};
+    if(s.reconciliations[pkg.reconciliationId]){check(s.reconciliations[pkg.reconciliationId].contentHash===pkg.contentHash,'Reconciliation ID was reused with different content.');return {alreadyImported:true,summary:s.reconciliations[pkg.reconciliationId]};}
+    const roster=pkg.roster||{},registrations=pkg.registrations||[],payments=pkg.payments||[],attendance=pkg.attendance||[];
+    check(Array.isArray(registrations)&&Array.isArray(payments)&&Array.isArray(attendance)&&Array.isArray(pkg.localWalkins||[]),'Incomplete reconciliation data.');
+    const info=pkg.registrationInfo||{},feeCents=fullFeeCents_(c);
+    check(info.pay===c.pay&&Number(info.fee)===Number(c.fee)&&Number(info.size)===Number(c.size),
+      'Laptop payment settings do not match the final Main registration settings.');
+    check(fullFeeCents_({pay:info.pay,fee:info.fee})===feeCents,'Laptop entry fee does not match Main.');
+    const byDriver=Object.fromEntries(registrations.map(r=>[r.driverId,r]));
+    check(Object.keys(byDriver).length===registrations.length,'Duplicate registration driver IDs.');
+    const paymentByDriver={},paymentIndex=new Map();
+    const samePayment=(a,b)=>a.paymentId===b.paymentId&&a.amountCents===b.amountCents&&a.method===b.method&&
+      a.status===b.status&&String(a.reference||'')===String(b.reference||'')&&
+      Number(a.recordedAt||0)===Number(b.recordedAt||0)&&String(a.recordedBy||'')===String(b.recordedBy||'');
+    const registerPayment=(driverId,pay)=>{
+      check(pay&&typeof pay.paymentId==='string'&&pay.paymentId.length>0&&
+        Number.isSafeInteger(pay.amountCents)&&pay.amountCents===feeCents&&
+        ['Cash','QR'].includes(pay.method)&&['pending','received','verified','superseded'].includes(pay.status),
+        'Payment must equal the full configured entry fee. Partial, excess or invalid payments are rejected.');
+      check(byDriver[driverId],'Payment refers to an unknown participant.');
+      const allowed=info.pay==='Both'?['Cash','QR']:[info.pay];
+      check(allowed.includes(pay.method),'Payment method is not enabled for this event.');
+      if(pay.method==='Cash')check(pay.status==='received'||pay.status==='superseded','Cash ledger entries must represent full cash received.');
+      if(pay.method==='QR'){
+        check(pay.status!=='received','A QR screenshot or receipt is not bank verification.');
+        if(pay.status==='verified')check(Number(pay.recordedAt)>0&&
+          typeof pay.recordedBy==='string'&&pay.recordedBy.trim(),
+          'Confirmed QR payment requires a confirmation time and actor.');
+      }
+      if(pay.status==='received')check(Number(pay.recordedAt)>0&&typeof pay.recordedBy==='string'&&pay.recordedBy.trim(),
+        'Cash payment requires a recorded time and audit actor.');
+      const previous=paymentIndex.get(pay.paymentId);
+      if(previous){
+        check(previous.driverId===driverId&&samePayment(previous.record,pay),'Duplicate or conflicting payment ID.');
+        return;
+      }
+      paymentIndex.set(pay.paymentId,{driverId,record:pay});
+      (paymentByDriver[driverId]||(paymentByDriver[driverId]=[])).push(pay);
+    };
+    for(const r of registrations){
+      check(r&&typeof r.driverId==='string'&&r.driverId,'Invalid registration participant.');
+      for(const record of (Array.isArray(r.paymentHistory)?r.paymentHistory:[]))registerPayment(r.driverId,record);
+    }
+    for(const pay of payments)registerPayment(pay&&pay.driverId,pay);
+    for(const r of registrations){
+      if(!r.registrationId)continue;
+      const method=String(r.method||''),status=String(r.paymentStatus||''),amount=Number(r.amountCents||0);
+      const allowed=info.pay==='Both'?['Cash','QR']:[info.pay];
+      const records=paymentByDriver[r.driverId]||[];
+      const active=records.filter(x=>x.status!=='superseded');
+      const confirmed=active.filter(x=>x.status==='received'||x.status==='verified');
+      if(method==='Free'){
+        check(info.allowFree===true&&status==='free'&&amount===0&&Number(r.entryFeeCents)===0&&records.length===0,
+          'Free entry is not explicitly enabled or contains a fee or payment amount.');
+      }else{
+        check(Number(r.entryFeeCents)===feeCents,'Participant entry fee does not match the configured full fee.');
+        check(allowed.includes(method),'Participant payment method is not enabled for this event.');
+        if(method==='Cash'){
+          check(status==='paid'||status==='due','Cash payment status is invalid.');
+          check(status==='paid'?amount===feeCents:amount===0,'Cash payment must be exactly the full entry fee.');
+        }else if(method==='QR'){
+          check(status==='paid'||status==='pending','QR payment status is invalid.');
+          check(status==='paid'?amount===feeCents:amount===0,'QR payment must be exactly the full entry fee.');
+        }else check(false,'Unknown paid-entry method.');
+        check(active.length<=1,'Multiple active payment records exist for one entry.');
+        if(status==='paid'){
+          const expected=method==='Cash'?'received':'verified';
+          check(confirmed.length===1&&confirmed[0].method===method&&confirmed[0].status===expected&&
+            confirmed[0].amountCents===feeCents,'Paid entry is missing one verified full-fee payment record.');
+          if(method==='QR'){
+            check(Number(r.paymentVerifiedAt||confirmed[0].recordedAt)>0&&
+              String(r.paymentVerifiedBy||confirmed[0].recordedBy||'').trim(),
+              'QR payment is missing its confirmation audit.');
+          }else{
+            check(Number(r.cashReceivedAt||confirmed[0].recordedAt)>0&&
+              String(r.cashReceivedBy||confirmed[0].recordedBy||'').trim(),
+              'Cash payment is missing its receipt audit.');
+          }
+        }else{
+          check(confirmed.length===0,'Unpaid entry contains a confirmed payment.');
+          check(method==='Cash'?status==='due':status==='pending','Unpaid payment status does not match its method.');
+        }
+      }
+    }
+    const localIds=new Set();
+    for(const r of (pkg.localWalkins||[])){
+      check(r&&String(r.registrationId||'').startsWith('LOCAL-')&&r.source==='Local'&&
+        byDriver[r.driverId]&&byDriver[r.driverId].registrationId===r.registrationId&&
+        !localIds.has(r.registrationId),'Invalid or duplicate local walk-in record.');
+      localIds.add(r.registrationId);
+      check(['paid','free'].includes(byDriver[r.driverId].paymentStatus),
+        'A local walk-in must have full payment verified or be an authorised Free entry.');
+    }
+    const byRegistration=new Map(s.entries.map(r=>[r.id,r]));
+    const added=[],updated=[];
+    for(const r of (pkg.localWalkins||[])){
+      check(r&&String(r.registrationId||'').startsWith('LOCAL-')&&r.source==='Local','Invalid local walk-in record.');
+      if(byRegistration.has(r.registrationId))continue;
+      const d=roster[r.driverId],reg=byDriver[r.driverId];
+      check(d&&String(d.num||'')&&String(d.name||'')&&/^\d+$/.test(String(d.num)),'Local walk-in is missing valid roster details.');
+      check(!s.entries.some(x=>String(x.num)===String(d.num)),'Race number conflict for local walk-in #'+d.num+'. Resolve manually.');
+      const memberMap=d.members||{},members=Object.keys(memberMap).sort((a,b)=>Number(a.slice(1))-Number(b.slice(1))).map(k=>memberMap[k]).filter(Boolean);
+      const memberAttendance=attendance.filter(a=>a.driverId===r.driverId).map(a=>({memberIndex:a.memberIndex,checkedInAt:a.checkedInAt}));
+      const late=(pkg.lateEntries||{})[r.driverId],exhibition=(pkg.exhibition||{})[r.driverId];
+      const entry={id:r.registrationId,token:Utilities.getUuid(),name:String(d.name),phone:String(r.phone||reg.phone||''),members,
+        method:String(reg.method||r.method||'Cash'),status:'approved',rev:1,num:String(d.num),paid:reg.paymentStatus==='paid',
+        paymentPending:reg.paymentStatus==='pending',paymentDue:reg.paymentStatus==='due',
+        paymentAmountCents:Number(reg.amountCents||0),paymentHistory:(paymentByDriver[r.driverId]||[]).slice(),
+        paymentReference:String(reg.paymentReference||''),paymentVerifiedAt:Number(reg.paymentVerifiedAt||0),
+        paymentVerifiedBy:String(reg.paymentVerifiedBy||''),cashReceivedAt:Number(reg.cashReceivedAt||0),
+        cashReceivedBy:String(reg.cashReceivedBy||''),
+        arrived:memberAttendance.length>0,memberAttendance,walkIn:true,localPlanC:true,
+        lateEntryMode:late?'catchup':exhibition?'exhibition':'standard',exhibition:!!exhibition};
+      s.entries.push(entry);byRegistration.set(entry.id,entry);added.push(entry.id);
+    }
+    for(const r of registrations){
+      const entry=r.registrationId?byRegistration.get(r.registrationId):null;
+      if(!entry)continue;
+      if(r.source==='LocalOverride'&&r.phone)entry.phone=String(r.phone);
+      mergePaymentHistory_(entry,paymentByDriver[r.driverId]);
+      entry.method=String(r.method||entry.method||'Unknown');
+      entry.paymentAmountCents=Number(r.amountCents||0);
+      entry.paymentReference=String(r.paymentReference||entry.paymentReference||'');
+      entry.paymentVerifiedAt=Number(r.paymentVerifiedAt||entry.paymentVerifiedAt||0);
+      entry.paymentVerifiedBy=String(r.paymentVerifiedBy||entry.paymentVerifiedBy||'');
+      entry.cashReceivedAt=Number(r.cashReceivedAt||entry.cashReceivedAt||0);
+      entry.cashReceivedBy=String(r.cashReceivedBy||entry.cashReceivedBy||'');
+      entry.paymentPending=r.paymentStatus==='pending';
+      entry.paymentDue=r.paymentStatus==='due';
+      if(r.paymentStatus==='paid'){entry.paid=true;entry.paymentDue=false;entry.paymentPending=false;}
+      else if(r.paymentStatus==='free'){entry.paid=false;entry.paymentDue=false;entry.paymentPending=false;}
+      const marks=attendance.filter(a=>a.driverId===r.driverId);
+      if(marks.length){entry.arrived=true;entry.memberAttendance=marks.map(a=>({memberIndex:a.memberIndex,checkedInAt:a.checkedInAt}));}
+      const late=(pkg.lateEntries||{})[r.driverId],exhibition=(pkg.exhibition||{})[r.driverId];
+      if(late){entry.lateEntryMode='catchup';entry.catchupRequiredStages=late.requiredStages||[];entry.catchupMissedStages=late.missedStages||[];entry.catchupOverallEligible=!!late.overallEligible;}
+      if(exhibition){entry.lateEntryMode='exhibition';entry.exhibition=true;}
+      updated.push(entry.id);
+    }
+    const paymentIds=new Set(),seenPayments=new Set();
+    for(const pay of payments){
+      if(!pay||pay.recordedBy==='Main Registration')continue;
+      check(typeof pay.paymentId==='string'&&pay.paymentId.length>0&&!seenPayments.has(pay.paymentId),'Duplicate or invalid payment ID.');
+      seenPayments.add(pay.paymentId);
+      check(byDriver[pay.driverId]&&Number.isSafeInteger(pay.amountCents)&&pay.amountCents>0&&['Cash','QR'].includes(pay.method)&&['pending','received','verified','superseded'].includes(pay.status),'Invalid payment record.');
+      if(pay.method==='Cash')check(pay.status==='received'||pay.status==='superseded','Cash ledger entries must represent received cash.');
+      if(pay.method==='QR'&&pay.status==='received')check(false,'QR transfers must be independently verified.');
+      if(pay.method==='QR'&&pay.status==='verified')check(Number(pay.recordedAt)>0&&typeof pay.recordedBy==='string'&&pay.recordedBy.trim(),
+        'Confirmed QR payment requires a confirmation time and actor.');
+      const r=byDriver[pay.driverId],entry=r.registrationId?byRegistration.get(r.registrationId):null;
+      if(!entry)continue;
+      entry.offlinePayments=entry.offlinePayments||[];
+      if(entry.offlinePayments.some(x=>x.paymentId===pay.paymentId))continue;
+      entry.offlinePayments.push({paymentId:pay.paymentId,amountCents:pay.amountCents,method:pay.method,status:pay.status,reference:pay.reference,recordedAt:pay.recordedAt,recordedBy:pay.recordedBy});
+      mergePaymentHistory_(entry,[pay]);
+      if(['received','verified'].includes(pay.status)){entry.paid=true;entry.method=pay.method;entry.paymentPending=false;entry.paymentDue=false;paymentIds.add(pay.paymentId);}
+      else if(pay.status==='pending')entry.paymentPending=true;
+    }
+    const attendanceTickets=new Set();
+    for(const mark of attendance){
+      check(mark&&byDriver[mark.driverId]&&typeof mark.ticket==='string'&&!attendanceTickets.has(mark.ticket),'Invalid or duplicate attendance record.');
+      attendanceTickets.add(mark.ticket);
+      const row=byDriver[mark.driverId],memberMap=roster[mark.driverId]?.members||{},memberCount=Array.isArray(memberMap)?memberMap.length:Object.keys(memberMap).length,team=memberCount>0;
+      check(team?Number.isInteger(mark.memberIndex)&&mark.memberIndex>=0&&mark.memberIndex<memberCount:mark.memberIndex===-1,'Attendance member does not match registration.');
+    }
+    const summary={added:added.length,updated:updated.length,payments:paymentIds.size,attendance:attendance.length,importedAt:now};
+    s.reconciliations[pkg.reconciliationId]={...summary,contentHash:pkg.contentHash};
+    s.planCReconciliationHistory=s.planCReconciliationHistory||{};
+    s.planCReconciliationHistory[pkg.reconciliationId]={importedAt:now,sourceSnapshot:pkg.sourceSnapshot||'',summary,
+      winners:(pkg.winners||[]).map(w=>({slot:w.slot,name:w.name,prize:w.prize,drawId:w.drawId||'',eligibleCount:w.eligibleCount||0,drawAt:w.drawAt||0})),
+      luckyDrawSession:pkg.luckyDrawSession?{sessionId:pkg.luckyDrawSession.sessionId,eligibleCount:pkg.luckyDrawSession.eligibleCount,startedAt:pkg.luckyDrawSession.startedAt,endedAt:pkg.luckyDrawSession.endedAt}:null};
+    s.version=(s.version||0)+1;
+    return {alreadyImported:false,summary};
+  }
+  if(a==='toggle'){check(admin,'Organiser only');if(c.handoverClosed&&p.value===true)check(false,'Main registration and check-in are closed after final laptop handover.');c[p.field==='gate'?'gate':'open']=!!p.value;return true}
   if(a==='reserve'){
     check(open&&p.version===s.version,'Reload event details');
     check(used<1000,'Online entry limit reached');
@@ -310,7 +603,17 @@ function route(s,p,admin,now,upload){
     check(r.status==='syncing'&&!r.accountantApproved,'Refresh dashboard');
     r.status='pending';return true;
   }
-  if(a==='paid'){check(r.status==='approved'&&r.method==='Cash','Invalid payment');r.paid=true;return true}
+  if(a==='paid'){
+    check(r.status==='approved'&&r.method==='Cash'&&!r.paid&&r.rev===p.rev,'Refresh payment status.');
+    check(p.cashReceived===true,'Confirm the full cash entry fee was physically received.');
+    check(c.pay==='Cash'||c.pay==='Both','Cash payment is not enabled for this event.');
+    const amountCents=fullFeeCents_(c);
+    r.paid=true;r.cashReceivedAt=now;r.cashReceivedBy='organiser';r.paymentAmountCents=amountCents;
+    appendPaymentRecord_(r,{paymentId:'CASH-'+r.id+'-'+now,amountCents,method:'Cash',status:'received',
+      recordedAt:now,recordedBy:'organiser',note:'Full cash payment confirmed.'});
+    r.rev=(r.rev||0)+1;
+    return true;
+  }
   if(a==='revise'||a==='decline'||a==='lock'){
     check(r.status==='pending'&&r.rev===p.rev,'Entry changed. Refresh and review again.');
     if(a==='decline'){r.until=now;r.status='expired';return true}
@@ -319,7 +622,8 @@ function route(s,p,admin,now,upload){
   }
   if(a==='finish'){
     check(r.status==='syncing'&&/^\d+$/.test(p.num),'Refresh the dashboard');
-    Object.assign(r,{status:'approved',num:p.num,paid:r.method==='QR',until:0});return true;
+    if(r.method==='QR')check(r.paymentVerifiedAt&&r.paymentVerifiedBy,'QR payment confirmation audit is missing. Do not mark this entry paid.');
+    Object.assign(r,{status:'approved',num:p.num,paid:r.method==='QR',until:0,rev:(r.rev||0)+1});return true;
   }
   check(false,'Unknown request');
 }
@@ -340,9 +644,20 @@ function reviewRecipient_(props){
   const address=(props.getProperty('ORGANISER_ALERT_EMAIL')||'').trim();
   return /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(address)&&address.toLowerCase()!=='bsreg@gmail.com'?address:'';
 }
+function accountantRecipient_(props){
+  const address=(props.getProperty('ACCOUNTANT_ALERT_EMAIL')||'').trim();
+  return /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(address)&&address.toLowerCase()!=='bsreg@gmail.com'?address:'';
+}
 function checkReviewEmail(){
-  check(reviewRecipient_(PropertiesService.getScriptProperties()),'Configure ORGANISER_ALERT_EMAIL.');
-  console.log('Organiser configured. Available recipients '+MailApp.getRemainingDailyQuota());
+  const props=PropertiesService.getScriptProperties();
+  check(reviewRecipient_(props),'Configure ORGANISER_ALERT_EMAIL.');
+  console.log('Organiser alert recipient configured. Accountant alert recipient '+(accountantRecipient_(props)?'configured':'not configured')+
+    '. Remaining daily mail quota '+MailApp.getRemainingDailyQuota());
+}
+function installRegistrationNotificationTrigger(){
+  const existing=ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='registrationNotifications');
+  if(!existing.length)ScriptApp.newTrigger('registrationNotifications').timeBased().everyMinutes(1).create();
+  console.log('Registration notification trigger '+(existing.length?'already installed':'installed')+'.');
 }
 function moneyAlert_(sen){return 'RM '+(sen/100).toFixed(2)}
 function digest_(rows,fee){
@@ -365,8 +680,8 @@ function registrationNotifications(){
   const mutex=LockService.getUserLock();
   if(!mutex.tryLock(1))return;
   try{
-    const props=PropertiesService.getScriptProperties(),to=reviewRecipient_(props);
-    if(!to)return;
+    const props=PropertiesService.getScriptProperties(),to=reviewRecipient_(props),accountantTo=accountantRecipient_(props);
+    if(!to&&!accountantTo)return;
     const all=props.getProperties(),now=Date.now(),stamp=Utilities.formatDate(new Date(now),'Asia/Kuching','yyyy-MM-dd HH:mm');
     const day=stamp.slice(0,10),night=stamp.slice(11)>='21:00';
     const enabled=reviewEvents_(props);
@@ -381,13 +696,16 @@ function registrationNotifications(){
         const state=JSON.parse(DriveApp.getFileById(all['event:'+event]).getBlob().getDataAsString());
         const list=reviewEntry_(state,{op:'list'},now);
         const link='https://jaanmajal.github.io/BS-ARA/registration.html?event='+event;
-        const send=(subject,body)=>{
-          if(MailApp.getRemainingDailyQuota()<1)throw Error('Mail quota');
-          MailApp.sendEmail({to,name:'BS-ARA Registration',subject:'[BS-ARA] '+event+' | '+subject,
+        const send=(subject,body,includeAccountant=false)=>{
+          const recipients=[to,includeAccountant&&enabled.includes(event)?accountantTo:''].filter(Boolean);
+          const unique=[...new Set(recipients)];
+          if(!unique.length)return;
+          if(MailApp.getRemainingDailyQuota()<unique.length)throw Error('Mail quota');
+          MailApp.sendEmail({to:unique.join(','),name:'BS-ARA Registration',subject:'[BS-ARA] '+event+' | '+subject,
             body:'BS-ARA REGISTRATION\n'+list.name+'\n'+stamp+' MYT\n\n'+body+'\n\n'+
               (enabled.includes(event)?'Open registration\n'+link:'Registration portal access is closed.')});
         };
-        if(daily){
+        if(daily&&to){
           send('Daily summary · '+day,digest_(list.rows,list.fee));
           memo.day=day;props.setProperty(key,JSON.stringify(memo));
         }
@@ -403,7 +721,7 @@ function registrationNotifications(){
           }
         }
         if(waiting)continue;
-        if(lines.length)send('Registration needs attention ('+lines.length+')',lines.join('\n')+'\n\nVerify QR payments against the bank record before approval.');
+        if(lines.length)send('Registration needs attention ('+lines.length+')',lines.join('\n')+'\n\nVerify QR payments against the bank record before approval.',true);
         props.setProperty(key,JSON.stringify({seq:state.alertSequence||0,version,checked:now,day:memo.day}));
       }catch(_){console.warn('Notification retry scheduled for '+event)}
     }
@@ -437,9 +755,10 @@ function reviewEvents_(props){
 }
 function reviewEntry_(s,p,now,uid){
   const rows=s.entries.filter(r=>r.status!=='held' && r.status!=='expired' && (!r.until||r.until>now));
+  if(!['list','receipt'].includes(p.op))check(!s.config.handoverClosed,'Main is read-only after final laptop handover. Use the laptop Event Day Centre.');
   if(p.op==='list')return {autoNumber:true,name:s.config.name,fee:s.config.fee,rows:rows.map(r=>({
     id:r.id,rev:r.rev,name:r.name,members:r.members,phone:r.phone,num:r.num,status:r.status,
-    method:r.method,paid:!!r.paid,hasReceipt:!!r.receipt,reviewed:!!r.accountantApproved
+    method:r.method,paid:!!r.paid,hasReceipt:!!r.receipt,reviewed:!!r.accountantApproved,paymentReference:String(r.paymentReference||''),paymentVerifiedAt:Number(r.paymentVerifiedAt||0),paymentVerifiedBy:String(r.paymentVerifiedBy||''),cashReceivedAt:Number(r.cashReceivedAt||0),cashReceivedBy:String(r.cashReceivedBy||''),paymentAmountCents:Number(r.paymentAmountCents||0),paymentHistory:Array.isArray(r.paymentHistory)?r.paymentHistory:[],paymentAmountCents:Number(r.paymentAmountCents||0),paymentHistory:Array.isArray(r.paymentHistory)?r.paymentHistory:[]
   }))};
   const r=rows.find(x=>x.id===p.id);
   check(r && r.rev===p.rev,'Entry changed or expired. Refresh before reviewing.');
@@ -451,14 +770,28 @@ function reviewEntry_(s,p,now,uid){
     return {type,data:Utilities.base64Encode(f.getBlob().getBytes())};
   }
   if(p.op==='cash'){
-    check(r.method==='Cash' && r.status==='approved' && !r.paid,'Refresh payment status.');
-    r.paid=true;
+    check(p.cashReceived===true,'Confirm that the full cash entry fee was physically received.');
+    check((s.config.pay==='Cash'||s.config.pay==='Both')&&r.method==='Cash'&&r.status==='approved'&&!r.paid,
+      'Refresh payment status or check that cash is enabled.');
+    const amountCents=fullFeeCents_(s.config);
+    r.paid=true;r.cashReceivedAt=now;r.cashReceivedBy=uid;r.paymentAmountCents=amountCents;
+    appendPaymentRecord_(r,{paymentId:'CASH-'+r.id+'-'+now,amountCents,method:'Cash',status:'received',
+      recordedAt:now,recordedBy:uid,note:'Full cash payment confirmed.'});
+    r.rev=(r.rev||0)+1;
   }else{
     check(r.status==='pending','Already reviewed. Refresh the list.');
     if(p.op==='reject'){
       r.status='expired';r.until=now;
     }else{
-      check(p.op==='approve' && (r.method!=='QR'||(r.receipt&&p.verified===true)),'Verify the payment first.');
+      check(p.op==='approve' && (r.method!=='QR'||(s.config.pay==='QR'||s.config.pay==='Both')&&r.receipt&&p.verified===true),
+        'For QR, open the uploaded receipt, verify that the full payment reached the bank, then confirm payment.');
+      if(r.method==='QR'){
+        const amountCents=fullFeeCents_(s.config);
+        r.paymentReference='';
+        r.paymentVerifiedAt=now;r.paymentVerifiedBy=uid;r.paymentAmountCents=amountCents;
+        appendPaymentRecord_(r,{paymentId:'QR-'+r.id+'-'+now,amountCents,method:'QR',status:'verified',
+          recordedAt:now,recordedBy:uid,note:'Uploaded receipt reviewed and full bank payment confirmed by organiser.'});
+      }
       // Reuse the existing durable lock. Persist before the conditional roster write.
       r.accountantApproved=true;r.status='syncing';r.until=0;
     }
