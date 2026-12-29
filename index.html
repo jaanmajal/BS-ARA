@@ -3375,6 +3375,33 @@ function bs28PreparationGroupRecords(prepared,leaders={}){
  }
  return out;
 }
+async function bs28SetPreparationStage(groupId,stage){
+ if(!bs28CanWrite())return bs28Show('Connect as the active Main Control device before assigning starting SS.',true);
+ const plan=bs28Plan(),prepared=bs28PreparedGroups(plan);
+ if(!plan||plan.phase!=='SETUP'||plan.enabled||plan.drawStatus!=='OFFICIAL'||!plan.officialDrawId||!prepared[groupId])
+  return bs28Show('Save the official group draw before assigning starting SS.',true);
+ if(!bs28Core.includedStages(plan).includes(stage))return bs28Show('Choose an included, non-cancelled SS.',true);
+ if(Object.entries(plan.preStartStages||{}).some(([group,value])=>group!==groupId&&value===stage))
+  return bs28Show(stage+' is already assigned to another group. Each group needs a different starting SS.',true);
+ const drawId=plan.officialDrawId,now=Date.now();
+ try{
+  const tx=await dbRef.transaction(event=>{
+   const old=event?.groupRotationV28;
+   if(!event||!old||old.phase!=='SETUP'||old.enabled||old.drawStatus!=='OFFICIAL'||old.officialDrawId!==drawId||!old.preparedGroups)return;
+   if(!old.stages?.[stage]?.included||old.stages[stage].cancelled||old.stages[stage].open)return;
+   const assignments=old.preStartStages||{};
+   if(Object.entries(assignments).some(([group,value])=>group!==groupId&&value===stage))return;
+   const v=JSON.parse(JSON.stringify(old));v.preStartStages=v.preStartStages||{};
+   v.preStartStages[groupId]=stage;v.revision=(v.revision||0)+1;v.audit=v.audit||{};
+   v.audit['pre-start-'+groupId+'-'+now]={action:'SET_GROUP_STARTING_STAGE',groupId,stage,at:now};
+   return {...event,groupRotationV28:v};
+  },undefined,false);
+  if(!tx.committed)throw Error('The official draw or stage availability changed. Refresh and select again.');
+  if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val());
+  bs28InitialSelections[groupId]=stage;bs28PreviewSignature='';bs28RenderMain();
+  bs28Show('Group '+groupId+' starting stage saved: '+stage+'. It remains CLOSED until START RACE.');
+ }catch(e){bs28Show('Could not save starting stage: '+e.message,true);bs28RenderMain()}
+}
 function bs28CommitOfficialDraw_(plan,prepared,leaders,mode,now,drawId){
  plan.preparedGroups=JSON.parse(JSON.stringify(prepared));
  plan.groups=bs28PreparationGroupRecords(prepared,leaders);
@@ -3413,7 +3440,7 @@ function bs28RenderMain(){
  $('bs28Setup').style.display=mode==='RACING'?'none':'block';
  $('bs28Initialize').style.display=plan?'none':'inline-block';
  $('bs28GroupStart').style.display=mode==='SETUP'?'block':'none';
- $('bs28StageCards').innerHTML=plan?bs28Core.stageNames(plan).map(s=>{const st=plan.stages[s],owner=plan.stageOwners?.[s],cancelled=st?.cancelled||!st?.included,hasHistory=bs28StageHasHistory(data,s),tone=cancelled?'cancelled':!st?.open?'closed':owner?'busy':'open',label=cancelled?'CANCELLED':tone==='open'?'OPEN':tone==='busy'?'BUSY':'CLOSED',cancelTitle=hasHistory?'Cannot cancel: this SS has saved result or penalty history.':'Cancel this SS only before any result or penalty history exists.';return `<div class="bs28-stage bs28-stage-${tone}" data-stage-status="${tone}" data-stage="${s}"><div class="bs28-stage-head"><b>${s}</b><span class="bs28-stage-status">${label}</span></div>${owner?`<div class="bs28-stage-assignment">GROUP ${bs28Clean(owner)} ASSIGNED${!st.open?' · NO NEW STARTS':''}</div>`:''}<div class="bs28-actions"><button data-v28-action="toggle" data-stage="${s}" ${cancelled?'disabled':''}>${st.open?'CLOSE':'OPEN'}</button><button data-v28-action="cancel" data-stage="${s}" title="${cancelTitle}" ${cancelled||hasHistory?'disabled':''}>CANCEL</button></div></div>`}).join(''):'Initialize a NEW event to set up stages. All SS start CLOSED.';
+ $('bs28StageCards').innerHTML=plan?bs28Core.stageNames(plan).map(s=>{const st=plan.stages[s],owner=plan.stageOwners?.[s],cancelled=st?.cancelled||!st?.included,preparation=mode==='SETUP',hasHistory=bs28StageHasHistory(data,s),tone=cancelled?'cancelled':!st?.open?'closed':owner?'busy':'open',label=preparation?'CLOSED · PREPARATION':cancelled?'CANCELLED':tone==='open'?'OPEN':tone==='busy'?'BUSY':'CLOSED',cancelTitle=hasHistory?'Cannot cancel: this SS has saved result or penalty history.':'Cancel this SS only before any result or penalty history exists.';return `<div class="bs28-stage bs28-stage-${tone}" data-stage-status="${tone}" data-stage="${s}"><div class="bs28-stage-head"><b>${s}</b><span class="bs28-stage-status">${label}</span></div>${owner?`<div class="bs28-stage-assignment">GROUP ${bs28Clean(owner)} ASSIGNED${!st.open?' · NO NEW STARTS':''}</div>`:''}<div class="bs28-actions"><button data-v28-action="toggle" data-stage="${s}" ${cancelled||preparation?'disabled':''}>${preparation?'CLOSED UNTIL START RACE':st.open?'CLOSE':'OPEN'}</button><button data-v28-action="cancel" data-stage="${s}" title="${cancelTitle}" ${cancelled||hasHistory?'disabled':''}>CANCEL</button></div></div>`}).join(''):'Initialize a NEW event to set up stages. All SS start CLOSED.';
  if(!plan){
   $('bs28LeaderSelectionPanel').innerHTML='Initialize Group Rotation first. Register drivers before assigning groups.';
   $('bs28LeaderSelectionPanel').style.display='block';$('bs28ManualAssignmentPanel').style.display='none';
@@ -3441,7 +3468,7 @@ function bs28RenderMain(){
   if(signature!==bs28PreviewSignature){
    for(const el of document.querySelectorAll('.bs28-initial'))if(el.value)bs28InitialSelections[el.dataset.group]=el.value;
    $('bs28GroupPreview').innerHTML=Object.entries(prepared).map(([g,drivers],i)=>{
-    const leaderId=String(leaders[g]||drivers[0]||''),leader=data.drivers[leaderId]||{},selected=available.includes(bs28InitialSelections[g])?bs28InitialSelections[g]:(available[i]||'');
+    const leaderId=String(leaders[g]||drivers[0]||''),leader=data.drivers[leaderId]||{},selected=available.includes(plan.preStartStages?.[g])?plan.preStartStages[g]:(available.includes(bs28InitialSelections[g])?bs28InitialSelections[g]:(available[i]||''));
     bs28InitialSelections[g]=selected;
     const otherMembers=drivers.filter(id=>String(id)!==leaderId).map(id=>'#'+bs28Clean(data.drivers[id]?.num||'?')+' '+bs28Clean(data.drivers[id]?.name||id)).join(' · ');
     const orderMarkup=drivers.map((id,position)=>`<div class="bs28-manual-order-row"><b>${position+1}.</b><span>#${bs28Clean(data.drivers[id]?.num||'?')} ${bs28Clean(data.drivers[id]?.name||id)}</span></div>`).join('');
@@ -3454,7 +3481,8 @@ function bs28RenderMain(){
   $('bs28DivideGroups').style.display='none';
   $('bs28StartRaceButton').textContent='START RACE';
   $('bs28StartRaceButton').style.display='inline-block';
-  $('bs28StartRaceButton').disabled=!bs28CanWrite()||available.length<preparedKeys.length||available.length===0;
+  const startStages=plan.preStartStages||{},startReady=preparedKeys.length===Object.keys(startStages).length&&preparedKeys.every(g=>available.includes(startStages[g]))&&new Set(Object.values(startStages)).size===preparedKeys.length;
+  $('bs28StartRaceButton').disabled=!bs28CanWrite()||!startReady;
   $('bs28GroupPreview').insertAdjacentHTML('afterbegin',available.length<preparedKeys.length?`<p class="error">Not enough included SS for ${preparedKeys.length} groups. Add or restore stages before starting.</p>`:'');
  }else if(mode==='SETUP'){
   bs28Preview=null;bs28PreviewSignature='';
@@ -3521,7 +3549,8 @@ function bs28RenderMain(){
    return `<div class="bs28-group"><b>GROUP ${bs28Clean(g)} · ${bs28Clean(group.status||'WAITING')}</b>${assignmentMode!=='manual'&&leaderId?`<div><small>LEADER · #${bs28Clean(leader.num||'?')} ${bs28Clean(leader.name||leaderId)}</small></div>`:''}<div>Current: ${current} · ${group.currentStage?done+'/'+total+' saved':'Choose next SS'}${stateHint} · Completed: ${completed.join(', ')||'None'}</div>${outstanding.length?`<small>CATCH-UP REQUIRED: ${bs28Clean(outstanding.join(', '))}</small>`:''}<div><small>${memberIds.map(id=>'#'+bs28Clean(data.drivers[id]?.num||'?')+' '+bs28Clean(data.drivers[id]?.name||id)).join(' / ')}</small></div></div>`;
  }).join(''):mode==='SETUP'&&preparedKeys.length?Object.entries(prepared).map(([g,members])=>{
   const leaderId=String(leaders[g]||''),leader=data.drivers[leaderId]||{};
-  return '<div class="bs28-group"><b>GROUP '+bs28Clean(g)+' · PREPARATION</b><div><strong>LEADER · #'+bs28Clean(leader.num||'?')+' '+bs28Clean(leader.name||leaderId)+'</strong></div><div>'+members.map(id=>'#'+bs28Clean(data.drivers[id]?.num||'?')+' '+bs28Clean(data.drivers[id]?.name||id)).join(' / ')+'</div></div>';
+  const start=plan.preStartStages?.[g]||'NOT ASSIGNED';
+  return '<div class="bs28-group"><b>GROUP '+bs28Clean(g)+' · PREPARATION</b><div><strong>LEADER · #'+bs28Clean(leader.num||'?')+' '+bs28Clean(leader.name||leaderId)+'</strong></div><div>STARTING SS · '+bs28Clean(start)+' · CLOSED</div><div>'+members.map(id=>'#'+bs28Clean(data.drivers[id]?.num||'?')+' '+bs28Clean(data.drivers[id]?.name||id)).join(' / ')+'</div></div>';
  }).join(''):'Confirm group assignments before starting the race.';
  if($('addStage'))$('addStage').disabled=!!(running||pendingRun)||(!!plan&&!bs28CanWrite());
  if($('removeStage')){const removeReason=bs28LastStageRemovalReason(data),localEmptyRemoval=bs28CanRemoveEmptyEventLocally(data),needsOnline=!!plan&&!bs28CanWrite()&&!localEmptyRemoval;$('removeStage').dataset.bs28Guard=plan?'1':'0';$('removeStage').disabled=!!running||!!pendingRun||!!removeReason||needsOnline;$('removeStage').title=(running||pendingRun?'Finish and save the current run before removing an SS.':removeReason)||(localEmptyRemoval?'Empty new event: remove this unused SS locally; the change will sync when Firebase reconnects.':needsOnline?'Connect Main Control to Firebase and ensure it owns the organiser session.':'Remove the final SS only if it has never been opened, assigned or used, or has been cancelled, and has no result/penalty history.');if($('removeStageReason'))$('removeStageReason').textContent=$('removeStage').title;}
@@ -3822,8 +3851,8 @@ async function bs28StartRace(){
  if(($('bs28StartOrderMode')?.value||'random')!==bs28OrderMode(p))return bs28Show('The subsequent SS starting-order selection has not been saved to Firebase.',true);
  if(pending.some(item=>item?.path==='scoringFormat'&&queueEventId(item)===activeEventId()))return bs28Show('The scoring format is still waiting for Firebase sync. Wait for confirmation before starting.',true);
  const proposed=bs28PreparedGroups(p);if(!Object.keys(proposed).length)return bs28Show('The official group draw is missing. Save it again before starting.',true);
- const selections=[...document.querySelectorAll('.bs28-initial')].map(s=>({group:s.dataset.group,stage:s.value}));
- if(selections.length!==Object.keys(proposed).length||new Set(selections.map(x=>x.stage)).size!==selections.length)return bs28Show('Each group must be assigned a DIFFERENT starting SS.',true);
+ const selections=Object.entries(p.preStartStages||{}).map(([group,stage])=>({group,stage}));
+ if(selections.length!==Object.keys(proposed).length||new Set(selections.map(x=>x.group)).size!==selections.length||new Set(selections.map(x=>x.stage)).size!==selections.length||Object.keys(proposed).some(group=>!selections.some(x=>x.group===group)))return bs28Show('Assign a different starting SS to every group and wait for the save confirmation.',true);
  if(selections.some(x=>!p.stages?.[x.stage]?.included||p.stages[x.stage].cancelled))return bs28Show('Choose an included, non-cancelled starting SS for every group.',true);
  const ids=Object.keys(data.drivers||{}),members=Object.values(proposed).flat(),leaders=p.leaderSelections||{};
  if(ids.length<Object.keys(proposed).length||members.length!==ids.length||new Set(members).size!==ids.length||ids.some(id=>!members.includes(id)))return bs28Show('Registered drivers changed or the official group assignment is incomplete. Review the saved draw.',true);
@@ -3844,7 +3873,9 @@ async function bs28StartRace(){
    if(JSON.stringify(bs28PreparedGroups(current,ids))!==JSON.stringify(proposed))return;
    if(assignmentMode==='manual'&&current.manualAssignment?.source!=='EXTERNAL')return;
    const available=bs28Core.includedStages(current);
-   if(selections.some(x=>!available.includes(x.stage)))return;
+   if(Object.values(current.stages||{}).some(stage=>stage.open))return;
+   if(JSON.stringify(current.preStartStages||{})!==JSON.stringify(p.preStartStages||{}))return;
+   if(selections.some(x=>!available.includes(x.stage)||!current.preparedGroups?.[x.group]))return;
    const groups={},owners={},orders={};
    for(const [id,config] of Object.entries(initial)){
     const prior=current.groups?.[id]||{};
@@ -4067,7 +4098,7 @@ async function bs28Pulse(){
 }
 const bs28PanelEl=$('bs28Panel');if(bs28PanelEl){
  bs28PanelEl.addEventListener('change',async e=>{
-  if(e.target.matches('.bs28-initial')){bs28InitialSelections[e.target.dataset.group]=e.target.value;return}
+  if(e.target.matches('.bs28-initial')){await bs28SetPreparationStage(e.target.dataset.group,e.target.value);return}
   if(e.target.id==='bs28GroupCount'){await bs28SetGroupCount(e.target.value);return}
   if(e.target.id==='bs28AssignmentMode'){await bs28SetAssignmentMode(e.target.value);return}
   if(e.target.matches('.bs28-driver-picker')){
