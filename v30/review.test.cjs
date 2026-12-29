@@ -183,7 +183,7 @@ state={config,version:1,entries:[{...entry,method:'Cash',receipt:''}]};
 const done=call('approve',{num:'999',name:'forged',paid:true,bundle:true}).result;
 assert.equal(done.num,'111');assert.equal(done.list.rows[0].paid,false);
 assert.equal(race.drivers['online-R1'].name,'DEMO');
-assert.equal(call('cash',{bundle:true,cashReceived:true}).result.list.rows[0].paid,true);
+assert.equal(call('cash',{rev:state.entries[0].rev,bundle:true,cashReceived:true}).result.list.rows[0].paid,true);
 deny('sync');deny('cash');
 const media=new Map();
 eventFolder.createFile=(name,data)=>{media.set(name,data);return {getId:()=>name}};
