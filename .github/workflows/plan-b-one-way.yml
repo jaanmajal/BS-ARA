@@ -1,0 +1,38 @@
+name: Plan B one-way switch
+on:
+  push:
+    branches: [fix/plan-b-one-way-switch]
+  pull_request:
+    branches: [main]
+    paths:
+      - mobile/spark-engine.js
+      - operations/engine.cjs
+      - mobile/race-operations.js
+      - firebase_rules_v28.json
+      - firebase_rules_v28_copy_paste.txt
+      - tests/operations.cjs
+      - tests/one-way-mode.cjs
+      - tests/one-way-mode-rules.cjs
+      - .github/workflows/plan-b-one-way.yml
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check mobile/spark-engine.js
+          node --check operations/engine.cjs
+          node --check mobile/race-operations.js
+      - name: Test Plan A to Plan B is one-way
+        run: |
+          node tests/operations.cjs
+          node tests/one-way-mode.cjs
+          node tests/one-way-mode-rules.cjs
+      - name: Validate Firebase Rules JSON
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('firebase_rules_v28.json','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('firebase_rules_v28_copy_paste.txt','utf8'))"

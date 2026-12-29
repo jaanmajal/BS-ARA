@@ -1,0 +1,30 @@
+'use strict';
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+const client=fs.readFileSync('mobile/spark-engine.js','utf8');
+const server=fs.readFileSync('operations/engine.cjs','utf8');
+const ui=fs.readFileSync('mobile/race-operations.js','utf8');
+const main=fs.readFileSync('index.html','utf8');
+const marshal=fs.readFileSync('marshal.html','utf8');
+const sw=fs.readFileSync('marshal-sw.js','utf8');
+const rules=JSON.parse(fs.readFileSync('firebase_rules_v28.json','utf8')).rules;
+const copy=JSON.parse(fs.readFileSync('firebase_rules_v28_copy_paste.txt','utf8')).rules;
+for(const [name,src] of [['client',client],['server',server]]){
+  assert.match(src,/state\.mode==='B'&&p\.mode==='A'/,name+' rejects Plan B to Plan A');
+  assert.match(src,/Plan B is permanent for this event/,name+' gives a clear rejection');
+  assert.match(src,/if\(p\.mode===state\.mode\)return \{state,unchanged:true\}/,name+' treats repeated same-mode request as harmless');
+}
+assert.match(ui,/Plan A · Locked/,'UI locks Plan A after Plan B');
+assert.match(ui,/Switching to Plan B is permanent/,'UI warns before switching');
+const expectedRule=rules.raceModes && rules.raceModes.$eventId;
+assert.ok(expectedRule,'Firebase rules include raceModes');
+assert.match(expectedRule['.write'],/auth\.uid == 'cs3Papt9wmcoTCD92Vggf0xcvX02'/,'Only the configured organiser may change mode');
+assert.match(expectedRule['.write'],/data\.child\('mode'\)\.val\(\) != 'B' \|\| newData\.child\('mode'\)\.val\(\) == 'B'/,'Firebase rules prohibit B to A');
+assert.match(expectedRule['.read'],/marshalSessions/,'Assigned authenticated Marshal sessions can read mode');
+assert.deepEqual(copy,rules,'Copy-paste Firebase Rules file must exactly match the canonical JSON template');
+assert.match(main,/mobile\/race-operations\.js\?v=director46/,'Main loads updated operations UI');
+assert.match(main,/mobile\/spark-engine\.js\?v=director46/,'Main loads updated engine');
+assert.match(marshal,/mobile\/race-operations\.js\?v=director46/,'Marshal loads updated operations UI');
+assert.match(marshal,/mobile\/spark-engine\.js\?v=director46/,'Marshal loads updated engine');
+assert.match(sw,/CACHE_PREFIX\+'v21\.7'/,'Marshal service worker refreshes cached shell');
+console.log('PASS one-way Plan B guard, organiser-only Firebase write, Marshal mode read, copy-paste parity and cache refresh');
