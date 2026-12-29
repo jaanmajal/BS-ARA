@@ -47,7 +47,13 @@ function paint(){
  }
  title.textContent=modeB()?'PLAN B  /  SMART SYNC':'PLAN A  /  ONLINE';
  msg.textContent=event+' · '+(loaded&&host.connectedToServer?'Connected':'Offline / unverified');
- for(const b of controls.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));
+ for(const b of controls.querySelectorAll('[data-mode]')){
+  const mode=b.dataset.mode,active=mode===state.mode,locked=state.mode==='B'&&mode==='A';
+  b.disabled=busy||locked||active;
+  b.textContent=locked?'Plan A · Locked':active?'Plan B · Active':mode==='A'?'Plan A · Online':'Plan B · Smart Sync';
+  b.title=locked?'Plan B is permanent for this event. Create a new event to use Plan A.':mode==='B'&&!active?'Switching to Plan B is permanent for this event.':'';
+  b.setAttribute('aria-pressed',String(active));
+ }
  if(phone)controls.hidden=!modeB();
 }
 function observe(){
@@ -300,7 +306,9 @@ if(phone){
     pilotPanel.scrollIntoView({block:'start'});return;
    }
    if(!loaded||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave||host.hasPendingForEvent(event)||host.flushing)throw Error('Finish all timers, saves and sync first.');
-   if(state.mode===mode||!confirm('Switch '+event+' to Plan '+mode+' for all marshals?'))return;
+   if(state.mode==='B'&&mode==='A')throw Error('Plan B is permanent for this event. Create a new event to use Plan A.');
+   if(state.mode===mode)return;
+   if(!confirm('Switch '+event+' to Plan '+mode+' for all marshals?'+(mode==='B'?' This change is permanent for this event and cannot be reversed.':'')))return;
    const id=event,version=state.version;
    let out=await request('mode',{mode});
    if(out.needsCheck){
