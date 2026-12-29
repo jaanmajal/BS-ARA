@@ -221,7 +221,7 @@
     const fair=fairShuffle(ids,counts,random);
     return {...fair,drawMethod:'FAIR_RANDOM_WEIGHTED'};
   }
-  function planStatus(plan){return plan?.enabled===true?'RACING':plan?.phase==='SETUP'?'SETUP':'NOT CONFIGURED'}
+  function planStatus(plan){return plan?.enabled===true?'RACING':plan?.drawStatus==='OFFICIAL'?'PREPARATION':plan?.phase==='SETUP'?'SETUP':'NOT CONFIGURED'}
   function validatePlan(plan){
     if(!plan||!plan.enabled)return [];
     const errors=[],owners=plan.stageOwners||{},groups=plan.groups||{},seen=new Set();
