@@ -1,4 +1,5 @@
 name: BS-ARA Plan C and Registration Audit
+# Re-run after reconciling the feature branch with the latest Main history.
 
 on:
   push:
