@@ -3684,10 +3684,8 @@ async function bs28SetStartOrderMode(value){
  try{
   const tx=await bs28DraftRef().transaction(old=>{
    if(!old||old.phase!=='SETUP'||old.enabled||old.drawStatus==='OFFICIAL')return;
-   const v=JSON.parse(JSON.stringify(old));v.startOrderMode=mode;
-   v.revision=(v.revision||0)+1;v.audit=v.audit||{};
-   v.audit['start-order-'+Date.now()]={action:'SET_START_ORDER_MODE',mode,at:Date.now()};
-   return v;
+   const v=JSON.parse(JSON.stringify(old));v.startOrderMode=mode;v.revision=(v.revision||0)+1;v.audit=v.audit||{};
+   v.audit['start-order-'+Date.now()]={action:'SET_START_ORDER_MODE',mode,at:Date.now()};return v;
   },undefined,false);
   if(!tx.committed)throw Error('Group draw draft changed while saving the starting-order rule.');
   if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val);
@@ -3710,15 +3708,12 @@ async function bs28SetAssignmentMode(value){
    const savedGroups=bs28GroupIdsForPlan(old,driverIds),saved=old.leaderSelections||{};
    if(!savedGroups.every(g=>!!saved[g])||new Set(Object.values(saved).map(String)).size!==savedGroups.length)return;
    if(savedGroups.some(g=>String(saved[g])!==String(leaders[g])))return;
-   const v=JSON.parse(JSON.stringify(old));v.assignmentMode=mode;
-   v.revision=(v.revision||0)+1;v.audit=v.audit||{};
-   v.audit['assignment-mode-'+Date.now()]={action:'SET_REMAINING_DRIVER_ASSIGNMENT_MODE',mode,at:Date.now()};
-   return v;
+   const v=JSON.parse(JSON.stringify(old));v.assignmentMode=mode;v.revision=(v.revision||0)+1;v.audit=v.audit||{};
+   v.audit['assignment-mode-'+Date.now()]={action:'SET_REMAINING_DRIVER_ASSIGNMENT_MODE',mode,at:Date.now()};return v;
   },undefined,false);
   if(!tx.committed)throw Error('Group leaders or draft changed while saving the assignment method.');
   if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val);
-  bs28LeaderSignature='';bs28ManualSignature='';bs28PreviewSignature='';
-  bs28RenderMain();
+  bs28LeaderSignature='';bs28ManualSignature='';bs28PreviewSignature='';bs28RenderMain();
   bs28Show(mode==='manual'?'Manual assignment selected. Assign every remaining driver to a group; leaders are already fixed.':'Random / even distribution selected. Confirm the official draw when ready.');
  }catch(e){bs28Show('Could not save the assignment method: '+e.message,true);bs28RenderMain()}
 }
@@ -3772,7 +3767,8 @@ async function bs28SetGroupCount(value){
  try{
   const tx=await bs28DraftRef().transaction(old=>{
    if(!old||old.phase!=='SETUP'||old.enabled||old.drawStatus==='OFFICIAL'||Object.values(old.leaderSelections||{}).some(Boolean))return;
-   const v=JSON.parse(JSON.stringify(old));v.setupGroupCount=n;v.setupGroupIds=groupIds;v.leaderSelections={};v.revision=(v.revision||0)+1;v.audit=v.audit||{};
+   const v=JSON.parse(JSON.stringify(old));v.setupGroupCount=n;v.setupGroupIds=groupIds;v.leaderSelections={};
+   v.revision=(v.revision||0)+1;v.audit=v.audit||{};
    v.audit['group-count-'+Date.now()]={action:'SET_GROUP_COUNT',groupCount:n,at:Date.now()};return v;
   },undefined,false);
   if(!tx.committed)throw Error('Group draw draft changed. Refresh and try again.');
