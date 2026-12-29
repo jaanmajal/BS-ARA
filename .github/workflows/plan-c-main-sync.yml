@@ -1,0 +1,43 @@
+name: BS-ARA Plan C Main sync and one-way mode
+on:
+  push:
+    branches:
+      - feature/plan-c-48-main-sync
+  pull_request:
+    branches:
+      - main
+    paths:
+      - index.html
+      - marshal.html
+      - marshal-sw.js
+      - mobile/race-operations.js
+      - mobile/spark-engine.js
+      - operations/engine.cjs
+      - firebase_rules_v28.json
+      - firebase_rules_v28_copy_paste.txt
+      - tests/operations.cjs
+      - tests/one-way-mode.cjs
+      - tests/one-way-mode-rules.cjs
+      - .github/workflows/plan-c-main-sync.yml
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check mobile/spark-engine.js
+          node --check operations/engine.cjs
+          node --check mobile/race-operations.js
+      - name: Test Plan C operations and one-way mode
+        run: |
+          node tests/operations.cjs
+          node tests/one-way-mode.cjs
+          node tests/one-way-mode-rules.cjs
+      - name: Validate Firebase Rules and template parity
+        run: |
+          node -e "const fs=require('fs'); const a=JSON.parse(fs.readFileSync('firebase_rules_v28.json','utf8')); const b=JSON.parse(fs.readFileSync('firebase_rules_v28_copy_paste.txt','utf8')); if(JSON.stringify(a)!==JSON.stringify(b)) throw new Error('Firebase rules files differ');"
