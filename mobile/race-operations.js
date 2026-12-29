@@ -1,14 +1,17 @@
 /* Shared Main / Marshal mode and recovery controls.
    Real events use the trusted HTTPS operations service. The direct client engine
-   remains available only for the isolated PLANB-TEST pilot. */
+   is restricted to the explicit PLANB-TEST pilot only. */
 window.installRaceOps=host=>{
 'use strict';
 const $=id=>document.getElementById(id),clone=structuredClone,phone=host.phone,store=window.BSARA_OFFLINE_STORE;
 const cache=id=>'bsara-mode:'+id;
-const endpoint=()=>String(window.BSARA_OPERATIONS_ENDPOINT||'').trim();
-const ready=()=>window.BSARA_OPERATIONS_READY===true&&/^https:\/\//i.test(endpoint());
-const pilot=()=>!ready()&&host.activeEventId()==='PLANB-TEST';
-let event='',sub=null,watch=null,watchUid='',watchApp=null,retryAt=0,state={mode:'A',version:0},loaded=false;
+const endpoint=()=>{
+ try{const u=new URL(String(window.BSARA_OPERATIONS_ENDPOINT||''));return u.protocol==='https:'&&/\/raceOperations\/?$/.test(u.pathname)?u.href:''}
+ catch{return ''}
+};
+const ready=()=>window.BSARA_OPERATIONS_ENABLED===true&&!!endpoint();
+const pilot=()=>window.BSARA_OPERATIONS_PILOT===true&&host.activeEventId()==='PLANB-TEST';
+let event='',sub=null,watch=null,watchUid='',watchApp=null,state={mode:'A',version:0},loaded=false,retryAt=0;
 const el=(tag,text,parent)=>{const n=document.createElement(tag);n.textContent=text;parent?.append(n);return n};
 const panel=el('section','');panel.id='raceOperations';panel.className='card';
 panel.setAttribute('aria-label','Race operation mode');
@@ -20,7 +23,7 @@ function button(parent,label,fn){
  const b=el('button',label,parent);b.type='button';
  b.onclick=async()=>{
   if(busy||b.disabled)return;
-  busy=true;b.disabled=true;info.textContent='';
+  busy=true;paint();info.textContent='';
   try{await fn()}catch(e){info.textContent=e.message}
   finally{busy=false;paint()}
  };return b;
@@ -57,38 +60,30 @@ const modeB=()=>event===host.activeEventId()&&loaded&&host.connectedToServer&&st
 function paint(){
  if($('pilotControls'))$('pilotControls').hidden=!pilot();
  if($('pilotVerify'))$('pilotVerify').hidden=!pilot();
- const sameEvent=event===host.activeEventId();
- const modeVerified=!!(loaded&&sameEvent&&host.connectedToServer);
- const serviceReady=ready();
+ const sameEvent=event===host.activeEventId(),modeVerified=!!(loaded&&sameEvent&&host.connectedToServer);
+ const serviceReady=ready()||pilot();
  if(!serviceReady){
   panel.hidden=phone&&!pilot();
-  title.textContent=pilot()?'PLAN B / PHONE TRIAL':state.mode==='B'?'PLAN B / SMART SYNC · UNVERIFIED':'PLAN A / ONLINE';
+  title.textContent=state.mode==='B'?'PLAN B / SMART SYNC · UNVERIFIED':'PLAN A / ONLINE';
   msg.textContent=event+' · '+(modeVerified?'Firebase mode verified':host.connectedToServer?'Firebase connected · mode unverified':'Offline / unverified');
-  info.textContent=pilot()?'Isolated test event only. Use Smart Sync below Marshal Management to approve each phone.':
-   state.mode==='B'?'A cached or legacy Plan B setting was found, but the trusted operations service is not enabled. Do not issue offline SS assignments until the service and matching Firebase Rules are deployed.':
+  info.textContent=pilot()?'Isolated PLANB-TEST pilot. Do not use this test path for a real event.':
+   state.mode==='B'?'A cached Plan B setting was found, but the trusted operations service is not configured. Plan B actions are disabled. Deploy the service and matching Firebase Rules before using Smart Sync.':
    'Plan A remains available. Plan B, Release Marshal and Emergency Recovery require the trusted operations service and matching Firebase Rules.';
-  for(const b of controls.querySelectorAll('button')){
-   const allowed=pilot()&&b.dataset.mode==='B';
-   b.disabled=!allowed||busy;
-   if(b.dataset.mode)b.setAttribute('aria-pressed',String(b.dataset.mode===(pilot()?'B':'A')));
-  }
+  for(const b of controls.querySelectorAll('button')){b.disabled=true;if(b.dataset.mode)b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode))}
   return;
  }
  if(!modeVerified){
-  panel.hidden=phone;
+  panel.hidden=phone&&!pilot();
   title.textContent=state.mode==='B'?'PLAN B / SMART SYNC · UNVERIFIED':'PLAN A / ONLINE · UNVERIFIED';
   msg.textContent=event+' · '+(host.connectedToServer?'Firebase connected · mode not verified':'Offline / unverified');
-  info.textContent='Could not verify race mode. Check the raceModes read permission in Firebase Rules, then reconnect.';
+  info.textContent='The live race mode could not be verified. Check Firebase raceModes read access and reconnect. All Smart Sync actions remain disabled.';
   for(const b of controls.querySelectorAll('button'))b.disabled=true;
-  if(phone)controls.hidden=true;
   return;
  }
+ panel.hidden=false;
  title.textContent=modeB()?'PLAN B / SMART SYNC':'PLAN A / ONLINE';
  msg.textContent=event+' · Connected · Mode verified';
- for(const b of controls.querySelectorAll('button')){
-  b.disabled=busy;
-  if(b.dataset.mode)b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));
- }
+ for(const b of controls.querySelectorAll('button')){b.disabled=busy;if(b.dataset.mode)b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode))}
  if(phone)controls.hidden=!modeB();
 }
 function observe(){
@@ -111,7 +106,7 @@ function observe(){
   },()=>{
    loaded=false;
    info.textContent=host.connectedToServer?
-    'Firebase is connected, but access to raceModes was denied. Check the published Firebase Rules.':
+    'Firebase mode read was denied. Check the published raceModes read rule.':
     'Cannot verify Plan A / Plan B mode while offline.';
    try{ref.off('value',sub)}catch{}
    if(watch===ref){watch=null;sub=null;watchUid='';watchApp=null}
