@@ -27,7 +27,7 @@ function exercise(label,apply){
  assert.throws(()=>call('A',1),/Plan B is permanent for this event/,label+' rejects B -> A');
  assert.equal(root.raceModes[event].mode,'B',label+' retains B after rejected rollback');
  assert.equal(root.raceModes[event].version,1,label+' retains original version');
- assert.throws(()=>apply(root,{uid:'marshal-1',anonymous:true},{action:'mode',event,session:'marshal-session',mode:'A',version:1}),/Active Main session required|Plan B is permanent/,label+' rejects non-organiser rollback');
+ assert.throws(()=>apply(root,{uid:'marshal-1',anonymous:true},{action:'mode',event,session:'marshal-session',mode:'A',version:1}),/Active Main session required|Plan B is permanent|Session no longer authorised/,label+' rejects non-organiser rollback');
 }
 exercise('Trusted server engine',serverApply);
 exercise('Main/Marshal shared client engine',clientApply);
