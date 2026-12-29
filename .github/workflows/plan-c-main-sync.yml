@@ -68,3 +68,8 @@ jobs:
         env:
           NODE_PATH: ${{ github.workspace }}/operations/node_modules
         run: operations/node_modules/.bin/firebase emulators:exec --only database --project demo-bsara-plan-c "node tests/firebase-rules-emulator.cjs"
+      - name: Verify interrupted emergency handover and recovery
+        run: |
+          node --check mobile/main-emergency.js
+          node --check mobile/takeover484.js
+          node tests/emergency484.cjs

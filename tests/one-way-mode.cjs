@@ -28,6 +28,14 @@ function exercise(label,apply){
  assert.equal(root.raceModes[event].mode,'B',label+' retains B after rejected rollback');
  assert.equal(root.raceModes[event].version,1,label+' retains original version');
  assert.throws(()=>apply(root,{uid:'marshal-1',anonymous:true},{action:'mode',event,session:'marshal-session',mode:'A',version:1}),/Active Main session required|Plan B is permanent|Session no longer authorised/,label+' rejects non-organiser rollback');
+ for(const lock of [{planCPrimary47:{active:true}},{planCFreeze484:{takeoverId:'t'}}]){
+   Object.assign(root.events[event],lock);
+   const before=JSON.stringify(root);
+   assert.throws(()=>call('B',1),/Plan C handover/);
+   assert.throws(()=>apply(root,{uid:'phone',anonymous:true},{action:'sync',event,session:'s'}),/Plan C handover/);
+   assert.equal(JSON.stringify(root),before);
+   delete root.events[event].planCPrimary47;
+ }
 }
 exercise('Trusted server engine',serverApply);
 exercise('Main/Marshal shared client engine',clientApply);
@@ -44,7 +52,7 @@ assert.match(ui,/Plan B is permanent for this event/);
 assert.match(ui,/This change is permanent for this event and cannot be reversed/);
 const main=fs.readFileSync('index.html','utf8');
 const marshal=fs.readFileSync('marshal.html','utf8');
-assert.match(main,/mobile\/spark-engine\.js\?v=director46/);
-assert.match(marshal,/mobile\/spark-engine\.js\?v=director46/);
-assert.ok(fs.readFileSync('marshal-sw.js','utf8').includes("CACHE_NAME=CACHE_PREFIX+'v21.7'"),'Marshal service worker cache version is refreshed');
+assert.match(main,/mobile\/spark-engine\.js\?v=director484/);
+assert.match(marshal,/mobile\/spark-engine\.js\?v=director484/);
+assert.ok(fs.readFileSync('marshal-sw.js','utf8').includes("CACHE_NAME=CACHE_PREFIX+'v21.8'"),'Marshal service worker cache version is refreshed');
 console.log('PASS: server + client engines enforce one-way Plan B; repeats are idempotent; Firebase rule and Main/Marshal UI/cache are aligned.');

@@ -237,5 +237,5 @@
     }
     return errors;
   }
-  return {ss,stageIndex,memberIds,stageNames,includedStages,shuffle,secureRandom,getFirstDriverCounts,fairShuffle,recordFirstStart,balancedGroups,parseManualAssignments,initialStartingOrder,statusFor,allResultsConfirmed,completeForDriver,groupForStage,availability,canChoose,nextDriver,makeDraw,nextStartingOrder,reserveForRequest,planStatus,validatePlan};
+  return {ss,stageIndex,memberIds,stageNames,includedStages,normaliseRaceNumber,shuffle,secureRandom,getFirstDriverCounts,fairShuffle,recordFirstStart,balancedGroups,parseManualAssignments,initialStartingOrder,statusFor,allResultsConfirmed,completeForDriver,groupForStage,availability,canChoose,nextDriver,makeDraw,nextStartingOrder,reserveForRequest,planStatus,validatePlan};
 });

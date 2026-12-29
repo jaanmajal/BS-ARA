@@ -1,15 +1,16 @@
+import {installTakeover484} from './takeover484.js?v=484';
 /* Main only. Observe existing Firebase data without writing to it. */
 export function installBackup(host){
 const anchor=document.getElementById('localDataManagement');
 if(!anchor||document.getElementById('c3Backups'))return;
 anchor.insertAdjacentHTML('beforebegin',"<section id=\"c3Backups\" style=\"padding:14px;margin:14px 0;background:#101e2e;color:white;border:1px solid #39526e;border-radius:14px\">\n<h3 style=\"margin:0\">Plan C · Emergency backup</h3>\n<p id=\"c3Status\" role=\"status\">Waiting for Main…</p>\n<p>Last 8 changes received on this device. Keep Main open. Save each Marshal backup separately before takeover.</p>\n<select id=\"c3List\" aria-label=\"Emergency snapshots\" style=\"width:100%\"></select>\n<button type=\"button\" id=\"c3Get\" disabled>Download backup</button>\n<button type=\"button\" id=\"c3Folder\" hidden>Choose auto-save folder</button>\n<p id=\"c3Disk\">Browser storage only. Choose a folder again after reloading, or download a copy before leaving Main.</p>\n</section>");
-let ref=null,source=null,locks=[],detach=[];
+let ref=null,source=null,locks=[],locksReady=false,detach=[];
 function bind(){
  const id=host.activeEventId();
  const next=host.online&&host.controlSessionOwner&&host.dbRef?.key===id?host.dbRef:null;
  if(next===ref)return;
  for(const off of detach)off();
- detach=[];source=null;locks=[];ref=next;
+ detach=[];source=null;locks=[];locksReady=false;ref=next;
  if(!ref)return;
  function watch(r,set){
   const cb=s=>{if(ref===next){set(s.val());clearTimeout(seq);seq=setTimeout(tick,650)}};
@@ -17,15 +18,16 @@ function bind(){
   r.on('value',cb,fail);
  }
  watch(next,v=>source=v);
- watch(host.app.database().ref('stageLocks/'+id),v=>locks=Object.keys(v||{}).filter(k=>v[k]?.status==="running"||v[k]?.active));
+ watch(host.app.database().ref('stageLocks/'+id),v=>{locksReady=true;locks=Object.keys(v||{})});
 }
 function context(){
  const id=host.activeEventId();
  return {id,source:ref&&ref===host.dbRef&&ref.key===id&&host.controlSessionOwner?source:null,
  mode:window.RaceOps?.modeLoaded?.()?(window.RaceOps.modeB()?'B':'A'):'Unverified',
  pending:host.hasPendingForEvent(id)?['Review pending Main edits']:[],locks,
- busy:!!(host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave)};
+ busy:!!(!locksReady||!host.connectedToServer||host.flushing||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave)};
 }
+installTakeover484(host,document.getElementById('c3Backups'),context);
 const $=id=>document.getElementById('c3'+id);
 let disk=Promise.resolve(),previousSource,previousMeta='',database,folder,folderEvent='',serial=Promise.resolve(),last='',latest='',versions=[],refreshId=0,seq=0;
 const safe=s=>String(s).replace(/[^A-Za-z0-9_-]/g,'_');
@@ -75,12 +77,12 @@ async function writeFolder(row){
 function collect(){
  const c=context();
  if(c.id!==latest){latest=c.id;last='';show().catch(fail)}
- if(!c.source||!c.source.drivers||!Object.keys(c.source.drivers).length)return;
+ if(!c.source||c.source.planCPrimary47?.active||c.source.planCFreeze484||!c.source.drivers||!Object.keys(c.source.drivers).length)return;
  const x=c.source,copy={};
- const signal=JSON.stringify([c.id,c.mode,c.pending,c.locks,c.busy]);
+ const signal=JSON.stringify([c.id,c.mode,window.RaceOps?.modeVersion?.(),c.pending,c.locks,c.busy]);
  if(last&&previousSource===x&&signal===previousMeta)return;
  previousSource=x;previousMeta=signal;
- for(const k of ['eventName','scoringFormat','cutoffs','gateTotals','penaltyRules','penaltyTimeUnit','dnfUnclearedGateMinutes','sorrCaBonusPoints','dnfRosterCount','results','penalties','drawOrders','drawLocks','drawFairness','groupRotationV28','raceResetId','lateEntries','firstDriverHistory','firstDriverCounts'])if(x[k]!=null)copy[k]=x[k];
+ for(const k of ['eventName','eventDate','venue','revision43','scoringFormat','cutoffs','gateTotals','penaltyRules','penaltyTimeUnit','dnfUnclearedGateMinutes','sorrCaBonusPoints','dnfRosterCount','results','penalties','drawOrders','drawLocks','drawFairness','groupRotationV28','raceResetId','lateEntries','firstDriverHistory','firstDriverCounts'])if(x[k]!=null)copy[k]=x[k];
  copy.drivers=Object.fromEntries(Object.entries(x.drivers).map(([id,d])=>[id,{num:d.num,name:d.name}]));
  if(x.registration?.mode==='team'){
   const {size,members}=x.registration;
@@ -88,7 +90,7 @@ function collect(){
    Object.fromEntries(Object.entries(members?.[id]||{}).filter(([key,value])=>/^m[1-9]\d?$/.test(key)&&typeof value==='string'))
   ]))};
  }
- const meta={eventId:c.id,format:'BS-ARA-C3',mode:c.mode,source:'Main event listener',pendingPaths:c.pending,activeStages:c.locks,mainBusy:c.busy};
+ const meta={eventId:c.id,format:'BS-ARA-C3',mode:c.mode,modeVersion:window.RaceOps?.modeVersion?.(),source:'Main event listener',pendingPaths:c.pending,activeStages:c.locks,mainBusy:c.busy};
  const stamp=JSON.stringify([copy,meta]);if(last===stamp)return;
  const at=Date.now(),count=Object.values(copy.results||{}).reduce((n,v)=>n+Object.values(v||{}).filter(Boolean).length,0);
  copy._syncBackup={...meta,exportedAt:new Date(at).toISOString()};

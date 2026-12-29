@@ -204,3 +204,11 @@ assert.ok(call('',{...edit,revision:1,changes:{banner:''}}).result.saved);
 assert.equal(view('summary31').media31.poster,false);
 assert.equal(view('payment31').qrPhoto,img);
 console.log('Independent numbering, locked roster, cash, teams and private media checks passed.');
+
+// The desk key does not elevate an accountant token to an organiser, including on recovery.
+for(const action of ['emergencyTakeover','emergencyRetry']){
+ const claimsOnly=call('',{action,key:'organiser-test'});
+ assert.match(claimsOnly.error,/Organiser authentication required/);
+ assert.match(call('',{action}).error,/Organiser key required/);
+}
+console.log('PASS accountant denied both emergency actions even with the desk key');

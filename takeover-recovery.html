@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BS-ARA · Recover Plan C confirmation</title>
+<style>body{max-width:36rem;margin:6vh auto;background:#0c1726;color:#edf4ff;font:17px/1.55 system-ui;padding:1.4rem}input,button{width:100%;box-sizing:border-box;padding:.8rem;font:inherit;border:1px solid #426284;border-radius:.5rem;background:#132842;color:white;margin:.35rem 0 1rem}button{background:#87e9ce;color:#0c1726;font-weight:bold}a{color:#87e9ce}small{letter-spacing:.15em}</style>
+<small>BS-ARA / ORGANISER</small><h1>Recover Plan C confirmation</h1>
+<p>Use the same laptop READY file after an interruption. This page can finish an existing transfer or recover its receipt. New transfers start in Main.</p>
+<form id="recover">
+<label>Original READY file<input required type="file" accept=".json" id="ready"></label>
+<label>Organiser email<input required type="email" id="email" autocomplete="username"></label>
+<label>Firebase password<input required type="password" id="password" autocomplete="current-password"></label>
+<label>Registration Centre key<input required type="password" id="key" autocomplete="off"></label>
+<button id="send">Recover confirmation</button></form><p id="status" role="status"></p><a href="./index.html">Return to Main</a>
+<script src="firebase-config.js"></script><script src="v30/config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script type="module">
+import {submit484} from './mobile/takeover484.js?v=484';
+const el=id=>document.getElementById(id);
+const auth=firebase.initializeApp(window.RC_FIREBASE_CONFIG,'plan-c-recovery').auth();
+el('recover').onsubmit=async e=>{
+ e.preventDefault();el('send').disabled=true;el('status').textContent='Verifying the original transfer…';
+ try{
+  const file=el('ready').files[0];
+  if(file.size>500000)throw Error('Select a READY receipt.');
+  const ready=JSON.parse(await file.text());
+  if(!confirm('Recover the transfer for '+ready.body.eventId+'? Keep all phones stopped.'))return;
+  await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+  const session=await auth.signInWithEmailAndPassword(el('email').value.trim(),el('password').value);
+  await submit484(ready,session.user,el('key').value);
+  el('status').textContent='Download complete. Import the COMMITTED file on the same laptop.';
+ }catch(error){el('status').textContent=error.message}
+ finally{el('key').value=el('password').value='';el('send').disabled=false;await auth.signOut()}
+};
+</script></html>

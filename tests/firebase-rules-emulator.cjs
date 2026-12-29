@@ -51,6 +51,8 @@ async function main() {
       await seedEvent('PLAN-B-TEST', false);
       await seedEvent('PLAN-C-LOCK-TEST', true);
       await seedEvent('HANDOVER-TEST', false);
+      await seedEvent('FREEZE-TEST', false);
+      await set(ref(db, 'events/FREEZE-TEST/planCFreeze484'), { takeoverId: 'example' });
       await set(ref(db, 'controlSessions/HANDOVER-TEST'), { activeSessionId: 'old-device', runActive: false });
       await set(ref(db, 'raceModes/PLAN-B-TEST'), { mode: 'A', version: 0 });
       await set(ref(db, 'raceModes/PLAN-C-LOCK-TEST'), { mode: 'A', version: 0 });
@@ -67,6 +69,22 @@ async function main() {
       email: 'bsreg@gmail.com',
       firebase: { sign_in_provider: 'password' }
     }).database();
+
+    // Exercise the actual browser adapter including the atomic audit fields, not just a mode set.
+    require('../mobile/spark-engine.js');
+    require('../mobile/spark-db.js');
+    const asBrowser={ref:path=>({get:()=>get(ref(organiserDb,path)),update:values=>update(ref(organiserDb,path),values)})};
+    await set(ref(organiserDb,'events/APP-MODE'),{cutoffs:[12000],drivers:{d:{name:'Driver'}}});
+    await set(ref(organiserDb,'controlSessions/APP-MODE'),{activeSessionId:'main',runActive:false});
+    const mode=(m,version)=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},
+      {action:'mode',event:'APP-MODE',session:'main',mode:m,version},()=>true);
+    assert.equal((await mode('B',0)).state.mode,'B');
+    assert.equal((await mode('B',1)).unchanged,true);
+    await assert.rejects(mode('A',1),/permanent/);
+    assert.equal((await get(ref(organiserDb,'raceDesk/APP-MODE/seq'))).val(),1);
+    await assertFails(get(ref(accountantDb,'raceDesk/APP-MODE')));
+    await assertFails(set(ref(assignedMarshalDb,'raceDesk/APP-MODE/seq'),2));
+    await assertFails(set(ref(organiserDb,'raceDesk/FREEZE-TEST/seq'),1));
 
     // Plan A -> Plan B is permitted for the organiser.
     await assertSucceeds(set(ref(organiserDb, 'raceModes/PLAN-B-TEST'), { mode: 'B', version: 1 }));
@@ -122,6 +140,18 @@ async function main() {
     await assertFails(set(ref(assignedMarshalDb, 'events/HANDOVER-TEST/planCPrimary47'), {
       active: true, eventId: 'HANDOVER-TEST'
     }));
+
+    // Neither a browser nor a stale phone can remove or bypass the temporary server barrier.
+    await assertFails(set(ref(organiserDb,'events/HANDOVER-TEST/planCFreeze484'),{takeoverId:'client'}));
+    await assertFails(set(ref(organiserDb,'events/HANDOVER-TEST/planCPrimary47'),{active:true,eventId:'HANDOVER-TEST',takeoverId:'client'}));
+    for(const path of ['events/FREEZE-TEST/planCFreeze484','events/FREEZE-TEST','stageLocks/FREEZE-TEST/SS1',
+      'marshalSessions/FREEZE-TEST','controlSessions/FREEZE-TEST','rotationRequests/FREEZE-TEST']){
+      await assertFails(set(ref(organiserDb,path),null));
+    }
+    await assertFails(set(ref(organiserDb,'raceModes/FREEZE-TEST'),{mode:'B',version:1}));
+    await assertFails(set(ref(assignedMarshalDb,'events/FREEZE-TEST/results/D1/0'),
+      {runId:'RUN-1',status:'finish',source:'marshal',at:1234,ms:1234}));
+    await assertSucceeds(get(ref(organiserDb,'events/FREEZE-TEST')));
 
     // Organiser can commit the final handover marker once; subsequent Main writes are denied.
     await assertSucceeds(set(ref(organiserDb, 'events/HANDOVER-TEST/planCPrimary47'), {

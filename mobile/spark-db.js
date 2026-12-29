@@ -21,21 +21,26 @@ async function spark(db,actor,p,valid){
  for(let retry=0;retry<5;retry++){
   if(!valid())fail('Reconnect before verifying changes.');
   const seq=await get(desk+'/seq')||0;
-  const [mode,e,locks,session,ctl,access,registry,history,review,retired,inbox]=await Promise.all([
+  const [mode,e,locks,session,ctl,access,registry,history,review,retired,inbox,sync,legacy,residual]=await Promise.all([
    get('raceModes/'+id),get(event),get('stageLocks/'+id),get('marshalSessions/'+id+(admin?'':'/'+uid)),
    admin?get('controlSessions/'+id):null,admin?get('marshalAccessControl/'+id):null,
    get(desk+'/registry'),get(desk+'/history'),get(desk+'/review'),get(desk+'/retired'),
-   action==='mode'?get('marshalRecoveryInbox/'+id):null]);
+   action==='mode'?get('marshalRecoveryInbox/'+id):null,
+   action==='mode'?get('marshalSyncStatus/'+id):null,
+   action==='mode'?get('marshalStageReservations/'+id):null,
+   action==='mode'?get('raceOperations/'+id+'/review'):null]);
   if(!valid())fail('Connection changed.');
   if(!e||!session&&!admin)fail('Check event and session.');
+  if(action==='mode'&&(Object.keys(legacy||{}).some(k=>/^SS\d+$/.test(k))||
+    Object.values(residual||{}).some(x=>x?.status==='open')))fail('Resolve outstanding reservations and conflicts first.');
   const op={history:history||{},review:review||{},retired:retired||{}};
-  const state={events:{[id]:e},raceModes:{[id]:mode||{mode:'A',version:0}},controlSessions:{[id]:ctl},
+  const state={marshalSyncStatus:{[id]:sync},events:{[id]:e},raceModes:{[id]:mode||{mode:'A',version:0}},controlSessions:{[id]:ctl},
    marshalSessions:{[id]:admin?session||{}:{[uid]:session}},marshalAccessControl:{[id]:admin?access:{enabled:true,token:session?.token}},
    marshalStageReservations:{[id]:registry||{}},raceOperations:{[id]:op},stageLocks:{[id]:locks||{}},marshalRecoveryInbox:{[id]:inbox}};
   const before=copy(state);
   if((await get(desk+'/seq')||0)!==seq)continue;
   const out=BSARA_SPARK_APPLY(state,actor,p);
-  if(action==='status'||out.needsCheck)return out;
+  if(action==='status'||out.needsCheck||out.unchanged)return out;
   if(action==='releaseMarshal'&&out.unlock){
    // Plan A uses a per-run lock outside the Plan B registry. Never delete a newer run.
    const ref=db.ref('stageLocks/'+id+'/'+ss);

@@ -44,6 +44,7 @@ function validResult(e,i,r,pen,official=false){
 function apply(root,auth,p,now=Date.now()){
  const id=key(p.event),uid=key(auth.uid),admin=auth.admin===true,e=root.events?.[id];
  check(e&&e.cutoffs,'Event unavailable');
+ check(!e.planCFreeze484&&!e.planCPrimary47?.active,'Plan C handover. Online scoring is locked. Keep local backups.');
  const epoch=String(e.raceResetId||''),ctl=root.controlSessions?.[id],sessions=root.marshalSessions?.[id]||{},access=root.marshalAccessControl?.[id];
  const ops=(root.raceOperations??={})[id]??={};
  const state=(root.raceModes??={})[id]??={mode:'A',version:0};

@@ -27,6 +27,12 @@ function doPost(e){
     check(lock.tryLock(12000),'Busy. Retry shortly.');
     if(review)check(reviewEvents_(props).includes(p.event),'Event access denied');
     const key='event:'+p.event,id=props.getProperty(key);
+    if(['emergencyTakeover','emergencyRetry'].includes(p.action)){
+      check(admin,'Organiser key required.');
+      const uid=reviewIdentity_(p.idToken,props,true);
+      const file=id&&DriveApp.getFileById(id);
+      return out({result:emergency484_(p,props,uid,file)});
+    }
     check(id||admin&&p.action==='publish','Event not published');
     if(p.action==='reviewAccess'){
       check(admin,'Organiser only');
@@ -45,6 +51,11 @@ function doPost(e){
     const raw=file&&file.getBlob().getDataAsString();
     if(['view','desk','track'].includes(p.action)||review&&['list','receipt'].includes(p.op))lock.releaseLock();
     const state=file?JSON.parse(raw):{entries:[]};
+    if(state.emergencyIntent484||state.emergencyCommitted484){
+      check(review?['list','receipt'].includes(p.op):['view','desk','track','reconcile'].includes(p.action),
+        'Plan C handover. Registration changes are locked. Retry with the original READY file.');
+      if(p.action==='view'){state.config.open=false;state.config.gate=false;}
+    }
     if(file&&!review&&(p.action==='view'||p.action==='desk'&&admin))readMedia_(state,p);
     if(review){
       if(p.op==='sync')return out({result:completeReview_(state,file,p,reviewer,lock)});
@@ -340,6 +351,7 @@ function route(s,p,admin,now,upload){
     check(!c.handoverClosed,'Final laptop handover has already closed online registration.');
     // Verify the actual Main race record, not the separate registration-service config.
     const liveRoster=rosterRead_(p.event),race=liveRoster.race,plan=race.groupRotationV28||{};
+    check(!race.planCFreeze484&&!race.planCPrimary47?.takeoverId,'Use emergency recovery for this event.');
     const recorded=tree=>Object.values(tree||{}).some(stages=>Object.values(stages||{}).some(x=>
       x!=null&&x!==''&&(typeof x!=='object'||Object.values(x).some(y=>y!=null))));
     check(!plan.enabled&&!race.marshalFinishedAt&&!plan.finishedAt&&!plan.scoringFormatLockedAt&&
@@ -729,12 +741,12 @@ function registrationNotifications(){
 }
 
 // Registration-only API. No browser-provided role, Drive ID or organiser key.
-function reviewIdentity_(token,props){
-  const denied='Accountant access denied. Sign in again.';
-  const uid=props.getProperty('ACCOUNTANT_UID');
+function reviewIdentity_(token,props,organiser=false){
+  const denied=organiser?'Organiser authentication required.':'Accountant access denied. Sign in again.';
+  const uid=organiser?organiser484_(props):props.getProperty('ACCOUNTANT_UID');
   check(uid && typeof token==='string' && token.length<8192 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token),denied);
-  const project='bs-ara-v28';
-  const response=UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyBb9ied2R61qBxqA1tvkf7AMDREsGcCeXQ',{
+  const project=props.getProperty('FIREBASE_PROJECT_ID')||'bs-ara-v28';
+  const response=UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(props.getProperty('FIREBASE_API_KEY')||'AIzaSyBb9ied2R61qBxqA1tvkf7AMDREsGcCeXQ'),{
     method:'post',contentType:'application/json',payload:JSON.stringify({idToken:token}),
     followRedirects:false,muteHttpExceptions:true
   });
@@ -742,7 +754,7 @@ function reviewIdentity_(token,props){
   const user=JSON.parse(response.getContentText()).users[0];
   // Check project and sign-in context only after Firebase validates the exact token.
   const claims=JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(token.split('.')[1])).getDataAsString());
-  check(user && !user.disabled && user.localId===uid && user.email==='bsreg@gmail.com' &&
+  check(user && !user.disabled && user.localId===uid && (organiser?uid!==props.getProperty('ACCOUNTANT_UID')&&user.email!=='bsreg@gmail.com':user.email==='bsreg@gmail.com') &&
     claims.aud===project && claims.iss==='https://securetoken.google.com/'+project &&
     claims.sub===uid && claims.email===user.email && claims.exp>Date.now()/1000 &&
     claims.auth_time>=Number(user.validSince||0) && claims.firebase &&
@@ -830,7 +842,7 @@ function readEventPdf_(state){
 // Phase 1. The owner token never crosses the web app boundary.
 function rosterRequest_(event,options){
   check(typeof event==='string'&&/^[A-Za-z0-9-]{1,80}$/.test(event),'Invalid event');
-  const url='https://bs-ara-v28-default-rtdb.asia-southeast1.firebasedatabase.app/events/'+event+'.json';
+  const url=database484_()+'/events/'+event+'.json';
   options.headers.Authorization='Bearer '+ScriptApp.getOAuthToken();
   options.followRedirects=false;
   options.muteHttpExceptions=true;
@@ -858,6 +870,7 @@ function numberEntry_(event,r,c){
   const id='online-'+r.id,name=r.name.toUpperCase();
   for(let attempt=0;attempt<3;attempt++){
     const {race:v,tag}=rosterRead_(event);
+    check(!v.planCPrimary47?.active&&!v.planCFreeze484,'Plan C handover. Roster locked.');
     check(!v.eventDate||!c.date||v.eventDate===c.date,'Check event date before syncing.');
     const drivers=v.drivers=v.drivers||{};
     const prior=drivers[id];
@@ -890,12 +903,14 @@ function numberEntry_(event,r,c){
   check(false,'Roster changed. Retry sync.');
 }
 function completeReview_(state,file,p,uid,lock){
+  check(!state.config.handoverClosed&&!state.emergencyIntent484,'Plan C handover. Review locked.');
   const r=state.entries.find(x=>x.id===p.id);
   check(r&&r.rev===p.rev&&r.status==='syncing'&&r.accountantApproved===true,'Refresh this registration.');
   lock.releaseLock();
   const num=numberEntry_(p.event,r,state.config);
   check(lock.tryLock(12000),'Roster saved. Retry sync to confirm.');
   const fresh=JSON.parse(file.getBlob().getDataAsString());
+  check(!fresh.config.handoverClosed&&!fresh.emergencyIntent484,'Plan C handover. Review locked.');
   const row=fresh.entries.find(x=>x.id===p.id);
   check(row&&row.rev===r.rev&&row.accountantApproved&&row.name===r.name,'Refresh the registration.');
   if(row.status!=='approved'){
@@ -925,4 +940,179 @@ function readMedia_(s,p){
     if(refs[key]&&(full||p.action==='view'&&p.part===(key==='banner'?'poster':'payment31')))
       s.config[key]=DriveApp.getFileById(refs[key]).getBlob().getDataAsString();
   }
+}
+
+// Plan B -> C. All calls run inside doPost's script lock after organiser authentication.
+function organiser484_(props){
+  return props.getProperty('ORGANISER_UID')||'cs3Papt9wmcoTCD92Vggf0xcvX02';
+}
+function database484_(){
+  const url=PropertiesService.getScriptProperties().getProperty('FIREBASE_DATABASE_URL')||
+    'https://bs-ara-v28-default-rtdb.asia-southeast1.firebasedatabase.app';
+  check(/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)?\.(?:firebasedatabase\.app|firebaseio\.com)$/.test(url),'Invalid Firebase configuration.');
+  return url;
+}
+function read484_(paths){
+  const requests=paths.map(path=>({url:database484_()+'/'+path+'.json',
+    headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},followRedirects:false,muteHttpExceptions:true}));
+  return UrlFetchApp.fetchAll(requests).map(r=>{
+    check(r.getResponseCode()===200,'Could not verify online handover state. Retry the same READY file.');
+    return JSON.parse(r.getContentText());
+  });
+}
+function policy484_(uid){
+  const [policy]=read484_(['.settings/rules']);
+  const rules=policy.rules;
+  const prefix="!root.child('events').child($eventId).child('planCFreeze484').exists() && (";
+  const active="root.child('events').child($eventId).child('planCPrimary47').child('active').val() != true";
+  const msg='Handover rules missing or changed. Check staging policy before continuing.';
+  check(rules?.events?.$eventId?.planCFreeze484?.['.validate']===false,msg);
+  for(const key of ['events','controlSessions','raceModes']){
+    const w=rules[key]?.$eventId?.['.write'];
+    check(typeof w==='string'&&w.includes("auth.uid == '"+uid+"'"),msg);
+  }
+  // Refuse additional unguarded grants, including permissions inherited from a parent.
+  function inspect(node){
+    for(const [key,value] of Object.entries(node)){
+      if(key==='.write'&&value!==false)check(typeof value==='string'&&value.startsWith(prefix)&&value.includes(active),msg);
+      if(value&&typeof value==='object')inspect(value);
+    }
+  }
+  inspect(rules);
+}
+function readRace484_(event){
+  const res=rosterRequest_(event,{headers:{'X-Firebase-ETag':'true'}});
+  const headers=res.getHeaders(),tag=headers[Object.keys(headers).find(k=>k.toLowerCase()==='etag')];
+  check(res.getResponseCode()===200&&tag,'Cannot verify event. Retry the same READY file.');
+  const race=JSON.parse(res.getContentText());
+  check(race&&race.drivers,'Missing race record.');
+  return {race,tag};
+}
+function putRace484_(event,current){
+  const res=rosterRequest_(event,{method:'put',contentType:'application/json',headers:{'If-Match':current.tag},payload:JSON.stringify(current.race)});
+  check(res.getResponseCode()===200,'Race changed or connection lost. Check state with the same READY file.');
+  return readRace484_(event);
+}
+function source484_(x){
+  const copy={};
+  for(const k of ['eventName','eventDate','venue','revision43','scoringFormat','cutoffs','gateTotals','penaltyRules','penaltyTimeUnit','dnfUnclearedGateMinutes','sorrCaBonusPoints','dnfRosterCount','results','penalties','drawOrders','drawLocks','drawFairness','groupRotationV28','raceResetId','lateEntries','firstDriverHistory','firstDriverCounts'])if(x[k]!=null)copy[k]=x[k];
+  copy.drivers=Object.fromEntries(Object.entries(x.drivers).map(([id,d])=>[id,{num:d.num,name:d.name}]));
+  if(x.registration?.mode==='team'){
+    const {size,members}=x.registration;
+    copy.registration={mode:'team',size,members:Object.fromEntries(Object.keys(copy.drivers).map(id=>[id,
+      Object.fromEntries(Object.entries(members?.[id]||{}).filter(([key,value])=>/^m[1-9]\d?$/.test(key)&&typeof value==='string'))
+    ]))};
+  }
+  return JSON.parse(JSON.stringify(copy));
+}
+function mac484_(secret,kind,body){
+  return Utilities.computeHmacSha256Signature(kind+'\n'+canonicalPlanC47_(body),secret,Utilities.Charset.UTF_8)
+    .map(b=>(b&255).toString(16).padStart(2,'0')).join('');
+}
+function verifyReady484_(p,key){
+  const r=p.ready?.body;
+  const hex=(value,n)=>typeof value==='string'&&value.length===n&&/^[a-f0-9]+$/.test(value);
+  check(hex(key,64),'Pair this laptop first.');
+  check(r&&r.format==='BSARA-PLAN-C-TAKEOVER-READY'&&r.schema===1&&r.eventId===p.event&&r.mode==='B'&&
+    hex(r.takeoverId,32)&&hex(r.sourceSnapshotHash,64)&&hex(r.payloadHash,64)&&
+    [r.mainResultCount,r.importedRunCount,r.phoneBackupCount,r.sourceRevision43,r.modeVersion].every(v=>Number.isSafeInteger(v)&&v>=0)&&
+    r.importedRunCount>=r.mainResultCount&&r.conflictCount===0&&r.allMarshalsStopped===true&&
+    r.mainBusy===false&&Array.isArray(r.pendingPaths)&&!r.pendingPaths.length&&Array.isArray(r.activeStages)&&!r.activeStages.length&&
+    Array.isArray(r.reservations)&&hex(p.ready.mac,64),'Invalid or incomplete laptop READY file.');
+  const expected=mac484_(key,'READY',r);
+  let difference=0;
+  for(let i=0;i<64;i++)difference|=expected.charCodeAt(i)^p.ready.mac.charCodeAt(i);
+  check(!difference,'READY file changed or wrong laptop pairing.');
+  return r;
+}
+function verifyRace484_(race,r){
+  check(!race.marshalFinishedAt&&!race.groupRotationV28?.finishedAt&&
+    String(race.raceResetId||'')===r.raceResetId&&Number(race.revision43||0)===r.sourceRevision43&&
+    planC47Sha256_(source484_(race))===r.sourceSnapshotHash,'Snapshot is stale. Export a fresh Main backup and review all phones again.');
+  const n=Object.values(race.results||{}).reduce((a,x)=>a+Object.values(x||{}).filter(Boolean).length,0);
+  check(n===r.mainResultCount,'Main result count changed.');
+}
+function verifyDesk484_(r,sessionHash){
+  const [mode,ctl,locks,sessions,inbox,sync,ops,registry,desk,rotation]=read484_(
+    ['raceModes','controlSessions','stageLocks','marshalSessions','marshalRecoveryInbox','marshalSyncStatus',
+     'raceOperations','marshalStageReservations','raceDesk','rotationRequests'].map(k=>k+'/'+r.eventId));
+  const values=x=>Object.values(x||{});
+  check(mode?.mode==='B'&&mode.version===r.modeVersion,'Verify Plan B and export a fresh backup.');
+  check(ctl?.activeSessionId&&planC47Sha256_(ctl.activeSessionId)===sessionHash&&!ctl.runActive&&!ctl.takeoverRequest,
+        'Active Main session changed or busy.');
+  check(!values(locks).length&&!values(sessions).some(x=>x?.activeLock),'Stop all timers and resolve stage locks first.');
+  check(!values(rotation).some(x=>x&&!['completed','approved','rejected','cancelled','resolved'].includes(x.status))&&
+    !values(inbox).some(box=>values(box).some(x=>['pending','open','conflict'].includes(x?.status)))&&
+    ![...values(ops?.review),...values(desk?.review)].some(x=>['pending','open','conflict'].includes(x?.status)),
+    'Resolve rotation requests and recovery conflicts in Main first.');
+  const covered=id=>r.reservations.find(x=>x.id===id);
+  for(const reg of [registry,desk?.registry])for(const [stage,v] of Object.entries(reg||{})){
+    if(!/^SS\d+$/.test(stage))continue;
+    const item=covered(v.reservationId);
+    check(item&&item.stage===stage&&String(v.epoch||'')===r.raceResetId,'Missing matching phone reservation for '+stage+'.');
+  }
+  for(const report of values(sync)){
+    check(!report.conflicts&&!values(report.review).length,'Resolve reported phone conflicts.');
+    if(report.pending)check(Number.isSafeInteger(report.pending)&&report.pending>0&&
+      covered(report.reservationId)?.pending>=report.pending,'Missing reported pending runs. Collect the latest phone files.');
+  }
+}
+function emergency484_(p,props,uid,file){
+  const secret=props.getProperty('PLAN_C_PAIRING_484'),r=verifyReady484_(p,secret);
+  const id=r.eventId,digest=planC47Sha256_(r),retry=p.action==='emergencyRetry';
+  const state=file?JSON.parse(file.getBlob().getDataAsString()):null;
+  const save=()=>{if(file)file.setContent(JSON.stringify(state))};
+  const matching=m=>m?.eventId===id&&m.takeoverId===r.takeoverId&&m.readyHash===digest;
+  const failed='Different or incomplete handover. Keep the original READY file and verify the event.';
+  policy484_(uid);
+  let current=readRace484_(id);
+  check(file||!['Online','Hybrid'].includes(current.race.entryChannel),'Registration records unavailable.');
+  if(state)check(!state.emergencyIntent484||state.emergencyIntent484===digest,failed);
+  if(!current.race.planCPrimary47?.active){
+    let freeze=current.race.planCFreeze484;
+    if(!freeze){
+      // A retry can recover a lost response, never initiate a new transfer without the Main session.
+      if(state?.emergencyIntent484){delete state.emergencyIntent484;save()}
+      check(!retry,'No transfer in progress. Reconnect Main and confirm this READY file there.');
+      check(!state?.config?.handoverClosed&&typeof p.session==='string'&&p.session&&p.confirmed===true,'Confirm in the active Main session.');
+      check(!(state?.entries||[]).some(x=>(!x.until||x.until>Date.now())&&x.status!=='approved'),'Resolve pending entries and holds before takeover.');
+      freeze={eventId:id,takeoverId:r.takeoverId,readyHash:digest,sessionHash:planC47Sha256_(p.session)};
+      verifyRace484_(current.race,r);
+      verifyDesk484_(r,freeze.sessionHash);
+      if(state){state.emergencyIntent484=digest;save()}
+      current.race.planCFreeze484=freeze;
+      current=putRace484_(id,current);
+    }
+    check(matching(current.race.planCFreeze484)&&!current.race.planCPrimary47?.active,failed);
+    // Recheck sibling paths only after the event barrier has frozen every client grant.
+    try{
+      verifyRace484_(current.race,r);
+      verifyDesk484_(r,freeze.sessionHash);
+    }catch(err){
+      // Only roll back our own uncommitted barrier, using the same ETag. Never clear a primary lock.
+      delete current.race.planCFreeze484;
+      const released=putRace484_(id,current);
+      check(!released.race.planCPrimary47?.active&&!released.race.planCFreeze484,failed);
+      if(state){delete state.emergencyIntent484;save()}
+      throw err;
+    }
+    delete current.race.planCFreeze484;
+    current.race.planCPrimary47={active:true,eventId:id,source:'Plan B emergency 4.8.4',takeoverId:r.takeoverId,
+      readyHash:digest,payloadHash:r.payloadHash,sourceSnapshotHash:r.sourceSnapshotHash,at:Date.now()};
+    current=putRace484_(id,current);
+  }
+  const m=current.race.planCPrimary47;
+  check(matching(m)&&m.active===true&&!current.race.planCFreeze484&&m.payloadHash===r.payloadHash&&
+    m.sourceSnapshotHash===r.sourceSnapshotHash&&Number.isSafeInteger(m.at),failed);
+  verifyRace484_(current.race,r);
+  if(state&&!state.emergencyCommitted484){
+    check(state.emergencyIntent484===digest,failed);
+    Object.assign(state.config,{open:false,gate:false,handoverClosed:true,handoverAt:m.at});
+    state.emergencyCommitted484={digest,uid,at:m.at};
+    delete state.emergencyIntent484;save();signalDesk_(props,id);
+  }
+  if(state)check(state.emergencyCommitted484.digest===digest,failed);
+  const body={format:'BSARA-PLAN-C-TAKEOVER-COMMITTED',schema:1,eventId:id,takeoverId:r.takeoverId,
+    readyHash:digest,payloadHash:r.payloadHash,committedAt:m.at};
+  return {body,mac:mac484_(secret,'COMMITTED',body)};
 }
