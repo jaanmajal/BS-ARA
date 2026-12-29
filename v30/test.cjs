@@ -26,6 +26,14 @@ const add=()=>ctx.window.BSARAImport(v,locked,config,()=>false);
 add();add();
 assert.equal(Object.keys(v.drivers).length,2);
 assert.equal(v.drivers['online-R2'].num,'102');
+// Seed the full QR verification audit before the approved roster sync is completed.
+const qrEntry=s.entries.find(r=>r.id===x.id);
+qrEntry.paymentReference='BANK-QR-TEST-102';
+qrEntry.paymentVerifiedAt=now;
+qrEntry.paymentVerifiedBy='organiser';
+qrEntry.paymentAmountCents=3000;
+qrEntry.paymentHistory=[{paymentId:'QR-'+x.id+'-'+now,amountCents:3000,method:'QR',status:'verified',
+  reference:qrEntry.paymentReference,recordedAt:now,recordedBy:'organiser'}];
 api('finish',{id:x.id,num:'102'},true);
 assert.equal(api('track',x).paid,true);
 assert(!/Edited|012345|private receipt|Walk in/.test(JSON.stringify(api('view'))));
