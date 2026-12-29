@@ -3,7 +3,7 @@
 Status: development branch only; no production deployment authorised.
 
 ## Release principles
-- Build from the complete 4.7.5 laptop package.
+- Build from the organiser-supplied complete 4.7.4 Full Laptop backup; retain the exact original station.sqlite and carry forward tested 4.8.x releases.
 - Keep Plan A, Plan B, emergency Plan B -> C takeover, existing scoring, race results, penalties, Marshal backups and TV routes compatible.
 - Never overwrite or recreate an existing station.sqlite. Use additive, tested migrations and verified backups.
 - Keep laptop local operations available without internet.
@@ -88,3 +88,24 @@ Status: development branch only; no production deployment authorised.
 - No merge, Firebase Rules publication, Apps Script deployment or production laptop replacement until staging tests and explicit user approval.
 - The actual router model is needed to finalize universal single-QR split-DNS configuration.
 - The live station.sqlite is not included in the source ZIP. Inspect its schema/integrity on a copy only; never replace the user's original database.
+
+
+## 4.8.3 — Laptop-native registration and payment settings
+- Create Event on this Laptop must capture registration format (Solo or Team), full entry fee and allowed payment method (Cash, QR, Both, Free).
+- Free is valid only with RM0.00. Paid methods require a positive full entry fee.
+- Store settings in registrationInfo47 and legacy registrationInfo fields for compatibility.
+- Laptop-owned Event Setup can edit fee/method before official draw confirmation. Lock these settings after official draw or Start Race.
+- Main-imported events retain Main Registration Centre as the fee/method authority. Plan C must not override Main settings locally.
+- New participants can be registered locally for laptop-created events without requiring an online import, subject to the existing draw/race safety rules.
+- Free registrations hide and do not require phone/WhatsApp; record zero received and create no payment transaction.
+- Paid registrations still require a valid phone/WhatsApp and exact full fee. Cash must be confirmed physically received; QR remains pending until independent bank verification.
+- Free late entries after Start Race remain subject to the existing Catch-up/Exhibition routing and active-group restrictions.
+- Return PAID immediately for full Cash and verified QR walk-ins; pending QR remains pending.
+
+### 4.8.3 verification
+- 40/40 Python regression tests passed.
+- 2/2 JavaScript regression tests passed.
+- All top-level JavaScript syntax checks and Python compilation passed.
+- Disposable local server smoke test passed: Free no-phone registration, local payment-settings update, paid no-phone rejection, and full Cash registration returning PAID.
+- Original station.sqlite is byte-identical to the 4.8.2 package and organiser 4.7.4 baseline; no schema migration required.
+- No production Main, Firebase Rules or Apps Script deployment performed.
