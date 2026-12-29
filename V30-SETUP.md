@@ -39,8 +39,9 @@ Do not deploy this branch directly to production without the staging checklist a
 ## Notification configuration (organiser + accountant)
 
 In the private Apps Script project's **Script Properties**, configure:
-- `ORGANISER_ALERT_EMAIL`: the organiser's real notification email. Do not use `bsreg@gmail.com`; that address is the accountant login only.
-- `ACCOUNTANT_ALERT_EMAIL`: the accountant's real notification email. Do not use `bsreg@gmail.com`; that address is the login only.
+- `ORGANISER_ALERT_EMAIL`: `jaanmajal@gmail.com`.
+- `ACCOUNTANT_ALERT_EMAIL`: `jaanmajal@gmail.com`.
+- `bsreg@gmail.com` is the accountant portal login only, not a notification address.
 
 The 9:00 PM Malaysia-time daily summary is sent to the organiser only. New-registration and roster-sync alerts are sent to the organiser and, while accountant access is enabled for that event, the accountant recipient. The accountant portal checks for new items every 60 seconds. The organiser Registration Centre checks for new items every 60 seconds while it is open; it does not interrupt an active form or overwrite the entry list.
 
