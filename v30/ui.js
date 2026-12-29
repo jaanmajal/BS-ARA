@@ -679,9 +679,13 @@ function start(root,event,control){
    if(!confirm('Close public online registration permanently for '+event+' and prepare the final laptop handover? Resolve all pending approvals first.'))return;
    const result=await api('handover');
    if(!result?.closed)throw Error('Main did not confirm final handover. Refresh and retry.');
-   if(returnedDesk){c=returnedDesk.c;rows=returnedDesk.rows;lastList={at:Date.now(),response:returnedDesk};returnedDesk=null;}
+   if(returnedDesk){
+     const closedDesk=returnedDesk;returnedDesk=null;c=closedDesk.c;rows=closedDesk.rows;
+     lastList={at:Date.now(),response:closedDesk};
+     renderDesk(closedDesk,'Online registration closed · final laptop package exported');
+   }
    downloadPlanC47(true,raceSnapshot);
-   return desk('Online registration closed · final laptop package exported');
+   return;
  }
  async function importPlanCReconciliation47(){
    control.assertAccess();
