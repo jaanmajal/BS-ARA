@@ -43,12 +43,13 @@ const arrived=api('checkin',x).arrived;now+=20;assert.equal(api('checkin',x).arr
 // Full-payment checks for Main cash and walk-in paths.
 const walkState={entries:[],version:1,serial:0,config:{pay:'Both',fee:30,size:1,max:20,manual:[]}};
 const walk=(action,p={})=>ctx.route(walkState,{action,...p},true,now,()=> 'private receipt link');
-assert.throws(()=>walk('walkStart',{name:'QR WALK',phone:'0123456789',method:'QR',present:true,received:true,members:[],manualCount:0}),/bank transaction reference/i);
-const qrWalk=walk('walkStart',{name:'QR WALK',phone:'0123456789',method:'QR',present:true,received:true,paymentReference:'BANK-QR-123',members:[],manualCount:0});
+const qrWalk=walk('walkStart',{name:'QR WALK',phone:'0123456789',method:'QR',present:true,received:true,members:[],manualCount:0});
 assert.equal(qrWalk.paid,false);
 assert.equal(qrWalk.paymentAmountCents,3000);
 assert.equal(qrWalk.paymentHistory[0].amountCents,3000);
 assert.equal(qrWalk.paymentHistory[0].status,'verified');
+assert.equal(qrWalk.paymentHistory[0].recordedBy,'organiser');
+assert.ok(qrWalk.paymentHistory[0].recordedAt);
 assert.throws(()=>walk('walkCancel',{id:qrWalk.id}),/Payment already recorded/i);
 const qrDone=walk('walkFinish',{id:qrWalk.id,num:'101'});
 assert.equal(qrDone.paid,true);
