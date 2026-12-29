@@ -59,7 +59,7 @@ async function post(url,body){
 async function request(op,r,initial=false){
   const session=token;
   const data=await post(window.BSARA_ENDPOINT,{action:'accountant',event:initial?new URLSearchParams(location.search).get('event'):events.value,op,idToken:token,watch:op==='events'&&!initial,since:version,bundle:initial||op!=='events',
-    id:r?.id,rev:r?.rev,verified:op==='approve'&&r?.method==='QR'});
+    id:r?.id,rev:r?.rev,verified:op==='approve'&&r?.method==='QR',reference:r?.reference||''});
   if(data.error){
     if(token===session && ['Event access denied','Accountant access denied. Sign in again.'].includes(data.error)){
       logout();notice.textContent=data.error==='Event access denied'?'Access closed for this event. Contact the organiser.':data.error;
@@ -147,6 +147,8 @@ function ask(r,op,label){
   $('commitAction').textContent=op==='sync'?'Retry sync':op==='cash'?'Confirm collection':op==='reject'?'Reject entry':'Confirm approval';
   $('commitAction').className=op==='reject'?'danger':'primary';
   pendingAction={r,op,event:events.value};
+  const refWrap=$('bankReferenceWrap'),ref=$('bankReference');
+  if(refWrap&&ref){const need=op==='approve'&&r.method==='QR';refWrap.hidden=!need;ref.required=need;ref.value='';}
   modal.showModal();
 }
 $('cancelAction').onclick=()=>{pendingAction=null;modal.close()};
@@ -155,6 +157,7 @@ $('commitAction').onclick=()=>{
   const task=pendingAction;pendingAction=null;modal.close();
   if(!task||busy||task.event!==events.value||!rows.includes(task.r))return;
   const {op,r}=task;
+  if(op==='approve'&&r.method==='QR'){const reference=$('bankReference')?.value.trim()||'';if(reference.length<3||reference.length>120){showNotice('Enter the bank transaction reference after independently verifying the full payment.');return;}r.reference=reference;}
   run(async active=>{
     let message=r.id+' · '+(['approve','sync'].includes(op)?'Review saved. Check the Sync tab.':
       op==='cash'?P.money(totals.unit)+' cash recorded.':'Rejected. Place released.');
