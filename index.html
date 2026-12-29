@@ -3632,7 +3632,8 @@ async function bs28Toggle(stage){
 }
 async function bs28CancelStage(stage){
  if(!bs28CanWrite())return bs28Show('Main Control must be online and own the organiser session.',true);
- if(bs28Plan()?.stages?.[stage]?.cancelled)return;
+ const current=bs28Plan(),isDraft=!data.groupRotationV28&&!!data.groupDrawDraftV28;
+ if(!current?.stages?.[stage]||current.stages[stage].cancelled)return;
  if(bs28StageHasHistory(data,stage))return bs28Show(stage+' cannot be cancelled because it has saved result or penalty history.',true);
  const liveLock=(await app.database().ref('stageLocks/'+activeEventId()+'/'+stage).once('value')).val();
  if(liveLock)return bs28Show(stage+' has an active marshal stage lock. STOP, CONFIRM and SAVE the run before cancelling.',true);
@@ -3641,61 +3642,38 @@ async function bs28CancelStage(stage){
  if(unresolved)return bs28Show(stage+' has a pending upload recovery. Resolve it in Main Control before cancelling.',true);
  const reason=prompt('Reason for cancelling '+stage+'? Cancellation is allowed only before any saved result or penalty history exists.');if(!reason?.trim())return;
  if(!confirm('FINAL CHECK: Cancel '+stage+'? It will be excluded from official scoring. This SS cannot be cancelled if any result or penalty history exists.'))return;
- try{const tx=await dbRef.transaction(ev=>{
-  const p=ev?.groupRotationV28;if(!p?.stages?.[stage]||p.stages[stage].cancelled||bs28StageHasHistory(ev,stage))return;
-  const v=JSON.parse(JSON.stringify(ev)),plan=v.groupRotationV28,preparation=plan.phase==='SETUP'&&!plan.enabled;
-  plan.stages[stage]={...plan.stages[stage],included:false,open:false,cancelled:true,reason:reason.trim(),updatedAt:Date.now()};
-  delete plan.stageOwners?.[stage];
-  for(const [group,assignedStage] of Object.entries(plan.preStartStages||{}))if(assignedStage===stage)delete plan.preStartStages[group];
-  if(!preparation){
-   for(const g of Object.values(plan.groups||{})){
-    if(g.currentStage===stage){g.lastStage=stage;g.currentStage=null;g.status=g.type==='CATCHUP'?'FINISHED':'CHOOSING'}
-    if(g.type==='CATCHUP')continue;
-    if(!g.currentStage){const required=bs28Core.includedStages(plan);const missing=required.some(s=>!g.completedStages?.[s]);const catchups=Object.values(plan.lateCatchup||{}).some(d=>Object.entries(d||{}).some(([s,t])=>t.groupId===g.id&&t.status!=='DONE'&&required.includes(s)));g.status=missing||catchups?'CHOOSING':'FINISHED'}
-   }
-  }else{
-   for(const g of Object.values(plan.groups||{}))if(g.type!=='CATCHUP')g.status='PREPARATION';
-  }
-  plan.revision=(plan.revision||0)+1;plan.audit=plan.audit||{};plan.audit['cancel-'+Date.now()]={action:'CANCEL_SS',stage,reason:reason.trim(),at:Date.now()};return v;
- },undefined,false);if(!tx.committed){const latest=(await dbRef.once('value')).val();if(bs28StageHasHistory(latest,stage))throw Error(stage+' now has saved result or penalty history. Cancellation was blocked.');throw Error('The event changed during cancellation. Refresh and review the stage.')}if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val());persist();render();bs28RenderMain();bs28Show(stage+' CANCELLED. No result or penalty history was deleted.')}catch(e){bs28Show('Cancel failed: '+e.message,true)}
-}
-async function bs28AddStage(){
- if(!bs28CanWrite())return bs28Show('Connect to Main Control first.',true);
- if(data.cutoffs.length>=20)return bs28Show('The existing scoring system supports a maximum of 20 SS.',true);
- if(!confirm('Add SS'+(data.cutoffs.length+1)+' from Section 3? It will appear in Group Rotation as CLOSED. Open it when the obstacle is ready; every group will need to complete it.'))return;
- try{const tx=await dbRef.transaction(ev=>{
-  if(!ev||!ev.groupRotationV28)return;const d=JSON.parse(JSON.stringify(ev)),p=d.groupRotationV28,cut=Array.isArray(d.cutoffs)?d.cutoffs:[];if(cut.length>=20)return;
-  const stage=bs28Core.ss(cut.length);cut.push(600000);d.cutoffs=cut;d.gateTotals=Array.isArray(d.gateTotals)?d.gateTotals:[];d.gateTotals.push(10);p.stages[stage]={included:true,open:false,cancelled:false};for(const g of Object.values(p.groups||{})){if(g.type!=='CATCHUP'&&g.status==='FINISHED'&&!g.currentStage)g.status='CHOOSING'}p.revision=(p.revision||0)+1;p.audit=p.audit||{};p.audit['add-'+Date.now()]={action:'ADD_SS',stage,at:Date.now()};return d;
- },undefined,false);if(!tx.committed)throw Error('Event was modified during the operation.');if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val());persist();render();bs28RenderMain();bs28Show('SS added from Section 3 and automatically included in Group Rotation as CLOSED. Set cutoff/gates, SAVE all change, then OPEN when ready.')}catch(e){bs28Show('Add stage failed: '+e.message,true)}
-}
-async function bs28RemoveLastStage(){
- const eventId=activeEventId(),canWrite=bs28CanWrite(),localOnly=!canWrite&&bs28CanRemoveEmptyEventLocally(data);
- if(!canWrite&&!localOnly)return bs28Show('Connect Main Control to Firebase and ensure it owns the organiser session before removing an SS. Offline removal is available only for a completely empty, unused new event.',true);
- const event=canWrite?((await dbRef.once('value')).val()||data):clone(data),index=bs28RawArray(event.cutoffs).length-1,stageName=bs28Core.ss(index);
- const reason=bs28LastStageRemovalReason(event);if(reason)return bs28Show(reason,true);
- if(canWrite){
-  const liveLock=(await app.database().ref('stageLocks/'+eventId+'/'+stageName).once('value')).val();if(liveLock)return bs28Show(stageName+' has an active marshal stage lock. Resolve the run before removing it.',true);
-  const inbox=(await app.database().ref('marshalRecoveryInbox/'+eventId).once('value')).val()||{};
-  const unresolved=Object.values(inbox).some(u=>Object.values(u||{}).some(t=>t?.status==='pending'&&Number(t.stageIndex)===index));
-  if(unresolved)return bs28Show(stageName+' has a pending marshal recovery upload. Resolve it before removing the SS.',true);
- }
- const wasCancelled=!!(event.groupRotationV28?.stages?.[stageName]?.cancelled||event.groupRotationV28?.stages?.[stageName]?.included===false);
- const message='Remove '+stageName+' permanently from Event ID '+eventId+'?'+(wasCancelled?' This SS is cancelled.':' This SS has never been opened, assigned or used.')+' No saved result or penalty history exists.'+(localOnly?' The removal will be saved locally and queued for Firebase sync.':' The SS count and gate setup will be reduced by one.');
- if(!confirm(message))return;
  try{
-  if(localOnly){
-   const updated=bs28BuildLastStageRemoval(event,index,stageName);if(!updated)throw Error(bs28LastStageRemovalReason(data)||'The event is no longer an empty, unused event. Refresh and review the last SS.');
-   const previousData=clone(data),previousPending=clone(pending),previousStage=stage;
-   data=normalizeData(updated);stage=Math.min(stage,index-1);localStorage.setItem('bs28-stage',String(Math.max(0,index-1)));persist();
-   const writes=[['cutoffs',data.cutoffs],['gateTotals',data.gateTotals],['groupRotationV28',data.groupRotationV28],['drawOrders/'+index,null],['drawLocks/'+index,null]];
-   let queueOk=true;for(const [path,value] of writes)if(!enqueue(path,value,eventId))queueOk=false;
-   if(!queueOk){pending=previousPending;savePendingQueue();data=normalizeData(previousData);stage=previousStage;localStorage.setItem('bs28-stage',String(stage));persist();render();bs28RenderMain();return bs28Show('Could not save the offline sync queue. The SS removal was rolled back. Export a backup and reconnect before trying again.',true)}
-   render();bs28RenderMain();setMsg('SS removal saved locally for Event ID '+eventId+'. Reconnect Main Control to Firebase to sync the change before starting the race.');bs28Show(stageName+' removed from the empty new event. The change is queued and will sync when Firebase reconnects.');return;
-  }
-  const tx=await dbRef.transaction(current=>bs28BuildLastStageRemoval(current,index,stageName)??undefined,undefined,false);
-  if(!tx.committed){const latest=(await dbRef.once('value')).val()||data;throw Error(bs28LastStageRemovalReason(latest)||'The event changed during removal. Refresh and check the last SS before trying again.')}
-  if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val());stage=Math.min(stage,index-1);localStorage.setItem('bs28-stage',String(Math.max(0,index-1)));persist();render();bs28RenderMain();bs28Show(stageName+' removed successfully. Other SS, groups and historical records were preserved.');
- }catch(e){bs28Show('Remove SS failed: '+e.message,true)}
+  const tx=await dbRef.transaction(event=>{
+   const key=event?.groupRotationV28?'groupRotationV28':event?.groupDrawDraftV28?'groupDrawDraftV28':'';
+   if(!key)return;
+   const p=event[key];
+   if(!p?.stages?.[stage]||p.stages[stage].cancelled||bs28StageHasHistory(event,stage))return;
+   const v=JSON.parse(JSON.stringify(event)),plan=v[key],preparation=plan.phase==='SETUP'&&!plan.enabled;
+   plan.stages[stage]={...plan.stages[stage],included:false,open:false,cancelled:true,reason:reason.trim(),updatedAt:Date.now()};
+   delete plan.stageOwners?.[stage];
+   for(const [group,assignedStage] of Object.entries(plan.preStartStages||{}))if(assignedStage===stage)delete plan.preStartStages[group];
+   if(!preparation){
+    for(const g of Object.values(plan.groups||{})){
+     if(g.currentStage===stage){g.lastStage=stage;g.currentStage=null;g.status=g.type==='CATCHUP'?'FINISHED':'CHOOSING'}
+     if(g.type==='CATCHUP')continue;
+     if(!g.currentStage){
+      const required=bs28Core.includedStages(plan),missing=required.some(ss=>!g.completedStages?.[ss]);
+      const catchups=Object.values(plan.lateCatchup||{}).some(d=>Object.entries(d||{}).some(([ss,t])=>t.groupId===g.id&&t.status!=='DONE'&&required.includes(ss)));
+      g.status=missing||catchups?'CHOOSING':'FINISHED';
+     }
+    }
+   }else if(plan.groups){
+    for(const g of Object.values(plan.groups))if(g.type!=='CATCHUP')g.status='PREPARATION';
+   }
+   plan.revision=(plan.revision||0)+1;plan.audit=plan.audit||{};
+   plan.audit['cancel-'+Date.now()]={action:'CANCEL_SS',stage,reason:reason.trim(),at:Date.now()};
+   return {...v,[key]:plan};
+  },undefined,false);
+  if(!tx.committed)throw Error('Stage or race history changed. Refresh and retry.');
+  if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val);
+  bs28PreviewSignature='';bs28RenderMain();
+  bs28Show(stage+' cancelled. It is excluded from the official score; saved history was not deleted.');
+ }catch(e){bs28Show('Could not cancel '+stage+': '+e.message,true)}
 }
 async function bs28SetStartOrderMode(value){
  const mode=String(value||'');
