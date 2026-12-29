@@ -78,6 +78,9 @@ function apply(root,auth,p,now=Date.now()){
  }
  if(p.action==='mode'){
   check(admin&&['A','B'].includes(p.mode)&&p.version===state.version,'Refresh Main before changing mode');
+  check(!(state.mode==='B'&&p.mode==='A'),'Plan B is permanent for this event. A new event is required to use Plan A.');
+  if(p.mode===state.mode)return {state,unchanged:true};
+  check(state.mode==='A'&&p.mode==='B','Only the one-way Plan A to Plan B transition is allowed.');
   check(!ctl.runActive,'Main timer is active. Finish and save the run first.');
   check(!Object.keys(locks).length,'Stage locked: '+Object.keys(locks).join(', ')+'. Check Emergency Marshal Recovery.');
   check(!list().length,'SS reserved: '+list().map(([ss])=>ss).join(', ')+'. Sync all assigned drivers first.');
