@@ -11,7 +11,7 @@ const endpoint=()=>{
 };
 const ready=()=>window.BSARA_OPERATIONS_ENABLED===true&&!!endpoint();
 const pilot=()=>window.BSARA_OPERATIONS_PILOT===true&&host.activeEventId()==='PLANB-TEST';
-let event='',sub=null,watch=null,watchUid='',watchApp=null,state={mode:'A',version:0},loaded=false,retryAt=0;
+let event='',sub=null,watch=null,watchUid='',watchApp=null,state={mode:'A',version:0},loaded=false,retryAt=0,serviceVerified=false,serviceChecking=false,serviceCheckedAt=0;
 const el=(tag,text,parent)=>{const n=document.createElement(tag);n.textContent=text;parent?.append(n);return n};
 const panel=el('section','');panel.id='raceOperations';panel.className='card';
 panel.setAttribute('aria-label','Race operation mode');
@@ -34,7 +34,7 @@ async function request(action,body={}){
  if(!host.online||!navigator.onLine||!host.connectedToServer||!user||host.dbRef?.key!==id||(!phone&&!host.controlSessionOwner))
   throw Error('Connect the correct event first.');
  const isPilot=pilot();
- if(!isPilot&&(!ready()||!loaded||event!==id))
+ if(!isPilot&&(!ready()||!serviceVerified||!loaded||event!==id))
   throw Error('Trusted Plan A / Plan B service is not deployed or the event mode is not verified. Do not start Smart Sync.');
  const valid=()=>host.connectedToServer&&host.activeEventId()===id&&host.auth?.currentUser?.uid===user.uid&&
   host.dbRef?.key===id&&(phone?host.marshalSessionId===sessionId:host.controlSessionOwner&&host.controlSessionId===sessionId);
@@ -56,12 +56,36 @@ async function request(action,body={}){
  if(!valid())throw Error('Session changed. Refresh and verify the assignment.');
  return out;
 }
-const modeB=()=>event===host.activeEventId()&&loaded&&host.connectedToServer&&state.mode==='B'&&(ready()||pilot());
+async function verifyService(id,user){
+ if(pilot())return true;
+ if(!ready())return false;
+ if(serviceChecking)return serviceVerified;
+ if(serviceVerified&&Date.now()-serviceCheckedAt<30000)return true;
+ serviceChecking=true;serviceVerified=false;paint();
+ try{
+  const token=await user.getIdToken();
+  const response=await fetch(endpoint(),{
+   method:'POST',mode:'cors',cache:'no-store',credentials:'omit',
+   headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+   body:JSON.stringify({action:'health',event:id})
+  });
+  const out=await response.json().catch(()=>null);
+  if(!response.ok||!out?.ok||out.service!=='BS-ARA-RACE-OPERATIONS'||out.event!==id||out.eventExists!==true||out.version!==1)
+   throw Error(out?.error||'Trusted operations service is not ready for this event.');
+  serviceVerified=true;serviceCheckedAt=Date.now();info.textContent='';
+  return true;
+ }catch(e){
+  serviceVerified=false;serviceCheckedAt=0;
+  info.textContent='Trusted operations service unavailable: '+e.message;
+  return false;
+ }finally{serviceChecking=false;paint()}
+}
+const modeB=()=>event===host.activeEventId()&&loaded&&host.connectedToServer&&state.mode==='B'&&(pilot()||ready()&&serviceVerified);
 function paint(){
  if($('pilotControls'))$('pilotControls').hidden=!pilot();
  if($('pilotVerify'))$('pilotVerify').hidden=!pilot();
  const sameEvent=event===host.activeEventId(),modeVerified=!!(loaded&&sameEvent&&host.connectedToServer);
- const serviceReady=ready()||pilot();
+ const serviceReady=pilot()||ready()&&serviceVerified;
  if(!serviceReady){
   panel.hidden=phone&&!pilot();
   title.textContent=state.mode==='B'?'PLAN B / SMART SYNC · UNVERIFIED':'PLAN A / ONLINE';
@@ -90,7 +114,7 @@ function observe(){
  const id=host.activeEventId(),user=host.auth?.currentUser,uid=user?.uid||'';
  if(event!==id||watch&&(watchApp!==host.app||watchUid!==uid)){
   if(watch)watch.off('value',sub);
-  event=id;watch=null;sub=null;watchUid='';watchApp=null;loaded=false;retryAt=0;
+  event=id;watch=null;sub=null;watchUid='';watchApp=null;loaded=false;retryAt=0;serviceVerified=false;serviceCheckedAt=0;
   details.replaceChildren();info.textContent='';
   if(!phone&&releases)releases.replaceChildren();
   state=JSON.parse(localStorage.getItem(cache(id))||'null')||{mode:'A',version:0};
@@ -100,8 +124,9 @@ function observe(){
   watch=ref;watchUid=uid;watchApp=host.app;
   sub=ref.on('value',snap=>{
    if(id!==host.activeEventId()||host.auth?.currentUser?.uid!==uid)return;
-   state=snap.val()||{mode:'A',version:0};loaded=true;retryAt=0;
+   state=snap.val()||{mode:'A',version:0};loaded=true;retryAt=0;serviceVerified=pilot();
    localStorage.setItem(cache(id),JSON.stringify(state));paint();
+   if(!pilot())verifyService(id,user).then(ok=>{if(!ok)paint()});
    if(phone)host.outboxStatus().catch(console.warn);
   },()=>{
    loaded=false;
