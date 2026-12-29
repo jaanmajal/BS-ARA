@@ -3006,12 +3006,17 @@ function rememberMain(id){
    }
  }catch(e){setMsg('Automatic reconnect unavailable. Sign in again after refresh.',true)}
 }
-function forgetMain(){
+function clearResumeMain(){
  try{
    sessionStorage.removeItem(resumeKey);
+   if(MainDevice.trusted())localStorage.removeItem(resumeKey);
+ }catch{}
+}
+function forgetMain(){
+ try{
+   clearResumeMain();
    if(MainDevice.trusted()){
      MainDevice.remember(false);
-     localStorage.removeItem(resumeKey);
      MainDevice.save('','','').catch(()=>setMsg('Device storage unavailable.',true));
    }
  }catch{}
@@ -3123,7 +3128,8 @@ async function resumeMain(){
 $('connect').onclick=async()=>{
  if(connectingMain||online)return;
  if(!await MainDevice.ready)return alert('Main is already open. Close the other tab and reload.');
- mainBusy(true);forgetMain();
+ mainBusy(true);
+ if($('keepMain').checked)clearResumeMain();else forgetMain();
  try{await signInMain()}finally{mainBusy(false)}
 };
 window.addEventListener('online',resumeMain);
