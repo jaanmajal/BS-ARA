@@ -4,6 +4,8 @@ const {initializeApp}=require('firebase-admin/app');
 const {getAuth}=require('firebase-admin/auth');
 const {getDatabase}=require('firebase-admin/database');
 const handle=require('./handler.cjs');
+if(!/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.firebasedatabase\.app$/i.test(process.env.BSARA_DATABASE_URL||''))throw new Error('BSARA_DATABASE_URL is missing or invalid.');
+if(!/^[A-Za-z0-9_-]{10,128}$/.test(process.env.BSARA_ORGANISER_UID||''))throw new Error('BSARA_ORGANISER_UID is missing or invalid.');
 initializeApp({databaseURL:process.env.BSARA_DATABASE_URL});
 exports.raceOperations=onRequest({region:'asia-southeast1',cors:['https://jaanmajal.github.io']},async(req,res)=>{
  res.set('Cache-Control','no-store');
