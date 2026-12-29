@@ -35,7 +35,7 @@ const rules=JSON.parse(fs.readFileSync('firebase_rules_v28.json','utf8')).rules;
 const modeRule=rules.raceModes?.$eventId;
 assert.ok(modeRule,'Firebase rules define raceModes');
 assert.match(modeRule['.read'],/auth\.token\.firebase\.sign_in_provider == 'anonymous'/);
-assert.match(modeRule['.write'],/auth\.uid == 'REPLACE_WITH_ORGANIZER_UID'/);
+assert.match(modeRule['.write'],/auth\.uid == 'cs3Papt9wmcoTCD92Vggf0xcvX02'/);
 assert.match(modeRule['.write'],/data\.child\('mode'\)\.val\(\) != 'B'/);
 assert.match(modeRule['.write'],/newData\.child\('mode'\)\.val\(\) == 'B'/);
 const ui=fs.readFileSync('mobile/race-operations.js','utf8');
