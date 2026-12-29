@@ -280,6 +280,17 @@ function route(s,p,admin,now,upload){
     const holds=list.filter(live).filter(r=>r.status==='held');
     check(!holds.length,'Wait for or release '+holds.length+' unfinished online reservations before final handover.');
     c.open=false;c.gate=false;c.handoverClosed=true;c.handoverAt=now;
+    // Persist a read-only handover marker on the live Firebase race record.
+    // If the response was lost after Firebase committed, retrying is safe.
+    if(race.planCPrimary47?.active){
+      check(race.planCPrimary47.eventId===p.event,'A different Plan C handover marker already exists.');
+    }else{
+      race.planCPrimary47={active:true,eventId:p.event,at:now,source:'BS-ARA Plan C 4.7'};
+      race.revision43=Number(race.revision43||0)+1;
+      const locked=rosterRequest_(p.event,{method:'put',contentType:'application/json',
+        headers:{'If-Match':liveRoster.tag},payload:JSON.stringify(race)});
+      check(locked.getResponseCode()===200,'Could not lock Main race control. Registration remains open; refresh and retry handover.');
+    }
     c.handoverRaceRevision=Number(race.revision43||0);
     c.handoverSnapshotTag=String(liveRoster.tag||'');
     c.handoverSnapshotId=Utilities.getUuid().replace(/-/g,'');
