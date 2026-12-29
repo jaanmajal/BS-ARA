@@ -18,11 +18,13 @@ on:
       - tests/operations.cjs
       - tests/one-way-mode.cjs
       - tests/one-way-mode-rules.cjs
+      - v30/**
       - .github/workflows/plan-c-main-sync.yml
   workflow_dispatch:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,10 +32,23 @@ jobs:
           node-version: 22
       - name: Check JavaScript syntax
         run: |
+          node --check mobile/race-operations.js
           node --check mobile/spark-engine.js
           node --check operations/engine.cjs
-          node --check mobile/race-operations.js
-      - name: Test Plan C operations and one-way mode
+          node --check v30/ui.js
+          node --check v30/review.js
+          node --check v30/accounting.js
+          cp v30/Code.gs /tmp/Code.js
+          node --check /tmp/Code.js
+      - name: Test Plan C payment, review, notification and draw lifecycle
+        run: |
+          node v30/test.cjs
+          node v30/review.test.cjs
+          node v30/accounting.test.cjs
+          node v30/alerts.test.cjs
+          node v30/group-draw.test.cjs
+          node v30/plan-c-export.test.cjs
+      - name: Test Plan C race operations and Plan B one-way mode
         run: |
           node tests/operations.cjs
           node tests/one-way-mode.cjs
