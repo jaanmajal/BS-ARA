@@ -3505,8 +3505,8 @@ function bs28RenderMain(){
      return '<div class="bs28-stage"><b>GROUP '+bs28Clean(g)+'</b><label>Select group leader<select class="bs28-leader-select" data-group="'+bs28Clean(g)+'" '+(!bs28CanWrite()||bs28GroupCountSaving?'disabled':'')+'><option value="">Select a driver...</option>'+(selected?'<option value="">Clear this leader</option>':'')+options+'</select></label>'+(selected?'<small>SELECTED LEADER · #'+bs28Clean(driver.num||'?')+' '+bs28Clean(driver.name||selected)+'</small>':'<small>Choose a different leader for every group. Leaders remain editable until official draw confirmation.</small>')+'</div>';
     }).join('');
    const context=JSON.stringify([activeEventId(),plan.audit?.init?.at]);
-   if(context!==bs28ManualContext){bs28ManualDraft={};bs28ManualContext=context;}
-   bs28ManualDraft=Object.fromEntries(groupIds.map(g=>[g,(bs28ManualDraft[g]||[]).filter(id=>Object.hasOwn(data.drivers||{},id))]));
+   if(context!==bs28ManualContext){bs28ManualDraft=JSON.parse(JSON.stringify(plan.manualDraftGroups||{}));bs28ManualContext=context;}
+   bs28ManualDraft=Object.fromEntries(groupIds.map(g=>[g,(bs28ManualDraft[g]||[]).filter(id=>Object.hasOwn(data.drivers||{},id)&&String(leaders[g]||'')!==String(id))]));
    const manualSignature=JSON.stringify([groupSignature,bs28ManualDraft]);
    if(manualSignature!==bs28ManualSignature){
     const assigned=new Set([...Object.values(leaders).filter(Boolean).map(String),...Object.values(bs28ManualDraft).flat()]);
@@ -3559,7 +3559,7 @@ function bs28RenderMain(){
    const leaderId=String(group.leaderId||leaders[g]||''),leader=data.drivers[leaderId]||{};
    const stateHint=group.currentStage&&done===total?' · VERIFYING FINAL STAGE RELEASE':group.status==='CHOOSING'?' · READY FOR MARSHAL SS SELECTION':'';
    return `<div class="bs28-group"><b>GROUP ${bs28Clean(g)} · ${bs28Clean(group.status||'WAITING')}</b>${assignmentMode!=='manual'&&leaderId?`<div><small>LEADER · #${bs28Clean(leader.num||'?')} ${bs28Clean(leader.name||leaderId)}</small></div>`:''}<div>Current: ${current} · ${group.currentStage?done+'/'+total+' saved':'Choose next SS'}${stateHint} · Completed: ${completed.join(', ')||'None'}</div>${outstanding.length?`<small>CATCH-UP REQUIRED: ${bs28Clean(outstanding.join(', '))}</small>`:''}<div><small>${memberIds.map(id=>'#'+bs28Clean(data.drivers[id]?.num||'?')+' '+bs28Clean(data.drivers[id]?.name||id)).join(' / ')}</small></div></div>`;
- }).join(''):mode==='SETUP'&&preparedKeys.length?Object.entries(prepared).map(([g,members])=>{
+ }).join(''):mode==='PREPARATION'&&preparedKeys.length?Object.entries(prepared).map(([g,members])=>{
   const leaderId=String(leaders[g]||''),leader=data.drivers[leaderId]||{};
   const start=plan.preStartStages?.[g]||'NOT ASSIGNED';
   return '<div class="bs28-group"><b>GROUP '+bs28Clean(g)+' · PREPARATION</b><div><strong>LEADER · #'+bs28Clean(leader.num||'?')+' '+bs28Clean(leader.name||leaderId)+'</strong></div><div>STARTING SS · '+bs28Clean(start)+' · CLOSED</div><div>'+members.map(id=>'#'+bs28Clean(data.drivers[id]?.num||'?')+' '+bs28Clean(data.drivers[id]?.name||id)).join(' / ')+'</div></div>';
@@ -3717,6 +3717,29 @@ async function bs28SetAssignmentMode(value){
   bs28Show(mode==='manual'?'Manual assignment selected. Assign every remaining driver to a group; leaders are already fixed.':'Random / even distribution selected. Confirm the official draw when ready.');
  }catch(e){bs28Show('Could not save the assignment method: '+e.message,true);bs28RenderMain()}
 }
+async function bs28SaveManualDraft(){
+ const plan=bs28Plan();
+ if(!plan||plan.phase!=='SETUP'||plan.drawStatus==='OFFICIAL'||bs28AssignmentModeForPlan(plan)!=='manual')return bs28Show('Manual assignment draft is locked.',true);
+ const groups=bs28GroupIdsForPlan(plan,registrationDriversSorted().map(([id])=>id)),leaders=plan.leaderSelections||{};
+ const draft=Object.fromEntries(groups.map(g=>[g,(bs28ManualDraft[g]||[]).map(String)]));
+ const assigned=[...Object.values(leaders).filter(Boolean).map(String),...Object.values(draft).flat()];
+ if(new Set(assigned).size!==assigned.length||assigned.some(id=>!Object.hasOwn(data.drivers||{},id))||Object.keys(draft).some(g=>!groups.includes(g)))
+  return bs28Show('Manual draft contains a duplicate or unregistered driver. Correct it before continuing.',true);
+ try{
+  const tx=await dbRef.transaction(event=>{
+   const old=event?.groupDrawDraftV28;
+   if(!event||!old||old.phase!=='SETUP'||old.drawStatus==='OFFICIAL'||old.assignmentMode!=='manual')return;
+   if(JSON.stringify(old.leaderSelections||{})!==JSON.stringify(leaders))return;
+   const v=JSON.parse(JSON.stringify(old));v.manualDraftGroups=draft;
+   v.revision=(v.revision||0)+1;v.audit=v.audit||{};
+   v.audit['manual-draft-'+Date.now()]={action:'SAVE_MANUAL_GROUP_DRAFT',assigned:assigned.length,at:Date.now()};
+   return {...event,groupDrawDraftV28:v};
+  },undefined,false);
+  if(!tx.committed)throw Error('Group leaders or draft changed. Refresh and try again.');
+  if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val());
+  bs28ManualSignature='';bs28RenderMain();
+ }catch(e){bs28Show('Manual assignment draft was not saved: '+e.message,true);bs28RenderMain()}
+}
 async function bs28SaveManualGroups(){
  if(bs28GroupCountSaving)return bs28Show('Wait for the group count update to finish before saving the official draw.',true);
  if(!bs28CanWrite())return bs28Show('Connect as the active Main Control device before saving the official draw.',true);
@@ -3769,7 +3792,8 @@ async function bs28SetGroupCount(value){
    if(!old||old.phase!=='SETUP'||old.enabled||old.drawStatus==='OFFICIAL'||Object.values(old.leaderSelections||{}).some(Boolean))return;
    const v=JSON.parse(JSON.stringify(old));v.setupGroupCount=n;v.setupGroupIds=groupIds;v.leaderSelections={};
    v.revision=(v.revision||0)+1;v.audit=v.audit||{};
-   v.audit['group-count-'+Date.now()]={action:'SET_GROUP_COUNT',groupCount:n,at:Date.now()};return v;
+   v.manualDraftGroups={};
+  v.audit['group-count-'+Date.now()]={action:'SET_GROUP_COUNT',groupCount:n,at:Date.now()};return v;
   },undefined,false);
   if(!tx.committed)throw Error('Group draw draft changed. Refresh and try again.');
   if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val);
@@ -3797,7 +3821,10 @@ async function bs28SetGroupLeader(groupId,driverId){
    if(!groups.includes(groupId))return;
    if(id&&Object.entries(saved).some(([g,value])=>g!==groupId&&String(value)===id))return;
    if(id)saved[groupId]=id;else delete saved[groupId];
-   v.leaderSelections=saved;v.revision=(v.revision||0)+1;v.audit=v.audit||{};
+   v.leaderSelections=saved;
+   v.manualDraftGroups=v.manualDraftGroups||{};
+   if(id)for(const group of Object.keys(v.manualDraftGroups))v.manualDraftGroups[group]=(v.manualDraftGroups[group]||[]).filter(driver=>String(driver)!==id);
+   v.revision=(v.revision||0)+1;v.audit=v.audit||{};
    const now=Date.now();v.audit['leader-'+groupId+'-'+now]={action:id?'SET_GROUP_LEADER':'CLEAR_GROUP_LEADER',groupId,driverId:id||null,at:now};
    return {...event,groupDrawDraftV28:v};
   },undefined,false);
@@ -4110,7 +4137,7 @@ const bs28PanelEl=$('bs28Panel');if(bs28PanelEl){
   if(e.target.id==='bs28AssignmentMode'){await bs28SetAssignmentMode(e.target.value);return}
   if(e.target.matches('.bs28-driver-picker')){
    const group=e.target.dataset.group,id=e.target.value;
-   if(bs28CanWrite()&&bs28ManualDraft[group]&&Object.hasOwn(data.drivers||{},id)&&!Object.values(bs28ManualDraft).flat().includes(id))bs28ManualDraft[group].push(id);
+   if(bs28CanWrite()&&bs28ManualDraft[group]&&Object.hasOwn(data.drivers||{},id)&&!Object.values(bs28ManualDraft).flat().includes(id)){bs28ManualDraft[group].push(id);await bs28SaveManualDraft();}
    bs28RenderMain();return;
   }
   if(e.target.id==='bs28StartOrderMode'){await bs28SetStartOrderMode(e.target.value);return}
@@ -4127,7 +4154,7 @@ const bs28PanelEl=$('bs28Panel');if(bs28PanelEl){
     if(next<0||next>=members.length)return;
     [members[index],members[next]]=[members[next],members[index]];
    }
-   bs28RenderMain();return;
+   await bs28SaveManualDraft();bs28RenderMain();return;
   }
   try{if(act==='init')await bs28Initialize();else if(act==='toggle')await bs28Toggle(ss);else if(act==='cancel')await bs28CancelStage(ss);else if(act==='divide')await bs28DivideGroups();else if(act==='save-manual')await bs28SaveManualGroups();else if(act==='start')await bs28StartRace();else if(act==='late')await bs28RegisterLate();else if(act==='catchup')await bs28ScheduleCatchup(target.dataset.driver,ss);else if(act==='pulse')await bs28Pulse()}catch(err){bs28Show('V28 action failed: '+err.message,true)}
  });
