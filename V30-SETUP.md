@@ -35,3 +35,13 @@ The Main Control source in this branch adds repeatable registration export, a fi
 Final handover is only for Plan C primary operation before Main group draw or race activity. Emergency Plan B → C takeover remains a separate recovery workflow. The final handover snapshot is retained for re-export if the browser loses the first download response.
 
 Do not deploy this branch directly to production without the staging checklist and Firebase Rules validation.
+
+## Notification configuration (organiser + accountant)
+
+In the private Apps Script project's **Script Properties**, configure:
+- `ORGANISER_ALERT_EMAIL`: the organiser's real notification email. Do not use `bsreg@gmail.com`; that address is the accountant login only.
+- `ACCOUNTANT_ALERT_EMAIL`: the accountant's real notification email. Do not use `bsreg@gmail.com`; that address is the login only.
+
+The 9:00 PM Malaysia-time daily summary is sent to the organiser only. New-registration and roster-sync alerts are sent to the organiser and, while accountant access is enabled for that event, the accountant recipient. The accountant portal checks for new items every 60 seconds. The organiser Registration Centre checks for new items every 60 seconds while it is open; it does not interrupt an active form or overwrite the entry list.
+
+After configuring the Script Properties, run `checkReviewEmail()` once from the Apps Script editor to verify the notification recipients and quota. Then run `installRegistrationNotificationTrigger()` once and approve the time-trigger permission. It creates one one-minute trigger for `registrationNotifications()`; the function sends the daily summary at 9:00 PM Asia/Kuching and queues event alerts without placing email or Firebase calls in the registration submission path.
