@@ -588,6 +588,7 @@ function reviewEntry_(s,p,now,uid){
     return {type,data:Utilities.base64Encode(f.getBlob().getBytes())};
   }
   if(p.op==='cash'){
+    check(p.cashReceived===true,'Confirm that the full cash entry fee was physically received.');
     check(r.method==='Cash' && r.status==='approved' && !r.paid,'Refresh payment status.');
     r.paid=true;r.cashReceivedAt=now;r.cashReceivedBy=uid;r.paymentAmountCents=Math.round(Number(s.config.fee||0)*100);r.paymentHistory=Array.isArray(r.paymentHistory)?r.paymentHistory:[];r.paymentHistory.push({paymentId:'CASH-'+r.id+'-'+now,amountCents:r.paymentAmountCents,method:'Cash',status:'received',recordedAt:now,recordedBy:uid,note:'Full cash payment confirmed.'});r.rev=(r.rev||0)+1;
   }else{
