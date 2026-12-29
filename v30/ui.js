@@ -621,12 +621,13 @@ function start(root,event,control){
      throw Error('Export to Plan C before Main group draw or race activity. Use laptop for the official draw.');
    // Whitelist event/setup data only. Never export Main device, marshal-session,
    // director-review, authentication or private control fields to the laptop.
+   const activeDrivers=Object.fromEntries(Object.entries(raw.drivers||{}).filter(([driverId])=>!raw.withdrawn43?.[driverId]));
    const source={
      eventId:event,eventName:String(raw.eventName||c.name||''),eventDate:String(raw.eventDate||c.date||''),
      venue:String(raw.venue||c.venue||''),banner:String(raw.banner||c.banner||''),
      registration:{mode:raw.registration?.mode|| (Number(c.size)>1?'team':'solo'),
-       size:Number(raw.registration?.size||c.size||1),members:structuredClone(raw.registration?.members||{})},
-     drivers:structuredClone(raw.drivers),scoringFormat:raw.scoringFormat,
+       size:Number(raw.registration?.size||c.size||1),members:Object.fromEntries(Object.entries(raw.registration?.members||{}).filter(([driverId])=>Object.hasOwn(activeDrivers,driverId)))},
+     drivers:activeDrivers,scoringFormat:raw.scoringFormat,
      cutoffs:structuredClone(raw.cutoffs||[]),gateTotals:structuredClone(raw.gateTotals||[]),
      penaltyRules:structuredClone(raw.penaltyRules||[]),dnfUnclearedGateMinutes:raw.dnfUnclearedGateMinutes,
      penaltyTimeUnit:raw.penaltyTimeUnit,sorrCaBonusPoints:raw.sorrCaBonusPoints,
