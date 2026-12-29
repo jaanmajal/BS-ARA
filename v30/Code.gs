@@ -133,7 +133,7 @@ function doPost(e){
     }
     const previous=p.action==='submit'&&state.entries.find(r=>r.id===p.id);
     const before=previous&&previous.status;
-    const result=route(state,p,admin,Date.now(),upload,release=>{
+    const result=p.action==='reverifyQR485'?reverifyQR485_(state,p,admin,props):route(state,p,admin,Date.now(),upload,release=>{
       // Checkpoint under the same script lock before the conditional Firebase write.
       file.setContent(release?JSON.stringify({...JSON.parse(raw),release485:release}):raw);
     });
@@ -177,7 +177,7 @@ function doPost(e){
       if(p.action==='submit')lock.releaseLock();
       if(!['reserve','checkin'].includes(p.action))signalDesk_(props,p.event);
     }
-    if(admin&&p.returnDesk&&['editSettings','finish','paid','decline','revise','toggle','walkFinish','absentFinish','handover','reconcile'].includes(p.action)){
+    if(admin&&p.returnDesk&&['editSettings','finish','paid','reverifyQR485','decline','revise','toggle','walkFinish','absentFinish','handover','reconcile'].includes(p.action)){
       const desk=route(state,{action:'desk',part:'list'},true,Date.now());
       const {banner,qrPhoto,manual,...summary}=desk.c;
       desk.c=summary;desk.summaryOnly=true;desk.reviewEnabled=reviewEvents_(props).includes(p.event);
@@ -280,7 +280,8 @@ function route(s,p,admin,now,upload,checkpoint){
   if(a==='view'&&c.posterRevision&&p.posterRevision!==c.posterRevision)p.bannerVersion=null;
   // End registration settings v312.
   if(a==='desk' && admin && p.part==='list'){
-    const rows=list.filter(live).map(r=>({...own(r),receipt:r.receipt}));
+    const rows=list.filter(live).map(r=>({...own(r),receipt:r.receipt,
+      ...(legacyQR485_(r,c)?{needsQRReview:true}:{})}));
     return {c,rows,paired485:!!s.paired485,walkInEnabled:!c.handoverClosed,manualAtPublish:(c.manual||[]).length,noShows:s.noShows||[]};
   }
   if(['absentStart','absentCancel','absentFinish'].includes(a)){
@@ -1232,12 +1233,51 @@ function pullRegistration485_(p,props,s){
   const header={schema:1,event,nonce:p.request.nonce,sha256:planC47Sha256_(payload)};
   return {payload,header,mac:mac484_(pairing485_(props),'REGISTRATION-RESPONSE-485',header)};
 }
-function registration485_(s,race,event,now,final){
-  const c=s.config,plan=race.groupRotationV28||{},fee=fullFeeCents_(c),size=Number(c.size||1);
+function legacyQR485_(r,c){
+  const empty=v=>v==null||(Array.isArray(v)&&v.length===0);
+  return !c.handoverClosed&&['QR','Both'].includes(c.pay)&&r.status==='approved'&&!r.walkIn&&
+    r.method==='QR'&&r.paid===true&&!!r.receipt&&!!r.num&&Number.isSafeInteger(r.rev)&&
+    r.paymentAmountCents==null&&r.paymentVerifiedAt==null&&r.paymentVerifiedBy==null&&
+    !r.cashReceivedAt&&!r.cashReceivedBy&&empty(r.paymentHistory)&&empty(r.offlinePayments);
+}
+// Save a present-day check of an existing bank credit under the registration lock.
+function reverifyQR485_(s,p,admin,props){
+  check(admin,'Organiser only');
+  const uid=owner485_(p,props),c=s.config;
+  const matches=s.entries.filter(r=>r.id===p.id),r=matches[0];
+  check(matches.length===1&&legacyQR485_(r,c)&&r.rev===p.rev&&String(r.num)===p.num&&
+    (!r.until||r.until>Date.now()),'Entry changed or already verified. Refresh the registration centre.');
+  const amountCents=fullFeeCents_(c);
+  check(p.receiptReviewed===true&&p.bankVerified===true&&p.amountCents===amountCents,
+    'Review the original receipt and confirm the full amount credited in your bank.');
+  const {race}=rosterRead_(p.event);
+  check(!race.planCFreeze484&&!race.planCPrimary47?.active&&!race.planCPrimary47?.takeoverId,
+    'Main is locked for handover.');
+  beforeRace485_(race);
+  const active=Object.entries(race.drivers||{}).filter(([id,d])=>!race.withdrawn43?.[id]&&String(d.num)===p.num);
+  const norm=v=>String(v||'').trim().toUpperCase(),expected='online-'+r.id;
+  check(active.length===1&&norm(active[0][1].name)===norm(r.name)&&
+    (active[0][0]===expected||(!race.drivers[expected]&&!active[0][0].startsWith('online-'))),
+    'Refresh Main. Check the registered name and race number before verifying.');
+  const now=Date.now();
+  appendPaymentRecord_(r,{paymentId:'QR-REVIEW-'+r.id+'-'+now,method:'QR',status:'verified',
+    amountCents,recordedAt:now,recordedBy:'organiser',note:'Original receipt matched to an existing bank credit. No new collection.'});
+  r.paymentAmountCents=amountCents;r.paymentVerifiedAt=now;r.paymentVerifiedBy='organiser';
+  r.rev++;
+  s.reviewLog=s.reviewLog||[];
+  s.reviewLog.push({uid,at:now,id:r.id,rev:r.rev,op:'reverifyQR',amountCents});
+  return {saved:true};
+}
+function beforeRace485_(race){
+  const plan=race.groupRotationV28||{};
   const recorded=tree=>Object.values(tree||{}).some(stages=>Object.values(stages||{}).some(Boolean));
   check(!race.raceStarted46&&!race.marshalFinishedAt&&!plan.enabled&&!plan.finishedAt&&!plan.scoringFormatLockedAt&&
     plan.drawStatus!=='OFFICIAL'&&(!plan.phase||plan.phase==='SETUP')&&!Object.values(race.drawLocks||{}).some(Boolean)&&
     !recorded(race.results)&&!recorded(race.penalties),'Main has started a draw or race. Use emergency recovery for a running event.');
+}
+function registration485_(s,race,event,now,final){
+  const c=s.config,fee=fullFeeCents_(c),size=Number(c.size||1);
+  beforeRace485_(race);
   check(['Free','QR','Cash','Both'].includes(c.pay)&&Number.isInteger(size)&&size>=1&&size<=99&&
     size===(race.registration?.mode==='team'?Number(race.registration.size):1),'Check the Main fee and solo/team settings.');
   check(Array.isArray(race.cutoffs)&&race.cutoffs.length&&race.cutoffs.every(x=>Number.isSafeInteger(x)&&x>0)&&
@@ -1291,6 +1331,7 @@ function registration485_(s,race,event,now,final){
     const verifiedAt=Number(method==='QR'?row?.paymentVerifiedAt:row?.cashReceivedAt)||0;
     const verifiedBy=String((method==='QR'?row?.paymentVerifiedBy:row?.cashReceivedBy)||'');
     if(row)check((c.pay==='Both'?['Cash','QR']:[c.pay]).includes(method),'Invalid payment method for #'+number+'.');
+    if(paid&&legacyQR485_(row,c))check(false,'In Main, open Registration Centre and choose Re-verify QR payment for #'+number+'. Check your bank first.');
     if(paid)check(['QR','Cash'].includes(method)&&Number(row.paymentAmountCents)===fee&&verifiedAt>0&&verifiedBy,
       'Verify full payment and audit for #'+number+' in Main before syncing.');
     registrations.push({driverId:d,registrationId:row?.id||null,raceNumber:number,name,phone:String(row?.phone||''),

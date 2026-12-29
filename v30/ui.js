@@ -71,7 +71,7 @@ function start(root,event,control){
  const money=x=>'RM'+Number(x).toFixed(2);
  const fee=()=>c.pay==='Free'?'Free':money(c.fee)+' per '+(c.size>1?'team':'driver');
  const status=r=>r.status==='walkSync'?'Walk-in · Sync incomplete':r.status==='removing'?'No-show sync in progress':r.status==='held'?'Form started · Not submitted':r.status==='approved'?'Approved · #'+r.num:r.status==='revise'?'Corrections requested':r.status==='syncing'?'Approval in progress':'Awaiting review';
- const payment=r=>r.status==='walkSync'?'Payment recorded on completion · Do not collect twice':r.method==='Free'?'Free entry':r.paid?'Paid · '+money(c.fee):r.method==='Cash'?'Cash due · '+money(c.fee):'Receipt under review';
+ const payment=r=>r.needsQRReview?'QR marked paid · Bank verification needed':r.status==='walkSync'?'Payment recorded on completion · Do not collect twice':r.method==='Free'?'Free entry':r.paid?'Paid · '+money(c.fee):r.method==='Cash'?'Cash due · '+money(c.fee):'Receipt under review';
  let stopRules,clock,deskQuery='',deskFilter='all',deskPoll,organiserAlertPending=false;
  const dateTime=t=>new Date(t).toLocaleString('en-MY',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
  const unit=()=>c.size>1?'team':'driver';
@@ -785,6 +785,15 @@ function start(root,event,control){
    const pendingCount=rows.filter(needsReview).length;
    control?.reviewCount?.(pendingCount);
    const confirmed=rows.filter(r=>r.status==='approved');
+   const qrReviews=confirmed.filter(r=>r.needsQRReview);
+   function qrReview(r){
+     if(!r.needsQRReview||demo||!control?.identity485)return '';
+     return '<details><summary>Re-verify QR payment</summary>'+
+       '<p>Match the original receipt to a separate incoming '+money(c.fee)+' credit in your bank for #'+esc(r.num)+'. Do not collect again.</p>'+
+       '<label>Amount credited (RM)<input data-qr-amount type="number" inputmode="decimal" min="0.01" step="0.01" autocomplete="off" required></label>'+
+       '<label><input type="checkbox" data-qr-checked> I checked the receipt and confirmed this credit in the bank account for #'+esc(r.num)+'.</label>'+
+       button('reverifyQR485:'+r.id,'Save verification',true)+'</details>';
+   }
    if(scope)summaries31.set(scope,{event,at:lastList.at,pending:pendingCount,approved:confirmed.length});
    let walk='';
    if(!demo&&response.walkInEnabled&&control.canRemove()){
@@ -806,7 +815,8 @@ function start(root,event,control){
    const entries=rows.filter(r=>r.status!=='held').sort((a,b)=>Number(needsReview(b))-Number(needsReview(a)));
    screen('<small class="eyebrow">'+esc(c.name)+'</small><h1>Registration centre</h1>'+(message?'<p role="status" class="flag">'+esc(message)+'</p>':'')+
    '<section id="organiserAlerts" class="cardBox" role="status" aria-live="polite">Live status · '+pendingCount+' pending review · '+rows.filter(r=>['syncing','walkSync'].includes(r.status)).length+' awaiting sync. Auto-check every 60 seconds.</section>'+
-   '<div class="stats">'+metric('Pending review',pendingCount)+metric('Approved',confirmed.length)+metric('Checked in',confirmed.filter(r=>r.arrived).length)+metric('Received',money(confirmed.filter(r=>r.paid).length*c.fee))+'</div><small>Online + walk-ins · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
+   '<div class="stats">'+metric('Pending review',pendingCount)+metric('Approved',confirmed.length)+metric('Checked in',confirmed.filter(r=>r.arrived).length)+metric('Received',money(confirmed.filter(r=>r.paid&&!r.needsQRReview).length*c.fee))+'</div><small>Online + walk-ins · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
+   (qrReviews.length?'<p class="warn">Excluded from Received until checked · '+qrReviews.map(r=>'#'+esc(r.num)).join(', ')+'. Open each entry below and choose Re-verify QR payment before syncing.</p>':'')+
    (demo?'':'<div class="cardBox"><div class="space"><b>Capacity</b><span>'+esc(c.max||'No custom limit')+' '+(c.size>1?'teams':'drivers')+'</span></div>'+button('editSettings','Edit settings')+'</div>')+
    '<div class="'+(walk?'grid':'')+'">'+walk+button('desk','Refresh')+(demo?'':(c.handoverClosed?button('exportFinal','Download final laptop package'):button('exportLaptop','Export update for Plan C')+button('finalHandover','Close online registration & export final')))+'</div><details><summary>Registration controls & sharing</summary><small>Format & fee locked · '+esc(title())+' · '+fee()+'</small>'+(c.handoverClosed?'<p class="flag">ONLINE REGISTRATION CLOSED · LAPTOP IS EVENT-DAY AUTHORITY</p>':button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+(demo?'':button('share','Share registration')+button('check','Share check-in')))+'<div id="share"></div></details>'+
    (demo||!control?.identity485?'':'<section class="cardBox"><h2>Plan C · Online sync</h2>'+
@@ -820,7 +830,7 @@ function start(root,event,control){
    entries.map(r=>'<section class="entryRow"><small>'+esc(r.id)+(r.walkIn&&r.status==='approved'?' · Walk-in':'')+' · '+status(r)+'</small><h2>'+esc(r.name||'Registration')+'</h2>'+
    (r.name?'<p>'+[r.phone,...(r.members||[])].filter(Boolean).map(esc).join(' · ')+'</p><p class="warn">'+payment(r)+'</p>':'')+
    (r.receipt&&safeUrl(r.receipt)?'<a href="'+safeUrl(r.receipt)+'" target="_blank" rel="noreferrer">Review receipt in Drive ↗</a>':'')+
-   groupField(r)+(r.status==='pending'?button('approve:'+r.id,r.method==='QR'?'Verify payment & approve':'Approve entry',true)+button('revise:'+r.id,'Request correction')+button('decline:'+r.id,'Decline and release slot'):'')+
+   qrReview(r)+groupField(r)+(r.status==='pending'?button('approve:'+r.id,r.method==='QR'?'Verify payment & approve':'Approve entry',true)+button('revise:'+r.id,'Request correction')+button('decline:'+r.id,'Decline and release slot'):'')+
    (r.status==='walkSync'?button('retryWalk:'+r.id,'Retry walk-in sync',true):'')+
    (r.status==='syncing'?button('resume:'+r.id,r.accountantApproved?'Accountant approved · Sync to roster':'Retry roster sync',true):'')+
    (r.status==='approved'&&r.method==='Cash'&&!r.paid?button('paid:'+r.id,'Record cash received'):'')+
@@ -925,6 +935,18 @@ function start(root,event,control){
          const url=share(action==='check');
          query('#share').innerHTML='<a target="_blank" rel="noopener" href="'+esc(url)+'">'+esc(url)+'</a><canvas></canvas><a id="download" download="BS-ARA-'+action+'.png">Save QR</a><a class="btn" href="https://wa.me/?text='+encodeURIComponent(c.name+' · '+(action==='check'?'Check-in':'Registration')+' '+url)+'" target="_blank" rel="noreferrer">Share to WhatsApp</a>';
          drawQR(url);return;
+       }
+       case 'reverifyQR485':{
+         if(!r?.needsQRReview||!control?.identity485||demo)throw Error('Refresh the registration centre in Main.');
+         const card=b.closest('.entryRow'),field=card.querySelector('[data-qr-amount]');
+         const amountCents=Math.round(field.valueAsNumber*100);
+         if(!field.reportValidity())return;
+         if(!/^\d+(?:\.\d{1,2})?$/.test(field.value)||amountCents!==Math.round(c.fee*100))
+           throw Error('Only the full '+money(c.fee)+' credit can be verified. Leave this entry unchanged if the amount differs.');
+         if(!card.querySelector('[data-qr-checked]').checked)throw Error('Check the receipt and bank credit first, then tick the box.');
+         if(!confirm('Save verification of the existing '+money(c.fee)+' credit for #'+r.num+' · '+r.name+'? No new payment will be collected.'))return;
+         await api('reverifyQR485',{...await control.identity485(),id,rev:r.rev,num:String(r.num),amountCents,receiptReviewed:true,bankVerified:true});
+         return desk('QR verification saved for #'+r.num+'. No new payment collected.');
        }
        case 'enable485':case 'disable485':{
          const enable=action==='enable485';
