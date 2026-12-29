@@ -143,7 +143,7 @@ const one={name:'Race guide.pdf',data:Buffer.from('%PDF-1.4\nsample\n%%EOF').toS
 const two={name:'Revised.pdf',data:Buffer.from('%PDF-1.7\nrevision\n%%EOF').toString('base64')};
 const docCall=(args={})=>call('',{event:'pdf-test',action:'view',part:'eventPdf',...args});
 const setDoc=(eventPdf,revision,extras={})=>docCall({...admin,action:'editSettings',manualCount:0,revision,changes:{eventPdf},...extras});
-const publish={...admin,action:'publish',config:{...config,pay:'Free',size:1,max:50,minutes:30,eventPdf:one}};
+const publish={...admin,action:'publish',config:{...config,pay:'Free',fee:0,size:1,max:50,minutes:30,eventPdf:one}};
 assert.ok(docCall({...publish,key:''}).error);assert.equal(docs.size,0);
 assert.ok(docCall(publish).result);
 assert.deepEqual(docCall({fileId:'picture'}).result,one);
