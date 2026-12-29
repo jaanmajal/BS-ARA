@@ -3406,6 +3406,8 @@ function bs28CommitOfficialDraw_(plan,prepared,leaders,mode,now,drawId){
  plan.preparedGroups=JSON.parse(JSON.stringify(prepared));
  plan.groups=bs28PreparationGroupRecords(prepared,leaders);
  plan.groupCount=Object.keys(prepared).length;
+ const included=Object.keys(plan.stages||{}).filter(stage=>plan.stages[stage].included&&!plan.stages[stage].cancelled);
+ plan.preStartStages=Object.fromEntries(Object.keys(prepared).map((group,index)=>included[index]?[group,included[index]]:null).filter(Boolean));
  plan.stageOwners={};plan.orders={};
  plan.enabled=false;plan.phase='SETUP';plan.drawStatus='OFFICIAL';
  plan.officialDrawAt=now;plan.officialDrawId=drawId;plan.assignmentMode=mode;
@@ -3523,7 +3525,7 @@ function bs28RenderMain(){
      groupIds.map(g=>{
       const selected=String(leaders[g]||''),driver=data.drivers[selected]||{};
       const options=driverRows.filter(([id])=>!used.has(String(id))||String(id)===selected).map(([id,d])=>`<option value="${bs28Clean(id)}" ${String(id)===selected?'selected':''}>#${bs28Clean(d.num||'?')} - ${bs28Clean(d.name||id)}</option>`).join('');
-      return `<div class="bs28-stage"><b>GROUP ${bs28Clean(g)}</b><label>Select group leader<select class="bs28-leader-select" data-group="${bs28Clean(g)}" ${!bs28CanWrite()||bs28GroupCountSaving?'disabled':''}><option value="">Select a driver...</option>${options}</select></label>${selected?`<small>SELECTED LEADER · #${bs28Clean(driver.num||'?')} ${bs28Clean(driver.name||selected)} · EDITABLE UNTIL OFFICIAL DRAW</small>`:'<small>Choose a different leader for every group. Leaders remain editable until official draw confirmation.</small>'}</div>`;
+      return `<div class="bs28-stage"><b>GROUP ${bs28Clean(g)}</b><label>Select group leader<select class="bs28-leader-select" data-group="${bs28Clean(g)}" ${!bs28CanWrite()||bs28GroupCountSaving?'disabled':''}><option value="">Select a driver...</option>${selected?'<option value="">Clear this leader</option>':''}${options}</select></label>${selected?`<small>SELECTED LEADER · #${bs28Clean(driver.num||'?')} ${bs28Clean(driver.name||selected)} · EDITABLE UNTIL OFFICIAL DRAW</small>`:'<small>Choose a different leader for every group. Leaders remain editable until official draw confirmation.</small>'}</div>`;
      }).join('');
     bs28LeaderSignature=leaderSignature;
    }
@@ -4107,7 +4109,7 @@ const bs28PanelEl=$('bs28Panel');if(bs28PanelEl){
    bs28RenderMain();return;
   }
   if(e.target.id==='bs28StartOrderMode'){await bs28SetStartOrderMode(e.target.value);return}
-  if(e.target.matches('.bs28-leader-select')){const select=e.target;if(!select.value)return;select.disabled=true;await bs28SetGroupLeader(select.dataset.group,select.value);return}
+  if(e.target.matches('.bs28-leader-select')){const select=e.target;select.disabled=true;await bs28SetGroupLeader(select.dataset.group,select.value);return}
  });
  bs28PanelEl.addEventListener('click',async e=>{
   const target=e.target.closest('[data-v28-action]');if(!target)return;const act=target.dataset.v28Action,ss=target.dataset.stage;
