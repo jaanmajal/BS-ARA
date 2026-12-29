@@ -46,5 +46,5 @@ const main=fs.readFileSync('index.html','utf8');
 const marshal=fs.readFileSync('marshal.html','utf8');
 assert.match(main,/mobile\/spark-engine\.js\?v=director46/);
 assert.match(marshal,/mobile\/spark-engine\.js\?v=director46/);
-assert.match(fs.readFileSync('marshal-sw.js','utf8'),/CACHE_NAME=CACHE_PREFIX\\+'v21\\.7'/);
+assert.match(fs.readFileSync('marshal-sw.js','utf8'),/CACHE_NAME=CACHE_PREFIX\+'v21\.7'/);
 console.log('PASS: server + client engines enforce one-way Plan B; repeats are idempotent; Firebase rule and Main/Marshal UI/cache are aligned.');
