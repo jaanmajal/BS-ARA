@@ -90,7 +90,7 @@ function start(root,event,control){
    root.parentElement.scrollTop=0;if(!control)window.scrollTo(0,0);
  }
  async function api(action,args={}){
-   if(control&&!demo)control.assertAccess();
+   if(control&&!demo&&!['handover','handoverExport'].includes(action))control.assertAccess();
    const p={event,action,...args};if(key){p.key=key;p.returnDesk=true}
    if(demo)return window.demoAPI(p);
    if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(window.BSARA_ENDPOINT))throw Error('Online registration is not connected. Configure v30/config.js first.');
@@ -114,7 +114,7 @@ function start(root,event,control){
      reading=null;delete root.dataset.reading;
    }
    if(control&&!demo){
-     if(action!=='handover')control.assertAccess();
+     if(!['handover','handoverExport'].includes(action))control.assertAccess();
      if(!root.isConnected||root.parentElement?.open===false)throw Error('Registration centre closed.');
      if(['Check organiser key','Organiser only','Organiser key required'].includes(out.error)){
        if(scope)summaries31.delete(scope);control.rememberKey('');key='';login();
@@ -663,19 +663,21 @@ function start(root,event,control){
  }
  async function exportPlanCUpdate47(){await desk();downloadPlanC47(false)}
  async function finalHandoverPlanC47(){
-   control.assertAccess();
    if(c.handoverClosed){
      const saved=await api('handoverExport');
      if(!saved?.closed||!saved.snapshot)throw Error('Saved final handover snapshot is unavailable. Contact the organiser before retrying.');
+     c=saved.c||c;
      downloadPlanC47(true,saved.snapshot);
      return;
    }
+   control.assertAccess();
    const raceSnapshot=structuredClone(control.exportRaceSnapshot47());
    if(raceSnapshot.groupRotationV28?.enabled||Object.values(raceSnapshot.results||{}).some(v=>Object.keys(v||{}).length)||Object.values(raceSnapshot.penalties||{}).some(v=>Object.keys(v||{}).length))
      throw Error('Main group draw or race activity has started. Use Plan C emergency takeover instead.');
    if(!confirm('Close public online registration permanently for '+event+' and prepare the final laptop handover? Resolve all pending approvals first.'))return;
    const result=await api('handover');
    if(!result?.closed)throw Error('Main did not confirm final handover. Refresh and retry.');
+   if(returnedDesk){c=returnedDesk.c;rows=returnedDesk.rows;lastList={at:Date.now(),response:returnedDesk};returnedDesk=null;}
    downloadPlanC47(true,raceSnapshot);
    return desk('Online registration closed · final laptop package exported');
  }
