@@ -664,22 +664,20 @@ function start(root,event,control){
  async function exportPlanCUpdate47(){await desk();downloadPlanC47(false)}
  async function finalHandoverPlanC47(){
    control.assertAccess();
+   if(c.handoverClosed){
+     const saved=await api('handoverExport');
+     if(!saved?.closed||!saved.snapshot)throw Error('Saved final handover snapshot is unavailable. Contact the organiser before retrying.');
+     downloadPlanC47(true,saved.snapshot);
+     return;
+   }
    const raceSnapshot=structuredClone(control.exportRaceSnapshot47());
-   if(raceSnapshot.groupRotationV28?.enabled||Object.values(raceSnapshot.results||{}).some(v=>Object.keys(v||{}).length))
-     throw Error('Main group draw or race activity has started. Use Plan C emergency takeover instead of final pre-race handover.');
-   if(!c.handoverClosed){
-     if(!confirm('Close public online registration permanently for '+event+' and prepare the final laptop handover? Resolve all pending approvals first.'))return;
-     const result=await api('handover');
-     if(!result?.closed)throw Error('Main did not confirm final handover. Refresh and check registration status.');
-   }
+   if(raceSnapshot.groupRotationV28?.enabled||Object.values(raceSnapshot.results||{}).some(v=>Object.keys(v||{}).length)||Object.values(raceSnapshot.penalties||{}).some(v=>Object.keys(v||{}).length))
+     throw Error('Main group draw or race activity has started. Use Plan C emergency takeover instead.');
+   if(!confirm('Close public online registration permanently for '+event+' and prepare the final laptop handover? Resolve all pending approvals first.'))return;
    const result=await api('handover');
-   if(!result?.closed)throw Error('Main did not confirm final handover.');
-   if(result.desk){
-     c=result.desk.c;rows=result.desk.rows;lastList={at:Date.now(),response:result.desk};
-     renderDesk(result.desk,'Online registration closed · final laptop package ready');
-   }
+   if(!result?.closed)throw Error('Main did not confirm final handover. Refresh and retry.');
    downloadPlanC47(true,raceSnapshot);
-   return;
+   return desk('Online registration closed · final laptop package exported');
  }
  async function importPlanCReconciliation47(){
    control.assertAccess();
