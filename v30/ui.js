@@ -519,29 +519,18 @@ function start(root,event,control){
    if(!control.canRemove())throw Error('Walk-ins close before group setup or race activity.');
    if(c.max&&rows.length+control.snapshot().manual.length>=c.max)throw Error('All places taken or held. Check the roster before collecting payment.');
    const methods=(c.pay==='Both'?['Cash','QR']:[c.pay]).map(m=>[m,m==='QR'?'QR transfer':m]);
-   const qrReference=(c.pay==='QR'||c.pay==='Both')?
-     '<div id="walkQrReferenceWrap" hidden><label>Bank transaction reference<input name="paymentReference" type="text" maxlength="120" autocomplete="off"></label></div>':'';
    screen('<h1>Register walk-in</h1><p>'+esc(c.name)+' · '+fee()+'</p><form>'+
      field('name',c.size>1?'Team name':'Driver name','','required maxlength="80"')+
      field('phone','WhatsApp number','','type="tel" required maxlength="20"')+
      (c.size>1?Array.from({length:c.size},(_,i)=>field('member','Member '+(i+1),'','required maxlength="80"')).join(''):'')+
      select('method','Payment method',methods,methods[0][0])+
      (c.pay==='Free'?'':box('received','I confirm the full '+money(c.fee)+' entry fee was received. For QR, I independently verified the bank transaction.',false))+
-     qrReference+
      box('present','Present at the venue · Check in now',false)+
-     '<small>For QR, enter the bank reference after checking the full incoming transaction. A screenshot alone is not proof of payment.</small>'+
+     '<small>For QR, check the incoming bank payment before confirming the full fee.</small>'+
      '<small>Check the roster first. For an existing entry, use its payment and check-in controls.</small>'+
      button('walkSave','Register & check in',true)+button('backDesk','Back to dashboard')+'</form>');
    query('form').onsubmit=e=>e.preventDefault();
-   const updatePaymentMethod=()=>{
-     const method=query('[name=method]')?.value,received=query('[name=received]');
-     if(received)received.checked=false;
-     const wrap=query('#walkQrReferenceWrap'),reference=query('[name=paymentReference]');
-     if(wrap)wrap.hidden=method!=='QR';
-     if(reference){reference.required=method==='QR';if(method!=='QR')reference.value=''}
-   };
-   query('[name=method]').onchange=updatePaymentMethod;
-   updatePaymentMethod();
+   query('[name=method]').onchange=()=>{const received=query('[name=received]');if(received)received.checked=false};
  }
  async function syncWalkIn(item){
    let num;
@@ -919,17 +908,14 @@ function start(root,event,control){
        case 'walkSave':{
          const f=query('form');if(!f.reportValidity())return;
          const d=new FormData(f),name=capitalName(d.get('name')).trim(),method=d.get('method');
-         const paymentReference=String(d.get('paymentReference')||'').trim();
          if(!d.has('present')||(method!=='Free'&&!d.has('received')))throw Error('Verify attendance and full payment before registering.');
-         if(method==='QR'&&(paymentReference.length<3||paymentReference.length>120))throw Error('Enter the bank transaction reference.');
-         if(method!=='QR'&&paymentReference)throw Error('Bank reference is only used for QR payments.');
          const snap=control.snapshot();
          if(!control.canRemove())throw Error('Walk-ins are closed after group setup or race activity.');
-         const paymentNote=method==='QR'?'the full QR transfer was independently verified in the bank (reference '+paymentReference+')':
+         const paymentNote=method==='QR'?'the full QR transfer was checked in the bank and received':
            method==='Cash'?'the full '+money(c.fee)+' cash fee was physically received':'this Free entry has zero amount received';
          if(!confirm('Register '+name+' and check in? Confirm that '+paymentNote+'.'))return;
          const item=await api('walkStart',{name,phone:d.get('phone'),members:d.getAll('member').map(capitalName),method,
-           present:true,received:d.has('received'),paymentReference,manualCount:snap.manual.length});
+           present:true,received:d.has('received'),manualCount:snap.manual.length});
          b.disabled=true;
          return syncWalkIn(item);
        }
