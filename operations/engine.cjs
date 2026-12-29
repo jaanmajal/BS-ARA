@@ -1,10 +1,12 @@
 'use strict';
-// One trusted transaction owns mode, reservations, official results and recovery.
+// Trusted server implementation kept in lockstep with mobile/spark-engine.js.
+// Only conflict IDs are server-derived; all race decisions are shared.
 const {randomUUID,createHash}=require('node:crypto');
 global.BS28=require('../bs28-core.js');
 require('../bs28-scoring.js');
 require('../mobile/marshal-replay.js');
 require('../mobile/marshal-reservations.js');
+(function(global){
 const C=global.BS28,R=global.BSARA_MARSHAL_RESERVATIONS,Q=global.BSARA_REPLAY;
 function check(ok,message){if(!ok)throw new Error(message)}
 function key(v){
@@ -57,6 +59,10 @@ function apply(root,auth,p,now=Date.now()){
  const blocked=stage=>Object.values(queue).some(x=>x.status==='open'&&(!stage||x.stage===stage));
  const valid=(u,s)=>s&&access?.enabled&&access.token&&sessions[u]?.enabled&&sessions[u].token===access.token&&sessions[u].marshalSessionId===s&&!retired[u]&&(!e.marshalFinishedAt||now<e.marshalFinishedAt+86400000);
  const note=(action,info={})=>{(ops.log??={})[randomUUID()]={action,uid,at:now,epoch,...info}};
+ // Plan A writes the stage lock first. Its session pointer can survive
+ // a stage reset or a disconnect between the two cleanup transactions.
+ const sessionBusy=u=>!!sessions[u]?.activeLock &&
+  (state.mode!=='B'||Object.values(locks).some(l=>l?.authUid===u));
  const held=reg[reg._users?.[uid]];
  if(admin){
   check(ctl?.activeSessionId&&ctl.activeSessionId===p.session,'Active Main session required');
@@ -67,14 +73,32 @@ function apply(root,auth,p,now=Date.now()){
  if(p.action==='status'){
   if(!admin)return {state,held:held?.sessionId===p.session?held:null,retired:!!retired[uid],closed:Object.values(archive).filter(v=>v.authUid===uid&&v.sessionId===p.session).map(v=>v.reservationId)};
   return {state,locks,visits:list().map(([ss,v])=>({ss,...v,remaining:remaining(v),name:sessions[v.authUid]?.marshalName||v.authUid})),
-   devices:Object.entries(sessions).filter(([u,s])=>valid(u,s.marshalSessionId)&&!reg._users?.[u]&&!s.activeLock).map(([uid,s])=>({uid,name:s.marshalName||uid,session:s.marshalSessionId})),
+   devices:Object.entries(sessions).filter(([u,s])=>valid(u,s.marshalSessionId)&&!reg._users?.[u]&&!sessionBusy(u)).map(([uid,s])=>({uid,name:s.marshalName||uid,session:s.marshalSessionId})),
    review:Object.entries(queue).filter(([,x])=>x.status==='open').map(([key,x])=>({key,...x}))};
  }
  if(p.action==='mode'){
   check(admin&&['A','B'].includes(p.mode)&&p.version===state.version,'Refresh Main before changing mode');
-  check(!ctl.runActive&&!list().length&&!Object.keys(locks).length&&!Object.values(sessions).some(s=>s.activeLock)&&!blocked(),'Active timer, reservation or conflict');
+  check(!ctl.runActive,'Main timer is active. Finish and save the run first.');
+  check(!Object.keys(locks).length,'Stage locked: '+Object.keys(locks).join(', ')+'. Check Emergency Marshal Recovery.');
+  check(!list().length,'SS reserved: '+list().map(([ss])=>ss).join(', ')+'. Sync all assigned drivers first.');
+  check(!blocked(),'Open conflict. Review it in Emergency Marshal Recovery.');
   check(!Object.values(root.marshalSyncStatus?.[id]||{}).some(s=>s.pending||s.conflicts)&&
    !Object.values(root.marshalRecoveryInbox?.[id]||{}).some(box=>Object.values(box).some(x=>x.status==='pending')),'Pending results or unresolved review');
+  const markers=[];
+  for(const [u,s] of Object.entries(sessions)){
+   const l=s?.activeLock;
+   if(!l)continue;
+   const i=Number(l.stageKey),ss=l.stageName,d=l.driverId;
+   check(l.authUid===u&&l.runId&&d&&Number.isInteger(i)&&i>=0&&i<20&&ss===C.ss(i),'Unrecognised marshal lock. Check the phone before changing plans.');
+   const result=e.results?.[d]?.[i];
+   check(result||!e.penalties?.[d]?.[i],ss+' has penalties without a result. Review before switching.');
+   markers.push({u,ss,d,run:l.runId,session:l.marshalSessionId,at:l.updatedAt,official:result?.runId||null});
+  }
+  if(markers.length){
+   const token=JSON.stringify([id,state.version,p.mode,epoch,markers]);
+   if(p.checkedMarkers!==token)return {needsCheck:true,token,stages:[...new Set(markers.map(m=>m.ss))]};
+   note('session markers checked',{markers});
+  }
   state.mode=p.mode;state.version++;state.at=now;note('mode',{mode:p.mode});return {state};
  }
  if(p.action==='resolve'){
@@ -88,7 +112,7 @@ function apply(root,auth,p,now=Date.now()){
  let v=reg[ss];
  const result=d=>e.results?.[d]?.[i],penalties=d=>e.penalties?.[d]?.[i];
  function issue(user,session,assignment,drivers){
-  check(valid(user,session)&&!sessions[user].activeLock&&!locks[ss]&&!ctl?.runActive,'Device or stage unavailable');
+  check(valid(user,session)&&!sessionBusy(user)&&!locks[ss]&&!ctl?.runActive,'Device or stage unavailable');
   const row={...assignment,authUid:user,sessionId:session,status:'active',eventId:id,stageIndex:i,reservationId:randomUUID(),issuedAt:now,drivers:Object.fromEntries(drivers.map(d=>[d,true]))};
   const next=R.book(root.marshalStageReservations[id],row);
   check(next,'SS, group, driver or phone already reserved');
@@ -98,6 +122,24 @@ function apply(root,auth,p,now=Date.now()){
  function close(reason){
   const next=R.release(reg,v);check(next,'Reservation changed');
   root.marshalStageReservations[id]=next;archive[v.reservationId]={...v,closedAt:now,reason};
+ }
+ if(p.action==='releaseMarshal'){
+  const owner=key(p.owner),ack=sessions[owner]?.releaseRequest;
+  check(admin&&!ctl.runActive&&!blocked(ss)&&valid(owner,p.ownerSession)&&ack?.nonce===key(p.nonce)&&
+    ack.status==='ready'&&ack.ss===ss&&ack.session===p.ownerSession&&ack.assignment===p.assignment&&
+    ack.mode===state.mode&&ack.epoch===epoch,'Phone unavailable or assignment changed');
+  if(state.mode==='A'){
+   const l=locks[ss],marker=sessions[owner].activeLock;
+   check(!v&&l?.eventId===id&&l.stage===ss&&l.authUid===owner&&l.marshalSessionId===p.ownerSession&&l.runId===key(p.assignment)&&
+    (!marker||marker.runId===l.runId)&&(!result(l.driverId)||result(l.driverId).runId===l.runId)&&
+    (result(l.driverId)||!penalties(l.driverId)),'Check run and penalties before release');
+   return {unlock:l};
+  }
+  check(state.mode==='B'&&v?.authUid===owner&&v.sessionId===p.ownerSession&&v.reservationId===p.assignment&&
+   v.epoch===epoch&&!locks[ss]&&!sessionBusy(owner)&&remaining(v).length,'Refresh assignment');
+  close('marshal released');
+  note('release marshal',{ss,owner,reservationId:v.reservationId});
+  return {released:true};
  }
  if(p.action==='recoverLock'){
   const l=locks[ss],session=sessions[l?.authUid],active=session?.activeLock;
