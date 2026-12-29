@@ -100,9 +100,9 @@ const tap=async el=>{assert.ok(el);assert.ok(!el.disabled);el.onclick();await wa
   assert.equal(get('cash').querySelector('strong').textContent,'RM 50.00');
   assert.equal(get('due').querySelector('strong').textContent,'RM 0.00');
   await tap(find(get('filters'),'Review'));
-  assert.ok(find(get('rows'),'Verify & approve').disabled);
+  assert.ok(find(get('rows'),'Confirm payment').disabled);
   await tap(find(get('rows'),'View receipt'));
-  await tap(find(get('rows'),'Verify & approve'));await tap(get('commitAction'));
+  await tap(find(get('rows'),'Confirm payment'));await tap(get('commitAction'));
   assert.match(get('exceptions').textContent,/50\.00/);
   assert.equal(get('totalValue').textContent,'RM 100.00');
   records.find(x=>x.id==='R6').status='approved';records.find(x=>x.id==='R6').paid=true;
