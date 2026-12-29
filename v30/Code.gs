@@ -577,7 +577,7 @@ function reviewEntry_(s,p,now,uid){
   if(p.op==='list')return {autoNumber:true,name:s.config.name,fee:s.config.fee,rows:rows.map(r=>({
     id:r.id,rev:r.rev,name:r.name,members:r.members,phone:r.phone,num:r.num,status:r.status,
     method:r.method,paid:!!r.paid,hasReceipt:!!r.receipt,reviewed:!!r.accountantApproved,
-    paymentReference:String(r.paymentReference||''),paymentVerifiedAt:Number(r.paymentVerifiedAt||0),paymentVerifiedBy:String(r.paymentVerifiedBy||''),cashReceivedAt:Number(r.cashReceivedAt||0),cashReceivedBy:String(r.cashReceivedBy||'')
+    paymentReference:String(r.paymentReference||''),paymentVerifiedAt:Number(r.paymentVerifiedAt||0),paymentVerifiedBy:String(r.paymentVerifiedBy||''),cashReceivedAt:Number(r.cashReceivedAt||0),cashReceivedBy:String(r.cashReceivedBy||''),paymentAmountCents:Number(r.paymentAmountCents||0),paymentHistory:Array.isArray(r.paymentHistory)?r.paymentHistory:[]
   }))};
   const r=rows.find(x=>x.id===p.id);
   check(r && r.rev===p.rev,'Entry changed or expired. Refresh before reviewing.');
