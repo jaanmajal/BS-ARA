@@ -3793,18 +3793,19 @@ async function bs28DivideGroups(){
  const now=Date.now(),drawId='DRAW-'+activeEventId()+'-'+now;
  if(!confirm('CONFIRM & SAVE OFFICIAL DRAW? The selected leaders will remain in their groups and all remaining drivers will be distributed as evenly as possible. The draw will be locked and Group Rotation prepared in SETUP. Every SS will remain CLOSED until you separately press START RACE.'))return;
  try{
-  const tx=await bs28EventRef().transaction(old=>{
-   if(!old||old.phase!=='SETUP'||old.enabled||old.preparedGroups||bs28AssignmentModeForPlan(old)!=='random')return;
+  const tx=await dbRef.transaction(event=>{
+   const old=event?.groupRotationV28;
+   if(!event||!old||old.phase!=='SETUP'||old.enabled||old.preparedGroups||bs28AssignmentModeForPlan(old)!=='random')return;
    const savedLeaders=old.leaderSelections||{},savedGroups=bs28GroupIdsForPlan(old,driverIds);
    if(savedGroups.length!==n||!savedGroups.every((g,i)=>g===groupIds[i])||groupIds.some(g=>String(savedLeaders[g]||'')!==String(leaders[g]||'')))return;
-   const currentIds=Object.keys(old.drivers||{}).map(String);
-   if(currentIds.length!==driverIds.length||driverIds.some(id=>!currentIds.includes(id)||String(old.drivers?.[id]?.num||'')!==rosterNumbers[id]))return;
+   const currentIds=Object.keys(event.drivers||{}).map(String);
+   if(currentIds.length!==driverIds.length||driverIds.some(id=>!currentIds.includes(id)||String(event.drivers?.[id]?.num||'')!==rosterNumbers[id]))return;
    const v=JSON.parse(JSON.stringify(old));
    bs28CommitOfficialDraw_(v,prepared,savedLeaders,'random',now,drawId);
-   return {...old,groupRotationV28:v};
+   return {...event,groupRotationV28:v};
   },undefined,false);
   if(!tx.committed)throw Error('The roster, leaders or group setup changed while saving. Refresh and review the official draw.');
-  if(tx.snapshot?.val)data.groupRotationV28=tx.snapshot.val().groupRotationV28;
+  if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val());
   bs28Preview=prepared;bs28PreviewSignature='';bs28LeaderSignature='';
   bs28Show('OFFICIAL DRAW SAVED. Group Rotation is prepared in SETUP. All SS remain CLOSED; press START RACE separately when ready.');
   bs28RenderMain();
@@ -3833,11 +3834,13 @@ async function bs28StartRace(){
  const now=Date.now(),initial={};
  for(const {group,stage} of selections){const order=bs28Core.initialStartingOrder(assignmentMode,proposed[group],{});initial[group]={stage,...order};}
  try{
-  const tx=await bs28EventRef().transaction(old=>{
-   if(!old||old.phase!=='SETUP'||old.enabled||old.drawStatus!=='OFFICIAL'||old.officialDrawId!==p.officialDrawId||!old.preparedGroups||bs28AssignmentModeForPlan(old)!==assignmentMode)return;
+  const tx=await dbRef.transaction(event=>{
+   const old=event?.groupRotationV28;
+   if(!event||!old||old.phase!=='SETUP'||old.enabled||old.drawStatus!=='OFFICIAL'||old.officialDrawId!==p.officialDrawId||!old.preparedGroups||bs28AssignmentModeForPlan(old)!==assignmentMode)return;
    const current=JSON.parse(JSON.stringify(old));
-   const liveIds=Object.keys(old.drivers||{}).map(String);
+   const liveIds=Object.keys(event.drivers||{}).map(String);
    if(liveIds.length!==ids.length||ids.some(id=>!liveIds.includes(id)))return;
+   if(ids.some(id=>String(event.drivers?.[id]?.num||'')!==String(data.drivers?.[id]?.num||'')))return;
    if(JSON.stringify(bs28PreparedGroups(current,ids))!==JSON.stringify(proposed))return;
    if(assignmentMode==='manual'&&current.manualAssignment?.source!=='EXTERNAL')return;
    const available=bs28Core.includedStages(current);
@@ -3868,10 +3871,10 @@ async function bs28StartRace(){
     firstQueueDrivers:Object.fromEntries(Object.entries(initial).map(([g,draw])=>[g,draw.firstDriverId])),
     drawMethod:assignmentMode==='manual'?'MANUAL_EXTERNAL_ORDER':'FAIR_RANDOM_WEIGHTED',
     startOrderMode:current.startOrderMode,openedStartingStages:Object.keys(owners),at:now};
-   return current;
+   return {...event,groupRotationV28:current};
   },undefined,false);
   if(!tx.committed)throw Error('The official draw or stage selections changed. Refresh and review before starting.');
-  if(tx.snapshot?.val)data.groupRotationV28=tx.snapshot.val();
+  if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val());
   bs28Preview=null;renderScoringFormatIndicator();updateEventScoringFormatUI();bs28RenderMain();
   bs28Show('RACE STARTED. Group rotation is active. The selected starting SS are OPEN; every other SS remains CLOSED. Marshal timers still start manually.');
   bs28Schedule();
