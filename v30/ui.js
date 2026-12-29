@@ -634,7 +634,8 @@ function start(root,event,control){
      publicResultsEnabled:raw.publicResultsEnabled!==false,results:{},penalties:{},
      groupRotationV28:{enabled:false},drawOrders:{},drawLocks:{}
    };
-   source._syncBackup={eventId:event,exportedAt:Date.now(),pendingChanges:[],activeStages:[],mainBusy:false,mode:'Main registration export'};
+   const exportedAt=finalHandover?Number(c.handoverExportedAt):Date.now();
+   source._syncBackup={eventId:event,exportedAt,pendingChanges:[],activeStages:[],mainBusy:false,mode:'Main registration export'};
    const regs=[],unresolved=[],seen=new Set();
    for(const r of rows){
      if(r.status!=='approved'){unresolved.push({registrationId:r.id,name:r.name||'',status:r.status});continue;}
@@ -651,7 +652,7 @@ function start(root,event,control){
      if(seen.has(driverId))continue;
      regs.push({driverId,registrationId:null,raceNumber:String(d.num||''),name:String(d.name||''),phone:'',members:source.registration?.members?.[driverId]?Object.values(source.registration.members[driverId]):[],method:'Unknown',paid:false,amountCents:0,revision:0,status:'approved',source:'Main roster'});
    }
-   const pkg={format:'BSARA-PLAN-C-REGISTRATION',schema:1,eventId:event,snapshotId:crypto.randomUUID().replace(/-/g,''),exportedAt:Date.now(),
+   const pkg={format:'BSARA-PLAN-C-REGISTRATION',schema:1,eventId:event,snapshotId:finalHandover?String(c.handoverSnapshotId||''):crypto.randomUUID().replace(/-/g,''),exportedAt,
      finalHandover:!!finalHandover,onlineRegistrationOpen:!!c.open,handoverClosed:c.handoverClosed===true,
      registrationInfo:{fee:Number(c.fee||0),pay:String(c.pay||''),size:Number(c.size||1)},event:source,registrations:regs,unresolved};
    if(finalHandover&&(!pkg.handoverClosed||pkg.onlineRegistrationOpen))throw Error('Final handover is not closed. Close registration first.');
