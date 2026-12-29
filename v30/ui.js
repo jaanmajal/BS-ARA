@@ -619,6 +619,27 @@ function start(root,event,control){
    if(!sourceOverride){control.assertAccess();control.snapshot()}
    const raw=sourceOverride?structuredClone(sourceOverride):structuredClone(control.exportRaceSnapshot47());
    if(!raw||!raw.drivers)throw Error('Refresh Main Control before exporting.');
+   // Registration Centre is the payment-settings authority. Include the same
+   // validated values at package root and inside the event snapshot so both
+   // laptop import paths receive an identical fee/method pair.
+   const paymentCandidates=[
+     {fee:c?.fee,paymentMethods:c?.pay},
+     raw.registrationInfo47,
+     raw.registrationInfo
+   ].filter(x=>x&&typeof x==='object').map(x=>{
+     const fee=x.fee!==undefined&&x.fee!==null&&x.fee!==''?Number(x.fee):
+       x.feeCents!==undefined&&x.feeCents!==null&&x.feeCents!==''?Number(x.feeCents)/100:NaN;
+     const method=String(x.paymentMethods??x.pay??'').trim();
+     const valid=Number.isFinite(fee)&&fee>=0&&
+       ((method==='Free'&&fee===0)||(['Cash','QR','Both'].includes(method)&&fee>0));
+     return {fee,method,valid};
+   });
+   const paymentSettings=paymentCandidates.find(x=>x.valid);
+   if(!paymentSettings)throw Error('Event payment settings are missing or invalid. Open Main Registration Centre and check the full entry fee and payment method before exporting to Plan C.');
+   const entryFee=Number(paymentSettings.fee.toFixed(2));
+   const paymentMethod=paymentSettings.method;
+   const registrationInfo={fee:entryFee,feeCents:Math.round(entryFee*100),pay:paymentMethod,
+     paymentMethods:paymentMethod,allowFree:paymentMethod==='Free',size:Number(c?.size||raw.registration?.size||1),currency:'MYR'};
    if(raw.groupRotationV28?.enabled||Object.values(raw.results||{}).some(v=>Object.keys(v||{}).length)||Object.values(raw.penalties||{}).some(v=>Object.keys(v||{}).length))
      throw Error('Export to Plan C before Main group draw or race activity. Use laptop for the official draw.');
    // Whitelist event/setup data only. Never export Main device, marshal-session,
@@ -634,6 +655,8 @@ function start(root,event,control){
      penaltyRules:structuredClone(raw.penaltyRules||[]),dnfUnclearedGateMinutes:raw.dnfUnclearedGateMinutes,
      penaltyTimeUnit:raw.penaltyTimeUnit,sorrCaBonusPoints:raw.sorrCaBonusPoints,
      publicResultsEnabled:raw.publicResultsEnabled!==false,results:{},penalties:{},
+     registrationInfo47:{fee:entryFee,paymentMethods:paymentMethod,currency:'MYR'},
+     registrationInfo:{...registrationInfo},
      groupRotationV28:{enabled:false},drawOrders:{},drawLocks:{}
    };
    const exportedAt=finalHandover?Number(c.handoverExportedAt):Date.now();
@@ -648,7 +671,7 @@ function start(root,event,control){
        driverId=match[0];
      }
      seen.add(driverId);
-     regs.push({driverId,registrationId:r.id,raceNumber:String(r.num),name:String(r.name||''),phone:String(r.phone||''),members:Array.isArray(r.members)?r.members:[],method:String(r.method||'Unknown'),paid:!!r.paid,paymentStatus:r.paid?'paid':r.method==='Free'?'free':r.method==='Cash'?'due':r.method==='QR'?'pending':'unknown',amountCents:Number(r.paymentAmountCents||0),entryFeeCents:r.method==='Free'?0:Math.round(Number(c.fee||0)*100),paymentVerifiedAt:Number(r.paymentVerifiedAt||0),paymentVerifiedBy:String(r.paymentVerifiedBy||''),cashReceivedAt:Number(r.cashReceivedAt||0),cashReceivedBy:String(r.cashReceivedBy||''),receiptStatus:r.hasReceipt?'uploaded':'none',paymentHistory:Array.isArray(r.paymentHistory)?r.paymentHistory:[],legacyPaymentReview:r.paid&&r.method==='QR'&&(!r.paymentVerifiedAt||!r.paymentVerifiedBy)?'qr-legacy-reverify':r.paid&&r.method==='Cash'&&(!r.cashReceivedAt||!r.cashReceivedBy)?'cash-legacy-paid-no-audit':'',revision:Number(r.rev||0),status:r.status,source:'Registration Centre'});
+     regs.push({driverId,registrationId:r.id,raceNumber:String(r.num),name:String(r.name||''),phone:String(r.phone||''),members:Array.isArray(r.members)?r.members:[],method:String(r.method||'Unknown'),paid:!!r.paid,paymentStatus:r.paid?'paid':r.method==='Free'?'free':r.method==='Cash'?'due':r.method==='QR'?'pending':'unknown',amountCents:Number(r.paymentAmountCents||0),entryFeeCents:r.method==='Free'?0:Math.round(entryFee*100),paymentVerifiedAt:Number(r.paymentVerifiedAt||0),paymentVerifiedBy:String(r.paymentVerifiedBy||''),cashReceivedAt:Number(r.cashReceivedAt||0),cashReceivedBy:String(r.cashReceivedBy||''),receiptStatus:r.hasReceipt?'uploaded':'none',paymentHistory:Array.isArray(r.paymentHistory)?r.paymentHistory:[],legacyPaymentReview:r.paid&&r.method==='QR'&&(!r.paymentVerifiedAt||!r.paymentVerifiedBy)?'qr-legacy-reverify':r.paid&&r.method==='Cash'&&(!r.cashReceivedAt||!r.cashReceivedBy)?'cash-legacy-paid-no-audit':'',revision:Number(r.rev||0),status:r.status,source:'Registration Centre'});
    }
    for(const [driverId,d] of Object.entries(source.drivers)){
      if(seen.has(driverId))continue;
@@ -656,7 +679,7 @@ function start(root,event,control){
    }
    const pkg={format:'BSARA-PLAN-C-REGISTRATION',schema:1,eventId:event,snapshotId:finalHandover?String(c.handoverSnapshotId||''):crypto.randomUUID().replace(/-/g,''),exportedAt,
      finalHandover:!!finalHandover,onlineRegistrationOpen:!!c.open,handoverClosed:c.handoverClosed===true,
-     registrationInfo:{fee:Number(c.fee||0),pay:String(c.pay||''),allowFree:c.pay==='Free'||c.allowFree===true,size:Number(c.size||1),currency:'MYR'},event:source,registrations:regs,unresolved};
+     registrationInfo,event:source,registrations:regs,unresolved};
    if(finalHandover&&(!pkg.handoverClosed||pkg.onlineRegistrationOpen))throw Error('Final handover is not closed. Close registration first.');
    const blob=new Blob([JSON.stringify(pkg,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
    a.href=url;a.download='BS-ARA-'+event+'-'+(finalHandover?'FINAL-HANDOVER':'REGISTRATION-UPDATE')+'-'+Date.now()+'.json';a.click();
