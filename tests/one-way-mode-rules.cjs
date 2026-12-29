@@ -21,7 +21,7 @@ assert.ok(expectedRule,'Firebase rules include raceModes');
 assert.match(expectedRule['.write'],/auth\.uid == 'REPLACE_WITH_ORGANIZER_UID'/,'Only the configured organiser may change mode');
 assert.match(expectedRule['.write'],/data\.child\('mode'\)\.val\(\) != 'B' \|\| newData\.child\('mode'\)\.val\(\) == 'B'/,'Firebase rules prohibit B to A');
 assert.match(expectedRule['.read'],/marshalSessions/,'Assigned authenticated Marshal sessions can read mode');
-assert.deepEqual(copy.raceModes.$eventId,expectedRule.$eventId,'Copy-paste rules match the main rules template');
+assert.deepEqual(copy.raceModes.$eventId,expectedRule,'Copy-paste rules match the main rules template');
 assert.match(main,/mobile\/race-operations\.js\?v=director46/,'Main loads updated operations UI');
 assert.match(main,/mobile\/spark-engine\.js\?v=director46/,'Main loads updated engine');
 assert.match(marshal,/mobile\/race-operations\.js\?v=director46/,'Marshal loads updated operations UI');
