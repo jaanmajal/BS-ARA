@@ -59,7 +59,7 @@ async function post(url,body){
 async function request(op,r,initial=false){
   const session=token;
   const data=await post(window.BSARA_ENDPOINT,{action:'accountant',event:initial?new URLSearchParams(location.search).get('event'):events.value,op,idToken:token,watch:op==='events'&&!initial,since:version,bundle:initial||op!=='events',
-    id:r?.id,rev:r?.rev,verified:op==='approve'&&r?.method==='QR',reference:r?.reference||''});
+    id:r?.id,rev:r?.rev,verified:op==='approve'&&r?.method==='QR',reference:r?.reference||'',cashReceived:op==='cash'});
   if(data.error){
     if(token===session && ['Event access denied','Accountant access denied. Sign in again.'].includes(data.error)){
       logout();notice.textContent=data.error==='Event access denied'?'Access closed for this event. Contact the organiser.':data.error;
