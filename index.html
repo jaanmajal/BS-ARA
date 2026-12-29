@@ -3637,8 +3637,19 @@ async function bs28CancelStage(stage){
  if(!confirm('FINAL CHECK: Cancel '+stage+'? It will be excluded from official scoring. This SS cannot be cancelled if any result or penalty history exists.'))return;
  try{const tx=await dbRef.transaction(ev=>{
   const p=ev?.groupRotationV28;if(!p?.stages?.[stage]||p.stages[stage].cancelled||bs28StageHasHistory(ev,stage))return;
-  const v=JSON.parse(JSON.stringify(ev)),plan=v.groupRotationV28;plan.stages[stage]={...plan.stages[stage],included:false,open:false,cancelled:true,reason:reason.trim(),updatedAt:Date.now()};delete plan.stageOwners?.[stage];
-  for(const g of Object.values(plan.groups||{})){if(g.currentStage===stage){g.lastStage=stage;g.currentStage=null;g.status=g.type==='CATCHUP'?'FINISHED':'CHOOSING'}if(g.type==='CATCHUP')continue;if(!g.currentStage){const required=bs28Core.includedStages(plan);const missing=required.some(s=>!g.completedStages?.[s]);const catchups=Object.values(plan.lateCatchup||{}).some(d=>Object.entries(d||{}).some(([s,t])=>t.groupId===g.id&&t.status!=='DONE'&&required.includes(s)));g.status=missing||catchups?'CHOOSING':'FINISHED'}}
+  const v=JSON.parse(JSON.stringify(ev)),plan=v.groupRotationV28,preparation=plan.phase==='SETUP'&&!plan.enabled;
+  plan.stages[stage]={...plan.stages[stage],included:false,open:false,cancelled:true,reason:reason.trim(),updatedAt:Date.now()};
+  delete plan.stageOwners?.[stage];
+  for(const [group,assignedStage] of Object.entries(plan.preStartStages||{}))if(assignedStage===stage)delete plan.preStartStages[group];
+  if(!preparation){
+   for(const g of Object.values(plan.groups||{})){
+    if(g.currentStage===stage){g.lastStage=stage;g.currentStage=null;g.status=g.type==='CATCHUP'?'FINISHED':'CHOOSING'}
+    if(g.type==='CATCHUP')continue;
+    if(!g.currentStage){const required=bs28Core.includedStages(plan);const missing=required.some(s=>!g.completedStages?.[s]);const catchups=Object.values(plan.lateCatchup||{}).some(d=>Object.entries(d||{}).some(([s,t])=>t.groupId===g.id&&t.status!=='DONE'&&required.includes(s)));g.status=missing||catchups?'CHOOSING':'FINISHED'}
+   }
+  }else{
+   for(const g of Object.values(plan.groups||{}))if(g.type!=='CATCHUP')g.status='PREPARATION';
+  }
   plan.revision=(plan.revision||0)+1;plan.audit=plan.audit||{};plan.audit['cancel-'+Date.now()]={action:'CANCEL_SS',stage,reason:reason.trim(),at:Date.now()};return v;
  },undefined,false);if(!tx.committed){const latest=(await dbRef.once('value')).val();if(bs28StageHasHistory(latest,stage))throw Error(stage+' now has saved result or penalty history. Cancellation was blocked.');throw Error('The event changed during cancellation. Refresh and review the stage.')}if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val());persist();render();bs28RenderMain();bs28Show(stage+' CANCELLED. No result or penalty history was deleted.')}catch(e){bs28Show('Cancel failed: '+e.message,true)}
 }
