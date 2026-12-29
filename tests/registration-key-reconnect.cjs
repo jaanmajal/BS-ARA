@@ -28,5 +28,6 @@ assert.match(device,/additionalData:bytes\(JSON\.stringify\(\[id,uid,event\]\)\)
 assert.match(device,/crypto\.subtle\.encrypt/);
 assert.match(device,/crypto\.subtle\.decrypt/);
 assert.match(ui,/control\.readKey\(\)/);
-assert.match(ui,/control\.rememberKey\(value\)/);
+assert.match(main,/async rememberKey\\(value\\)/);
+assert.match(main,/MainDevice\\.save\\(uid,id,value\\)/);
 console.log('PASS: Keep me signed in reconnect preserves encrypted Registration Centre key; explicit forget/sign-out still clears it.');
