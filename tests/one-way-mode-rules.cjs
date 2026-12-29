@@ -19,6 +19,7 @@ assert.match(ui,/Switching to Plan B is permanent/,'UI warns before switching');
 const expectedRule=rules.raceModes && rules.raceModes.$eventId;
 assert.ok(expectedRule,'Firebase rules include raceModes');
 assert.match(expectedRule['.write'],/auth\.uid == 'cs3Papt9wmcoTCD92Vggf0xcvX02'/,'Only the configured organiser may change mode');
+assert.match(expectedRule['.write'],/planCPrimary47.*active.*val\(\) != true/,'Plan C active state blocks mode changes');
 assert.match(expectedRule['.write'],/data\.child\('mode'\)\.val\(\) != 'B' \|\| newData\.child\('mode'\)\.val\(\) == 'B'/,'Firebase rules prohibit B to A');
 assert.match(expectedRule['.read'],/marshalSessions/,'Assigned authenticated Marshal sessions can read mode');
 assert.deepEqual(copy,rules,'Copy-paste Firebase Rules file must exactly match the canonical JSON template');
