@@ -784,8 +784,13 @@ function reviewEntry_(s,p,now,uid){
     if(p.op==='reject'){
       r.status='expired';r.until=now;
     }else{
-      check(p.op==='approve' && (r.method!=='QR'||(r.receipt&&p.verified===true&&typeof p.reference==='string'&&p.reference.trim().length>=3&&p.reference.trim().length<=120)),'For QR, open the receipt, independently verify the full incoming bank transaction and enter its bank reference.');
-      if(r.method==='QR'){r.paymentReference=p.reference.trim();r.paymentVerifiedAt=now;r.paymentVerifiedBy=uid;r.paymentAmountCents=Math.round(Number(c.fee||0)*100);r.paymentHistory=Array.isArray(r.paymentHistory)?r.paymentHistory:[];r.paymentHistory.push({paymentId:'QR-'+r.id+'-'+now,amountCents:r.paymentAmountCents,method:'QR',status:'verified',reference:r.paymentReference,recordedAt:now,recordedBy:uid,note:'Bank transaction independently verified by organiser.'});}
+      check(p.op==='approve' && (r.method!=='QR'||(s.config.pay==='QR'||s.config.pay==='Both')&&r.receipt&&p.verified===true&&typeof p.reference==='string'&&p.reference.trim().length>=3&&p.reference.trim().length<=120),'For QR, open the receipt, independently verify the full incoming bank transaction and enter its bank reference.');
+      if(r.method==='QR'){
+        const amountCents=fullFeeCents_(s.config);
+        r.paymentReference=p.reference.trim();r.paymentVerifiedAt=now;r.paymentVerifiedBy=uid;r.paymentAmountCents=amountCents;
+        appendPaymentRecord_(r,{paymentId:'QR-'+r.id+'-'+now,amountCents,method:'QR',status:'verified',
+          reference:r.paymentReference,recordedAt:now,recordedBy:uid,note:'Bank transaction independently verified by organiser.'});
+      }
       // Reuse the existing durable lock. Persist before the conditional roster write.
       r.accountantApproved=true;r.status='syncing';r.until=0;
     }
