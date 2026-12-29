@@ -646,7 +646,7 @@ function start(root,event,control){
        driverId=match[0];
      }
      seen.add(driverId);
-     regs.push({driverId,registrationId:r.id,raceNumber:String(r.num),name:String(r.name||''),phone:String(r.phone||''),members:Array.isArray(r.members)?r.members:[],method:String(r.method||'Unknown'),paid:!!r.paid,amountCents:Math.round(Number(c.fee||0)*100),revision:Number(r.rev||0),status:r.status,source:'Registration Centre'});
+     regs.push({driverId,registrationId:r.id,raceNumber:String(r.num),name:String(r.name||''),phone:String(r.phone||''),members:Array.isArray(r.members)?r.members:[],method:String(r.method||'Unknown'),paid:!!r.paid,paymentStatus:r.paid?'paid':r.method==='Free'?'free':r.method==='Cash'?'due':r.method==='QR'?'pending':'unknown',amountCents:Number(r.paymentAmountCents||Math.round(Number(c.fee||0)*100)),entryFeeCents:Math.round(Number(c.fee||0)*100),paymentReference:String(r.paymentReference||''),paymentVerifiedAt:Number(r.paymentVerifiedAt||0),paymentVerifiedBy:String(r.paymentVerifiedBy||''),cashReceivedAt:Number(r.cashReceivedAt||0),cashReceivedBy:String(r.cashReceivedBy||''),receiptStatus:r.hasReceipt?'uploaded':'none',paymentHistory:Array.isArray(r.paymentHistory)?r.paymentHistory:[],revision:Number(r.rev||0),status:r.status,source:'Registration Centre'});
    }
    for(const [driverId,d] of Object.entries(source.drivers)){
      if(seen.has(driverId))continue;
@@ -654,7 +654,7 @@ function start(root,event,control){
    }
    const pkg={format:'BSARA-PLAN-C-REGISTRATION',schema:1,eventId:event,snapshotId:finalHandover?String(c.handoverSnapshotId||''):crypto.randomUUID().replace(/-/g,''),exportedAt,
      finalHandover:!!finalHandover,onlineRegistrationOpen:!!c.open,handoverClosed:c.handoverClosed===true,
-     registrationInfo:{fee:Number(c.fee||0),pay:String(c.pay||''),size:Number(c.size||1)},event:source,registrations:regs,unresolved};
+     registrationInfo:{fee:Number(c.fee||0),pay:String(c.pay||''),allowFree:c.pay==='Free'||c.allowFree===true,size:Number(c.size||1),currency:'MYR'},event:source,registrations:regs,unresolved};
    if(finalHandover&&(!pkg.handoverClosed||pkg.onlineRegistrationOpen))throw Error('Final handover is not closed. Close registration first.');
    const blob=new Blob([JSON.stringify(pkg,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
    a.href=url;a.download='BS-ARA-'+event+'-'+(finalHandover?'FINAL-HANDOVER':'REGISTRATION-UPDATE')+'-'+Date.now()+'.json';a.click();
