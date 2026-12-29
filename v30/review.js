@@ -59,7 +59,7 @@ async function post(url,body){
 async function request(op,r,initial=false){
   const session=token;
   const data=await post(window.BSARA_ENDPOINT,{action:'accountant',event:initial?new URLSearchParams(location.search).get('event'):events.value,op,idToken:token,watch:op==='events'&&!initial,since:version,bundle:initial||op!=='events',
-    id:r?.id,rev:r?.rev,verified:op==='approve'&&r?.method==='QR',reference:r?.reference||'',cashReceived:op==='cash'});
+    id:r?.id,rev:r?.rev,verified:op==='approve'&&r?.method==='QR',cashReceived:op==='cash'});
   if(data.error){
     if(token===session && ['Event access denied','Accountant access denied. Sign in again.'].includes(data.error)){
       logout();notice.textContent=data.error==='Event access denied'?'Access closed for this event. Contact the organiser.':data.error;
@@ -141,14 +141,12 @@ function ask(r,op,label){
   const numbering=autoNumber?'Approval assigns the race number automatically.':'Main will assign the race number.';
   const message=op==='sync'?'Check the roster and complete the existing approval. No payment will be collected.':op==='cash'?'Confirm you received '+sum+' in cash. This marks the full fee as collected.':
     op==='reject'?'This will release the place. Check any payment received before rejecting.':
-    r.method==='QR'?'Confirm the receipt matches '+sum+' received in the bank account. '+numbering:
+    r.method==='QR'?'Open the uploaded receipt, check that the full '+sum+' reached the bank, then confirm payment. '+numbering:
     (r.method==='Cash'?sum+' will be due after roster sync. ':'')+numbering;
   $('confirmTitle').textContent=label+'?';$('confirmWho').textContent=who;$('confirmText').textContent=message;
-  $('commitAction').textContent=op==='sync'?'Retry sync':op==='cash'?'Confirm collection':op==='reject'?'Reject entry':'Confirm approval';
+  $('commitAction').textContent=op==='sync'?'Retry sync':op==='cash'?'Confirm collection':op==='reject'?'Reject entry':op==='approve'&&r.method==='QR'?'Confirm payment':'Confirm approval';
   $('commitAction').className=op==='reject'?'danger':'primary';
   pendingAction={r,op,event:events.value};
-  const refWrap=$('bankReferenceWrap'),ref=$('bankReference');
-  if(refWrap&&ref){const need=op==='approve'&&r.method==='QR';refWrap.hidden=!need;ref.required=need;ref.value='';}
   modal.showModal();
 }
 $('cancelAction').onclick=()=>{pendingAction=null;modal.close()};
@@ -157,7 +155,6 @@ $('commitAction').onclick=()=>{
   const task=pendingAction;pendingAction=null;modal.close();
   if(!task||busy||task.event!==events.value||!rows.includes(task.r))return;
   const {op,r}=task;
-  if(op==='approve'&&r.method==='QR'){const reference=$('bankReference')?.value.trim()||'';if(reference.length<3||reference.length>120){showNotice('Enter the bank transaction reference after independently verifying the full payment.');return;}r.reference=reference;}
   run(async active=>{
     let message=r.id+' · '+(['approve','sync'].includes(op)?'Review saved. Check the Sync tab.':
       op==='cash'?P.money(totals.unit)+' cash recorded.':'Rejected. Place released.');
@@ -243,7 +240,7 @@ function renderEntry(r){
   }
   if(kind==='pending'){
     if(r.method==='QR'){
-      verify=action('Verify & approve','approve','primary');verify.disabled=true;
+      verify=action('Confirm payment','approve','primary');verify.disabled=true;
     }else action('Approve','approve','primary');
     action('Reject','reject','danger');
   }
