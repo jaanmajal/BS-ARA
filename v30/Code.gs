@@ -34,6 +34,13 @@ function doPost(e){
       return out({result:emergency484_(p,props,uid,file)});
     }
     check(id||admin&&p.action==='publish','Event not published');
+    if(p.action==='pullRegistration485'){
+      verifyPull485_(p,props);
+      const source=DriveApp.getFileById(id);
+      const stored=JSON.parse(source.getBlob().getDataAsString());
+      if(stored.release485)recoverRelease485_(stored,source,p.event);
+      return out({result:pullRegistration485_(p,props,stored)});
+    }
     if(p.action==='reviewAccess'){
       check(admin,'Organiser only');
       check(typeof p.enabled==='boolean' && typeof p.previous==='boolean','Invalid access request');
@@ -49,8 +56,33 @@ function doPost(e){
     const file=id&&DriveApp.getFileById(id);
     const version=review&&(p.op==='list')?props.getProperty('deskVersion:'+p.event)||'':'';
     const raw=file&&file.getBlob().getDataAsString();
-    if(['view','desk','track'].includes(p.action)||review&&['list','receipt'].includes(p.op))lock.releaseLock();
     const state=file?JSON.parse(raw):{entries:[]};
+    if(state.release485){
+      const done=recoverRelease485_(state,file,p.event);
+      if(!done){
+        check(['view','desk','track','handover'].includes(p.action)||review&&['list','receipt'].includes(p.op),
+              'Release pending. Retry release from Main before making changes.');
+        if(p.action==='view'){state.config.open=false;state.config.gate=false;}
+      }
+    }
+    if(['view','desk','track'].includes(p.action)||review&&['list','receipt'].includes(p.op))lock.releaseLock();
+    if(p.action==='access485'){
+      check(admin&&typeof p.enable==='boolean'&&!state.config.handoverClosed&&!state.emergencyIntent484,'Organiser access required.');
+      owner485_(p,props);
+      state.paired485=p.enable?grant485_(props,p.event):null;
+      file.setContent(JSON.stringify(state));
+      return out({result:{enabled:p.enable}});
+    }
+    if(p.action==='handover'&&(p.pairedFinal||state.paired485)){
+      check(admin,'Organiser only.');
+      const uid=owner485_(p,props);
+      policy484_(uid);
+      if(p.pairedFinal)check(state.paired485===grant485_(props,p.event),'Enable laptop sync for this event first.');
+    }
+    if(state.finalRegistration485){
+      check(review?['list','receipt'].includes(p.op):['view','desk','track','handoverExport','reconcile'].includes(p.action),
+        'Main is read-only. The paired laptop has the final registration roster.');
+    }
     if(state.emergencyIntent484||state.emergencyCommitted484){
       check(review?['list','receipt'].includes(p.op):['view','desk','track','reconcile'].includes(p.action),
         'Plan C handover. Registration changes are locked. Retry with the original READY file.');
@@ -101,7 +133,10 @@ function doPost(e){
     }
     const previous=p.action==='submit'&&state.entries.find(r=>r.id===p.id);
     const before=previous&&previous.status;
-    const result=route(state,p,admin,Date.now(),upload);
+    const result=route(state,p,admin,Date.now(),upload,release=>{
+      // Checkpoint under the same script lock before the conditional Firebase write.
+      file.setContent(release?JSON.stringify({...JSON.parse(raw),release485:release}):raw);
+    });
     if(admin && ((p.action==='publish' && 'eventPdf' in p.config) ||
        (p.action==='editSettings' && 'eventPdf' in p.changes)))saveEventPdf_(state,folder);
     if(p.action==='view'&&p.part==='payment31'){
@@ -184,7 +219,7 @@ function planC47Sha256_(value){
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,canonicalPlanC47_(value),Utilities.Charset.UTF_8)
     .map(b=>(b&255).toString(16).padStart(2,'0')).join('');
 }
-function route(s,p,admin,now,upload){
+function route(s,p,admin,now,upload,checkpoint){
   const a=p.action, list=s.entries;
   let c=s.config;
   const clean=(v,n)=>{check(typeof v==='string'&&v.trim()&&v.length<=n&&!/[<>]/.test(v),'Check names and length');return v.trim()};
@@ -246,7 +281,7 @@ function route(s,p,admin,now,upload){
   // End registration settings v312.
   if(a==='desk' && admin && p.part==='list'){
     const rows=list.filter(live).map(r=>({...own(r),receipt:r.receipt}));
-    return {c,rows,walkInEnabled:!c.handoverClosed,manualAtPublish:(c.manual||[]).length,noShows:s.noShows||[]};
+    return {c,rows,paired485:!!s.paired485,walkInEnabled:!c.handoverClosed,manualAtPublish:(c.manual||[]).length,noShows:s.noShows||[]};
   }
   if(['absentStart','absentCancel','absentFinish'].includes(a)){
     check(admin,'Organiser only');
@@ -362,6 +397,14 @@ function route(s,p,admin,now,upload){
     check(!unresolved.length,'Resolve all pending, syncing and correction records before final handover ('+unresolved.length+' unresolved).');
     const holds=list.filter(live).filter(r=>r.status==='held');
     check(!holds.length,'Wait for or release '+holds.length+' unfinished online reservations before final handover.');
+    if(s.paired485){
+      check(s.paired485===grant485_(PropertiesService.getScriptProperties(),p.event),'Pairing changed. Re-enable laptop sync first.');
+      check(!race.planCPrimary47?.active,'Verify the original Main release first.');
+      const snapshot=registration485_(s,race,p.event,now,true);
+      const release={event:p.event,at:now,tag:liveRoster.tag,id:Utilities.getUuid().replace(/-/g,''),snapshot};
+      if(checkpoint)checkpoint(release);
+      s.release485=release;
+    }
     c.open=false;c.gate=false;c.handoverClosed=true;c.handoverAt=now;
     // Persist a read-only handover marker on the live Firebase race record.
     // If the response was lost after Firebase committed, retrying is safe.
@@ -369,10 +412,17 @@ function route(s,p,admin,now,upload){
       check(race.planCPrimary47.eventId===p.event,'A different Plan C handover marker already exists.');
     }else{
       race.planCPrimary47={active:true,eventId:p.event,at:now,source:'BS-ARA Plan C 4.7'};
+      if(s.release485)Object.assign(race.planCPrimary47,{source:'BS-ARA Plan C 4.8.5',releaseId485:s.release485.id});
       race.revision43=Number(race.revision43||0)+1;
       const locked=rosterRequest_(p.event,{method:'put',contentType:'application/json',
         headers:{'If-Match':liveRoster.tag},payload:JSON.stringify(race)});
-      check(locked.getResponseCode()===200,'Could not lock Main race control. Registration remains open; refresh and retry handover.');
+      if(locked.getResponseCode()===412&&checkpoint&&s.release485)checkpoint(null);
+      check(locked.getResponseCode()===200,'Main lock unconfirmed. Refresh and verify before retrying the release.');
+    }
+    if(s.paired485){
+      const saved=readRace484_(p.event).race;
+      finishRelease485_(s,saved,p.event);
+      return {closed:true,at:now,approved:list.filter(r=>r.status==='approved').length,raceRevision:c.handoverRaceRevision};
     }
     s.handoverSnapshot=JSON.parse(JSON.stringify(race));
     c.handoverRaceRevision=Number(race.revision43||0);
@@ -1067,6 +1117,7 @@ function emergency484_(p,props,uid,file){
   policy484_(uid);
   let current=readRace484_(id);
   check(file||!['Online','Hybrid'].includes(current.race.entryChannel),'Registration records unavailable.');
+  check(!state?.release485,'Complete the pending pre-race release first.');
   if(state)check(!state.emergencyIntent484||state.emergencyIntent484===digest,failed);
   if(!current.race.planCPrimary47?.active){
     let freeze=current.race.planCFreeze484;
@@ -1115,4 +1166,147 @@ function emergency484_(p,props,uid,file){
   const body={format:'BSARA-PLAN-C-TAKEOVER-COMMITTED',schema:1,eventId:id,takeoverId:r.takeoverId,
     readyHash:digest,payloadHash:r.payloadHash,committedAt:m.at};
   return {body,mac:mac484_(secret,'COMMITTED',body)};
+}
+
+// 4.8.5. The paired laptop has read-only access to explicitly enabled events.
+// Main's organiser alone grants access or closes registration.
+// Retry can reconcile an existing release only. A laptop read can never create a Firebase lock.
+function finishRelease485_(s,race,event){
+  const r=s.release485,m=race.planCPrimary47;
+  check(r?.event===event&&m?.active===true&&m.eventId===event&&m.releaseId485===r.id&&m.at===r.at&&
+        !m.takeoverId&&!race.planCFreeze484,'Release identity mismatch. Verify Main before continuing.');
+  Object.assign(s.config,{open:false,gate:false,handoverClosed:true,handoverAt:r.at,
+    handoverRaceRevision:Number(race.revision43||0),handoverSnapshotTag:r.tag,
+    handoverSnapshotId:r.id,handoverExportedAt:r.at});
+  s.handoverSnapshot=race;s.finalRegistration485=r.snapshot;s.version=(s.version||0)+1;
+  delete s.release485;
+}
+function recoverRelease485_(s,file,event){
+  const race=readRace484_(event).race;
+  if(!race.planCPrimary47?.active)return false;
+  finishRelease485_(s,race,event);
+  file.setContent(JSON.stringify(s));
+  return true;
+}
+function owner485_(p,props){
+  const uid=reviewIdentity_(p.idToken,props,true);
+  const [session,locks]=read484_(['controlSessions/'+p.event,'stageLocks/'+p.event]);
+  check(session?.activeSessionId&&session.activeSessionId===p.session&&!session.runActive&&
+    !session.takeoverRequest&&!Object.keys(locks||{}).length,'Connect the idle active Main organiser first.');
+  return uid;
+}
+function pairing485_(props){
+  const key=props.getProperty('PLAN_C_PAIRING_484');
+  check(typeof key==='string'&&/^[a-f0-9]{64}$/.test(key),'Configure the existing Plan C laptop pairing first.');
+  return key;
+}
+function grant485_(props,event){
+  return mac484_(pairing485_(props),'REGISTRATION-GRANT-485',{event});
+}
+function verifyPull485_(p,props){
+  const q=p.request,denied='Cannot verify paired laptop. Check the pairing key, connection and laptop clock.';
+  check(q&&q.event===p.event&&q.schema===1&&typeof q.nonce==='string'&&/^[a-f0-9]{32}$/.test(q.nonce)&&
+    Number.isSafeInteger(q.at)&&Math.abs(Date.now()-q.at)<=300000&&
+    typeof p.mac==='string'&&/^[a-f0-9]{64}$/.test(p.mac),denied);
+  const expected=mac484_(pairing485_(props),'REGISTRATION-REQUEST-485',q);
+  let diff=0;
+  for(let i=0;i<64;i++)diff|=expected.charCodeAt(i)^p.mac.charCodeAt(i);
+  check(!diff,denied);
+  const cache=CacheService.getScriptCache(),tag='pull485:'+q.nonce;
+  check(!cache.get(tag),'Request already used. Press Sync again.');
+  cache.put(tag,'1',610);
+}
+function pullRegistration485_(p,props,s){
+  const event=p.event,c=s.config;
+  check(s.paired485===grant485_(props,event),'Enable laptop sync for this event in Main Registration Centre.');
+  check(!s.release485,'Main has not confirmed the release. Recheck the organiser desk and retry.');
+  check(!s.emergencyCommitted484&&!s.emergencyIntent484,'Emergency takeover active. Registration sync is closed.');
+  const {race}=rosterRead_(event),marker=race.planCPrimary47;
+  check(!race.planCFreeze484&&!marker?.takeoverId,'Emergency takeover in progress. Registration sync is closed.');
+  const final=c.handoverClosed===true;
+  if(final)check(marker?.active===true&&marker.eventId===event&&marker.releaseId485===c.handoverSnapshotId&&c.open===false&&s.finalRegistration485,
+                 'Final Main release is incomplete. Check the organiser desk.');
+  else check(!marker?.active,'Main is locked. Verify the final handover first.');
+  const data=final?s.finalRegistration485:registration485_(s,race,event,Date.now(),false);
+  const payload=JSON.stringify(data);
+  const header={schema:1,event,nonce:p.request.nonce,sha256:planC47Sha256_(payload)};
+  return {payload,header,mac:mac484_(pairing485_(props),'REGISTRATION-RESPONSE-485',header)};
+}
+function registration485_(s,race,event,now,final){
+  const c=s.config,plan=race.groupRotationV28||{},fee=fullFeeCents_(c),size=Number(c.size||1);
+  const recorded=tree=>Object.values(tree||{}).some(stages=>Object.values(stages||{}).some(Boolean));
+  check(!race.raceStarted46&&!race.marshalFinishedAt&&!plan.enabled&&!plan.finishedAt&&!plan.scoringFormatLockedAt&&
+    plan.drawStatus!=='OFFICIAL'&&(!plan.phase||plan.phase==='SETUP')&&!Object.values(race.drawLocks||{}).some(Boolean)&&
+    !recorded(race.results)&&!recorded(race.penalties),'Main has started a draw or race. Use emergency recovery for a running event.');
+  check(['Free','QR','Cash','Both'].includes(c.pay)&&Number.isInteger(size)&&size>=1&&size<=99&&
+    size===(race.registration?.mode==='team'?Number(race.registration.size):1),'Check the Main fee and solo/team settings.');
+  check(Array.isArray(race.cutoffs)&&race.cutoffs.length&&race.cutoffs.every(x=>Number.isSafeInteger(x)&&x>0)&&
+        Array.isArray(race.gateTotals)&&race.gateTotals.length===race.cutoffs.length&&race.gateTotals.every(x=>Number.isInteger(x)&&x>0&&x<=999)&&
+        race.scoringFormat,'Check stage cutoffs, gate totals and scoring settings before syncing.');
+  const info={fee:fee/100,feeCents:fee,paymentMethods:c.pay,pay:c.pay,currency:'MYR',size,allowFree:c.pay==='Free'};
+  const source={eventId:event,eventName:String(race.eventName||c.name||event),eventDate:String(race.eventDate||c.date||''),
+    venue:String(race.venue||c.venue||''),drivers:{},registration:{mode:size===1?'solo':'team',size,members:{}},
+    raceResetId:String(race.raceResetId||''),scoringFormat:race.scoringFormat,cutoffs:race.cutoffs,gateTotals:race.gateTotals,registrationInfo47:info,registrationInfo:info,
+    penaltyRules:Object.values(race.penaltyRules||{}).filter(Boolean).map(x=>({id:x.id,name:x.name,points:x.points,seconds:x.seconds})),
+    penaltyTimeUnit:race.penaltyTimeUnit,dnfUnclearedGateMinutes:race.dnfUnclearedGateMinutes,sorrCaBonusPoints:race.sorrCaBonusPoints,
+    results:{},penalties:{},groupRotationV28:{enabled:false},drawOrders:{},drawLocks:{}};
+  const active=Object.entries(race.drivers||{}).filter(([id])=>!race.withdrawn43?.[id]).sort(([a],[b])=>a.localeCompare(b));
+  const rows=(s.entries||[]).filter(r=>!r.until||r.until>now);
+  const unknown=rows.filter(r=>!['approved','expired','declined','rejected','cancelled'].includes(r.status));
+  const unresolved=unknown.map(()=>({status:'unresolved'})); // counts only, never share pending applicant details
+  const byId=new Map(),numbers=new Set(),registrations=[];
+  const norm=v=>String(v||'').trim().toUpperCase();
+  for(const row of rows.filter(r=>r.status==='approved')){
+    const id='online-'+row.id;
+    const matched=active.filter(([d,v])=>(d===id||(!race.drivers?.[id]&&!d.startsWith('online-')))&&
+      String(v.num)===String(row.num)&&norm(v.name)===norm(row.name));
+    check(matched.length===1&&!byId.has(matched[0][0]),'Refresh Main. An approval does not match exactly one race number.');
+    byId.set(matched[0][0],row);
+  }
+  for(const [d,driver] of active){
+    const row=byId.get(d);
+    // Hybrid events may also include explicitly entered Main roster drivers.
+    if(!row){
+      if(d.startsWith('online-')){
+        check(!final,'Resolve unmatched Main roster entries before final release.');
+        continue;
+      }
+      if(race.entryChannel!=='Hybrid'||rows.some(x=>String(x.num||'')===String(driver.num))){
+        check(!final,'Resolve unmatched Main roster entries before final release.');
+        continue;
+      }
+    }
+    const number=String(driver.num||'').trim(),name=String(driver.name||'').trim();
+    check(/^[A-Za-z0-9_-]{1,120}$/.test(d)&&!(d in Object.prototype)&&number&&name&&!numbers.has(norm(number)),
+      'Duplicate race number or invalid roster entry. Review Main first.');
+    numbers.add(norm(number));
+    const members={};
+    if(size>1)for(let i=1;i<=size;i++){
+      const value=String(race.registration.members?.[d]?.['m'+i]||row?.members?.[i-1]||'').trim();
+      check(value,'Missing team member for #'+number+'.');members['m'+i]=value;
+    }
+    source.drivers[d]={num:number,name};
+    source.registration.members[d]=members;
+    const method=row?row.method:(c.pay==='Free'?'Free':'Unknown'),paid=row?.paid===true;
+    const verifiedAt=Number(method==='QR'?row?.paymentVerifiedAt:row?.cashReceivedAt)||0;
+    const verifiedBy=String((method==='QR'?row?.paymentVerifiedBy:row?.cashReceivedBy)||'');
+    if(row)check((c.pay==='Both'?['Cash','QR']:[c.pay]).includes(method),'Invalid payment method for #'+number+'.');
+    if(paid)check(['QR','Cash'].includes(method)&&Number(row.paymentAmountCents)===fee&&verifiedAt>0&&verifiedBy,
+      'Verify full payment and audit for #'+number+' in Main before syncing.');
+    registrations.push({driverId:d,registrationId:row?.id||null,raceNumber:number,name,phone:String(row?.phone||''),
+      members:Object.values(members),status:'approved',method,paid,entryFeeCents:fee,amountCents:paid?fee:0,
+      paymentVerifiedAt:paid?verifiedAt:0,paymentVerifiedBy:paid?verifiedBy:'',receiptStatus:row?.receipt?'uploaded':'none',
+      paymentHistory:(row?.paymentHistory||[]).map(x=>({paymentId:x.paymentId,method:x.method,status:x.status,
+        recordedAt:x.recordedAt,recordedBy:x.recordedBy,amountCents:x.amountCents})),
+      revision:Number(row?.rev||0),source:row?'Registration Centre':'Main roster'});
+  }
+  check(registrations.length&&registrations.length<=1000,'Add an approved participant to the Main roster before syncing.');
+  check(!final||!unresolved.length,'Resolve outstanding registrations first.');
+  const pkg=JSON.parse(JSON.stringify({format:'BSARA-PLAN-C-REGISTRATION',schema:1,eventId:event,finalHandover:final,
+    onlineRegistrationOpen:!final&&!!c.open&&(!c.deadline||c.deadline>now),handoverClosed:final,
+    registrationInfo:info,event:source,registrations,unresolved}));
+  // Stable ID for identical source content. Transport time is deliberately excluded.
+  pkg.snapshotId='online485-'+planC47Sha256_(pkg);
+  pkg.exportedAt=now;
+  return pkg;
 }

@@ -650,7 +650,7 @@ function start(root,event,control){
      venue:String(raw.venue||c.venue||''),banner:String(raw.banner||c.banner||''),
      registration:{mode:raw.registration?.mode|| (Number(c.size)>1?'team':'solo'),
        size:Number(raw.registration?.size||c.size||1),members:Object.fromEntries(Object.entries(raw.registration?.members||{}).filter(([driverId])=>Object.hasOwn(activeDrivers,driverId)))},
-     drivers:activeDrivers,scoringFormat:raw.scoringFormat,
+     drivers:activeDrivers,raceResetId:String(raw.raceResetId||''),scoringFormat:raw.scoringFormat,
      cutoffs:structuredClone(raw.cutoffs||[]),gateTotals:structuredClone(raw.gateTotals||[]),
      penaltyRules:structuredClone(raw.penaltyRules||[]),dnfUnclearedGateMinutes:raw.dnfUnclearedGateMinutes,
      penaltyTimeUnit:raw.penaltyTimeUnit,sorrCaBonusPoints:raw.sorrCaBonusPoints,
@@ -702,7 +702,7 @@ function start(root,event,control){
    if(raceSnapshot.groupRotationV28?.enabled||Object.values(raceSnapshot.results||{}).some(v=>Object.keys(v||{}).length)||Object.values(raceSnapshot.penalties||{}).some(v=>Object.keys(v||{}).length))
      throw Error('Main group draw or race activity has started. Use Plan C emergency takeover instead.');
    if(!confirm('Close public online registration permanently for '+event+' and prepare the final laptop handover? Resolve all pending approvals first.'))return;
-   const result=await api('handover');
+   const result=await api('handover',control.identity485?await control.identity485():{});
    if(!result?.closed)throw Error('Main did not confirm final handover. Refresh and retry.');
    if(returnedDesk){
      const closedDesk=returnedDesk;returnedDesk=null;c=closedDesk.c;rows=closedDesk.rows;
@@ -809,6 +809,12 @@ function start(root,event,control){
    '<div class="stats">'+metric('Pending review',pendingCount)+metric('Approved',confirmed.length)+metric('Checked in',confirmed.filter(r=>r.arrived).length)+metric('Received',money(confirmed.filter(r=>r.paid).length*c.fee))+'</div><small>Online + walk-ins · '+money(confirmed.filter(r=>r.method==='Cash'&&!r.paid).length*c.fee)+' cash due</small>'+
    (demo?'':'<div class="cardBox"><div class="space"><b>Capacity</b><span>'+esc(c.max||'No custom limit')+' '+(c.size>1?'teams':'drivers')+'</span></div>'+button('editSettings','Edit settings')+'</div>')+
    '<div class="'+(walk?'grid':'')+'">'+walk+button('desk','Refresh')+(demo?'':(c.handoverClosed?button('exportFinal','Download final laptop package'):button('exportLaptop','Export update for Plan C')+button('finalHandover','Close online registration & export final')))+'</div><details><summary>Registration controls & sharing</summary><small>Format & fee locked · '+esc(title())+' · '+fee()+'</small>'+(c.handoverClosed?'<p class="flag">ONLINE REGISTRATION CLOSED · LAPTOP IS EVENT-DAY AUTHORITY</p>':button('open',c.open?'Pause registration':'Open registration')+button('gate',c.gate?'Close check-in':'Open check-in')+(demo?'':button('share','Share registration')+button('check','Share check-in')))+'<div id="share"></div></details>'+
+   (demo||!control?.identity485?'':'<section class="cardBox"><h2>Plan C · Online sync</h2>'+
+    '<p>Use the paired laptop to preview approved entries and payments before Start Race.</p>'+
+    (c.handoverClosed?(response.paired485?'<p>Main is closed. Retrieve the final update on the paired laptop.</p>':'<p>Main is closed. Use the final registration file.</p>'):
+     button('enable485',response.paired485?'Show laptop connection':'Enable laptop sync')+
+     (response.paired485?button('disable485','Disable laptop sync')+button('release485','Close registration & release to Plan C'):'')+
+     '<div id="connection485" role="status"></div>')+'</section>')+
    access+(demo?'':'<details><summary>Plan C offline reconciliation</summary><label>Reconciliation JSON<input id="planCReconcileFile" type="file" accept=".json,application/json"></label>'+button('reconcileLaptop','Import laptop reconciliation')+'</details>')+noShowInfo+holdList+'<h2>Entries</h2><input id="entrySearch" type="search" aria-label="Search entries" placeholder="Name, race number or phone">'+
    '<div class="filters">'+[['all','All'],['pending','Review'],['approved','Approved'],['due','Cash due']].map(([id,label])=>'<button type="button" data-filter="'+id+'">'+label+'</button>').join('')+'</div>'+
    entries.map(r=>'<section class="entryRow"><small>'+esc(r.id)+(r.walkIn&&r.status==='approved'?' · Walk-in':'')+' · '+status(r)+'</small><h2>'+esc(r.name||'Registration')+'</h2>'+
@@ -919,6 +925,29 @@ function start(root,event,control){
          const url=share(action==='check');
          query('#share').innerHTML='<a target="_blank" rel="noopener" href="'+esc(url)+'">'+esc(url)+'</a><canvas></canvas><a id="download" download="BS-ARA-'+action+'.png">Save QR</a><a class="btn" href="https://wa.me/?text='+encodeURIComponent(c.name+' · '+(action==='check'?'Check-in':'Registration')+' '+url)+'" target="_blank" rel="noreferrer">Share to WhatsApp</a>';
          drawQR(url);return;
+       }
+       case 'enable485':case 'disable485':{
+         const enable=action==='enable485';
+         if(!confirm((enable?'Allow the paired laptop to fetch approved entries for ':'Stop paired laptop updates for ')+event+'?'))return;
+         await api('access485',{...await control.identity485(),enable});
+         await desk();
+         const panel=query('#connection485');
+         if(enable&&panel){
+           const value=window.BSARA_ENDPOINT+'#'+event;
+           panel.innerHTML='<label>Paste this connection into the laptop once<input readonly></label><button type="button">Copy connection</button><small>Keep your pairing key on the laptop.</small>';
+           const input=panel.querySelector('input');input.value=value;
+           panel.querySelector('button').onclick=async ev=>{
+             const button=ev.currentTarget;
+             try{await navigator.clipboard.writeText(value);button.textContent='Copied'}
+             catch{input.select();button.textContent='Select and copy the connection above'}
+           };
+         }
+         return;
+       }
+       case 'release485':{
+         if(!confirm('Permanently close registration and online scoring for '+event+'? Verify the latest laptop preview first. Then fetch the final sync on that laptop.'))return;
+         await api('handover',{...await control.identity485(),pairedFinal:true});
+         return desk();
        }
        case 'exportLaptop':return exportPlanCUpdate47();
        case 'finalHandover':return finalHandoverPlanC47();
