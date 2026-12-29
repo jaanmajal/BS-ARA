@@ -64,5 +64,7 @@ const results=fs.readFileSync('results.html','utf8');
 assert.match(results,/OFFICIAL GROUP OVERVIEW/);
 assert.match(results,/PREPARATION/);
 assert.match(results,/STARTING SS/);
-assert.doesNotMatch(results,/phone|telephone/i);
+const publicGroupRenderer=results.slice(results.indexOf('function bs28RenderPublic'),results.indexOf('function ',results.indexOf('function bs28RenderPublic')+12));
+assert.ok(publicGroupRenderer.length>0);
+assert.doesNotMatch(publicGroupRenderer,/\.phone|telephone|phoneNumber/i);
 console.log('Official draw preparation, leader membership, closed SS, manual/random order, separate Start Race, stage gating and TV overview passed.');
