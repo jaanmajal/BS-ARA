@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const assert=require('node:assert/strict');
 const main=fs.readFileSync('index.html','utf8');
-const core=vm.runInNewContext(fs.readFileSync('bs28-core.js','utf8')+'\nBS28Core');
+const core=require('../bs28-core.js');
 function section(start,end){
   const a=main.indexOf(start),b=main.indexOf(end,a+start.length);
   assert.ok(a>=0&&b>a,'Missing source section: '+start);
