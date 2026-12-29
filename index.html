@@ -3470,12 +3470,12 @@ function bs28RenderMain(){
   if(signature!==bs28PreviewSignature){
    for(const el of document.querySelectorAll('.bs28-initial'))if(el.value)bs28InitialSelections[el.dataset.group]=el.value;
    $('bs28GroupPreview').innerHTML=Object.entries(prepared).map(([g,drivers],i)=>{
-    const leaderId=String(leaders[g]||drivers[0]||''),leader=data.drivers[leaderId]||{},selected=available.includes(plan.preStartStages?.[g])?plan.preStartStages[g]:(available.includes(bs28InitialSelections[g])?bs28InitialSelections[g]:(available[i]||''));
+    const leaderId=String(leaders[g]||drivers[0]||''),leader=data.drivers[leaderId]||{},savedStage=plan.preStartStages?.[g]||'',selected=available.includes(savedStage)?savedStage:'',usedByOther=Object.entries(plan.preStartStages||{}).filter(([group])=>group!==g).map(([,stage])=>stage),options=available.filter(stage=>!usedByOther.includes(stage));
     bs28InitialSelections[g]=selected;
     const otherMembers=drivers.filter(id=>String(id)!==leaderId).map(id=>'#'+bs28Clean(data.drivers[id]?.num||'?')+' '+bs28Clean(data.drivers[id]?.name||id)).join(' · ');
     const orderMarkup=drivers.map((id,position)=>`<div class="bs28-manual-order-row"><b>${position+1}.</b><span>#${bs28Clean(data.drivers[id]?.num||'?')} ${bs28Clean(data.drivers[id]?.name||id)}</span></div>`).join('');
     const memberMarkup=assignmentMode==='manual'?`<small>EXTERNAL INITIAL-SS ORDER</small><div class="bs28-manual-order">${orderMarkup}</div>`:`<div><small>OTHER MEMBERS · ${otherMembers||'No other members'}</small></div>`;
-    return `<div class="bs28-stage"><b>GROUP ${bs28Clean(g)}</b><div><strong>LEADER · #${bs28Clean(leader.num||'?')} ${bs28Clean(leader.name||leaderId)}</strong></div>${memberMarkup}<label>Starting SS (opens when race starts) <select class="bs28-initial" data-group="${bs28Clean(g)}">${available.map(st=>`<option value="${st}" ${st===selected?'selected':''}>${st} · CLOSED</option>`).join('')}</select></label></div>`;
+    return `<div class="bs28-stage"><b>GROUP ${bs28Clean(g)}</b><div><strong>LEADER · #${bs28Clean(leader.num||'?')} ${bs28Clean(leader.name||leaderId)}</strong></div>${memberMarkup}<label>Starting SS (opens when race starts) <select class="bs28-initial" data-group="${bs28Clean(g)}"><option value="">Choose a starting SS...</option>${options.map(st=>`<option value="${st}" ${st===selected?'selected':''}>${st} · CLOSED</option>`).join('')}</select></label></div>`;
    }).join('');
    bs28PreviewSignature=signature;
   }
@@ -3494,6 +3494,15 @@ function bs28RenderMain(){
    $('bs28LeaderSelectionPanel').style.display='none';
    $('bs28DivideGroups').style.display='none';
    $('bs28ManualAssignmentPanel').style.display='block';
+   $('bs28LeaderSelectionPanel').style.display='block';
+   const usedLeaders=new Set(Object.values(leaders).filter(Boolean).map(String));
+   $('bs28LeaderSelectionPanel').innerHTML=ids.length<groupCount?'<div class="bs28-stage">Register at least '+groupCount+' drivers before selecting group leaders.</div>':
+    groupIds.map(g=>{
+     const selected=String(leaders[g]||''),driver=data.drivers[selected]||{};
+     const options=driverRows.filter(([id])=>!usedLeaders.has(String(id))||String(id)===selected)
+      .map(([id,d])=>'<option value="'+bs28Clean(id)+'" '+(String(id)===selected?'selected':'')+'>#'+bs28Clean(d.num||'?')+' - '+bs28Clean(d.name||id)+'</option>').join('');
+     return '<div class="bs28-stage"><b>GROUP '+bs28Clean(g)+'</b><label>Select group leader<select class="bs28-leader-select" data-group="'+bs28Clean(g)+'" '+(!bs28CanWrite()||bs28GroupCountSaving?'disabled':'')+'><option value="">Select a driver...</option>'+(selected?'<option value="">Clear this leader</option>':'')+options+'</select></label>'+(selected?'<small>SELECTED LEADER · #'+bs28Clean(driver.num||'?')+' '+bs28Clean(driver.name||selected)+'</small>':'<small>Choose a different leader for every group. Leaders remain editable until official draw confirmation.</small>')+'</div>';
+    }).join('');
    const context=JSON.stringify([activeEventId(),plan.audit?.init?.at]);
    if(context!==bs28ManualContext){bs28ManualDraft={};bs28ManualContext=context;}
    bs28ManualDraft=Object.fromEntries(groupIds.map(g=>[g,(bs28ManualDraft[g]||[]).filter(id=>Object.hasOwn(data.drivers||{},id))]));
@@ -3511,7 +3520,7 @@ function bs28RenderMain(){
       return `<li><span>${label(id,data.drivers[id])}</span> <span class="bs28-actions">${button('up','Move up','↑',i===0)}${button('down','Move down','↓',i===members.length-1)}${button('remove','Remove','Remove')}</span></li>`;
      }).join('');
      return `<div class="bs28-manual-card"><strong>GROUP ${bs28Clean(g)}</strong>${rows?'<ol>'+rows+'</ol>':'<p>No drivers selected.</p>'}<label>Add a registered driver<select class="bs28-driver-picker" data-group="${bs28Clean(g)}" ${editable&&remaining.length?'':'disabled'}><option value="">${remaining.length?'Select a driver…':'No drivers available'}</option>${options}</select></label></div>`;
-    }).join('')+`<p role="status">${assigned.size} of ${driverRows.length} drivers assigned</p><button type="button" class="primary" data-v28-action="save-manual" ${editable&&!remaining.length&&groupIds.every(g=>bs28ManualDraft[g].length)?'':'disabled'}>SAVE MANUAL GROUP ASSIGNMENT</button>`;
+    }).join('')+`<p role="status">${assigned.size} of ${driverRows.length} drivers assigned, including ${usedLeaders.size} group leaders.</p><button type="button" class="primary" data-v28-action="save-manual" ${editable&&!remaining.length&&leadersComplete&&groupIds.every(g=>bs28ManualDraft[g].length)?'':'disabled'}>CONFIRM &amp; SAVE OFFICIAL DRAW</button>`;
     bs28ManualSignature=manualSignature;
    }
    $('bs28GroupPreview').textContent=driverRows.length?'Assign every driver and include at least one in each group. Use the arrows to change who starts first.':'Register drivers to begin assigning groups.';
@@ -3800,6 +3809,7 @@ async function bs28SetGroupLeader(groupId,driverId){
   if(!tx.committed)throw Error('The leader or group setup changed. Refresh and select again.');
   if(tx.snapshot?.val)data.groupRotationV28=tx.snapshot.val();
   bs28LeaderSignature='';bs28ManualSignature='';bs28PreviewSignature='';
+  if(id)bs28ManualDraft=Object.fromEntries(Object.entries(bs28ManualDraft).map(([group,members])=>[group,members.filter(driver=>String(driver)!==id)]));
   bs28RenderMain();
   bs28Show(id?'Group '+groupId+' leader saved. You can still edit leaders until the official draw is confirmed.':'Group '+groupId+' leader cleared. Select a replacement before saving the official draw.');
  }catch(e){bs28LeaderSignature='';bs28Show('Could not save group leader: '+e.message,true);bs28RenderMain()}
