@@ -266,15 +266,13 @@ function route(s,p,admin,now,upload){
     const name=clean(p.name,80),phone=clean(p.phone,20),method=p.method;
     check(/^\+?[\d -]+$/.test(phone)&&/^\d{8,15}$/.test(phone.replace(/\D/g,'')),'Check WhatsApp number');
     check((c.pay==='Both'?['Cash','QR']:[c.pay]).includes(method),'Check the payment method');
-    const feeCents=fullFeeCents_(c),reference=String(p.paymentReference||'').trim();
+    const feeCents=fullFeeCents_(c);
     if(method==='Free'){
-      check(c.pay==='Free'&&feeCents===0&&!p.received&&!reference,
+      check(c.pay==='Free'&&feeCents===0&&!p.received,
         'Free entries must have zero fee and zero amount received.');
     }else{
-      check(feeCents>0&&p.received===true,'Confirm receipt of the full entry fee.');
-      if(method==='QR')check(reference.length>=3&&reference.length<=120,
-        'Enter the bank transaction reference after independently verifying the full QR transfer.');
-      else check(!reference,'A bank reference is only required for QR payment.');
+      check(feeCents>0&&p.received===true,
+        'Confirm the full entry fee was received. For QR, check the incoming bank payment first.');
     }
     check(Array.isArray(p.members)&&p.members.length===(c.size===1?0:c.size),'Complete the team');
     const members=p.members.map(m=>clean(m,80));
@@ -292,9 +290,9 @@ function route(s,p,admin,now,upload){
       appendPaymentRecord_(entry,{paymentId:'CASH-'+entry.id+'-'+now,amountCents:feeCents,method:'Cash',
         status:'received',recordedAt:now,recordedBy:'organiser',note:'Full cash payment confirmed.'});
     }else if(method==='QR'){
-      entry.paymentReference=reference;entry.paymentVerifiedAt=now;entry.paymentVerifiedBy='organiser';
+      entry.paymentVerifiedAt=now;entry.paymentVerifiedBy='organiser';
       appendPaymentRecord_(entry,{paymentId:'QR-'+entry.id+'-'+now,amountCents:feeCents,method:'QR',
-        status:'verified',reference,recordedAt:now,recordedBy:'organiser',
+        status:'verified',recordedAt:now,recordedBy:'organiser',
         note:'Full QR transfer independently verified in bank.'});
     }
     active.push(entry);
@@ -322,8 +320,8 @@ function route(s,p,admin,now,upload){
         x.status===expectedStatus&&x.amountCents===feeCents);
       check(feeCents>0&&Number(entry.paymentAmountCents)===feeCents&&record,
         'Full payment record is missing. Do not confirm this walk-in.');
-      if(entry.method==='QR')check(entry.paymentReference&&entry.paymentVerifiedAt&&entry.paymentVerifiedBy,
-        'QR bank reference and verification audit are missing.');
+      if(entry.method==='QR')check(entry.paymentVerifiedAt&&entry.paymentVerifiedBy,
+        'QR payment confirmation audit is missing.');
       if(entry.method==='Cash')check(entry.cashReceivedAt&&entry.cashReceivedBy,
         'Cash receipt audit is missing.');
     }
@@ -415,9 +413,9 @@ function route(s,p,admin,now,upload){
       if(pay.method==='Cash')check(pay.status==='received'||pay.status==='superseded','Cash ledger entries must represent full cash received.');
       if(pay.method==='QR'){
         check(pay.status!=='received','A QR screenshot or receipt is not bank verification.');
-        if(pay.status==='verified')check(typeof pay.reference==='string'&&pay.reference.trim()&&
-          Number(pay.recordedAt)>0&&typeof pay.recordedBy==='string'&&pay.recordedBy.trim(),
-          'Verified QR payment requires a bank reference and audit details.');
+        if(pay.status==='verified')check(Number(pay.recordedAt)>0&&
+          typeof pay.recordedBy==='string'&&pay.recordedBy.trim(),
+          'Confirmed QR payment requires a confirmation time and actor.');
       }
       if(pay.status==='received')check(Number(pay.recordedAt)>0&&typeof pay.recordedBy==='string'&&pay.recordedBy.trim(),
         'Cash payment requires a recorded time and audit actor.');
@@ -460,10 +458,9 @@ function route(s,p,admin,now,upload){
           check(confirmed.length===1&&confirmed[0].method===method&&confirmed[0].status===expected&&
             confirmed[0].amountCents===feeCents,'Paid entry is missing one verified full-fee payment record.');
           if(method==='QR'){
-            check(String(r.paymentReference||confirmed[0].reference||'').trim()&&
-              Number(r.paymentVerifiedAt||confirmed[0].recordedAt)>0&&
+            check(Number(r.paymentVerifiedAt||confirmed[0].recordedAt)>0&&
               String(r.paymentVerifiedBy||confirmed[0].recordedBy||'').trim(),
-              'QR payment is missing its bank reference or verification audit.');
+              'QR payment is missing its confirmation audit.');
           }else{
             check(Number(r.cashReceivedAt||confirmed[0].recordedAt)>0&&
               String(r.cashReceivedBy||confirmed[0].recordedBy||'').trim(),
@@ -537,7 +534,8 @@ function route(s,p,admin,now,upload){
       check(byDriver[pay.driverId]&&Number.isSafeInteger(pay.amountCents)&&pay.amountCents>0&&['Cash','QR'].includes(pay.method)&&['pending','received','verified','superseded'].includes(pay.status),'Invalid payment record.');
       if(pay.method==='Cash')check(pay.status==='received'||pay.status==='superseded','Cash ledger entries must represent received cash.');
       if(pay.method==='QR'&&pay.status==='received')check(false,'QR transfers must be independently verified.');
-      if(pay.method==='QR'&&pay.status==='verified')check(typeof pay.reference==='string'&&pay.reference.trim(),'Verified QR payment requires a bank reference.');
+      if(pay.method==='QR'&&pay.status==='verified')check(Number(pay.recordedAt)>0&&typeof pay.recordedBy==='string'&&pay.recordedBy.trim(),
+        'Confirmed QR payment requires a confirmation time and actor.');
       const r=byDriver[pay.driverId],entry=r.registrationId?byRegistration.get(r.registrationId):null;
       if(!entry)continue;
       entry.offlinePayments=entry.offlinePayments||[];
@@ -624,7 +622,7 @@ function route(s,p,admin,now,upload){
   }
   if(a==='finish'){
     check(r.status==='syncing'&&/^\d+$/.test(p.num),'Refresh the dashboard');
-    if(r.method==='QR')check(r.paymentReference&&r.paymentVerifiedAt&&r.paymentVerifiedBy,'QR bank verification reference is missing. Do not mark this entry paid.');
+    if(r.method==='QR')check(r.paymentVerifiedAt&&r.paymentVerifiedBy,'QR payment confirmation audit is missing. Do not mark this entry paid.');
     Object.assign(r,{status:'approved',num:p.num,paid:r.method==='QR',until:0,rev:(r.rev||0)+1});return true;
   }
   check(false,'Unknown request');
@@ -785,12 +783,14 @@ function reviewEntry_(s,p,now,uid){
     if(p.op==='reject'){
       r.status='expired';r.until=now;
     }else{
-      check(p.op==='approve' && (r.method!=='QR'||(s.config.pay==='QR'||s.config.pay==='Both')&&r.receipt&&p.verified===true&&typeof p.reference==='string'&&p.reference.trim().length>=3&&p.reference.trim().length<=120),'For QR, open the receipt, independently verify the full incoming bank transaction and enter its bank reference.');
+      check(p.op==='approve' && (r.method!=='QR'||(s.config.pay==='QR'||s.config.pay==='Both')&&r.receipt&&p.verified===true),
+        'For QR, open the uploaded receipt, verify that the full payment reached the bank, then confirm payment.');
       if(r.method==='QR'){
         const amountCents=fullFeeCents_(s.config);
-        r.paymentReference=p.reference.trim();r.paymentVerifiedAt=now;r.paymentVerifiedBy=uid;r.paymentAmountCents=amountCents;
+        r.paymentReference='';
+        r.paymentVerifiedAt=now;r.paymentVerifiedBy=uid;r.paymentAmountCents=amountCents;
         appendPaymentRecord_(r,{paymentId:'QR-'+r.id+'-'+now,amountCents,method:'QR',status:'verified',
-          reference:r.paymentReference,recordedAt:now,recordedBy:uid,note:'Bank transaction independently verified by organiser.'});
+          recordedAt:now,recordedBy:uid,note:'Uploaded receipt reviewed and full bank payment confirmed by organiser.'});
       }
       // Reuse the existing durable lock. Persist before the conditional roster write.
       r.accountantApproved=true;r.status='syncing';r.until=0;
