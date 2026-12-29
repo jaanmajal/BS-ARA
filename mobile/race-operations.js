@@ -1,11 +1,14 @@
-/* Shared Main / Marshal mode and recovery controls. No administrator secret in this client. */
+/* Shared Main / Marshal mode and recovery controls.
+   Real events use the trusted HTTPS operations service. The direct client engine
+   remains available only for the isolated PLANB-TEST pilot. */
 window.installRaceOps=host=>{
 'use strict';
 const $=id=>document.getElementById(id),clone=structuredClone,phone=host.phone,store=window.BSARA_OFFLINE_STORE;
 const cache=id=>'bsara-mode:'+id;
-const ready=()=>window.BSARA_OPERATIONS_READY===true||!!(event&&localStorage.getItem('spark-ready:'+event)==='1');
+const endpoint=()=>String(window.BSARA_OPERATIONS_ENDPOINT||'').trim();
+const ready=()=>window.BSARA_OPERATIONS_READY===true&&/^https:\/\//i.test(endpoint());
 const pilot=()=>!ready()&&host.activeEventId()==='PLANB-TEST';
-let event='',sub,watch,state={mode:'A',version:0},loaded=false;
+let event='',sub=null,watch=null,watchUid='',watchApp=null,retryAt=0,state={mode:'A',version:0},loaded=false;
 const el=(tag,text,parent)=>{const n=document.createElement(tag);n.textContent=text;parent?.append(n);return n};
 const panel=el('section','');panel.id='raceOperations';panel.className='card';
 panel.setAttribute('aria-label','Race operation mode');
@@ -16,59 +19,104 @@ let busy=false,releases;
 function button(parent,label,fn){
  const b=el('button',label,parent);b.type='button';
  b.onclick=async()=>{
-  if(busy)return;
+  if(busy||b.disabled)return;
   busy=true;b.disabled=true;info.textContent='';
-  try{await fn()}catch(e){info.textContent=e.message}finally{busy=false;b.disabled=false}
+  try{await fn()}catch(e){info.textContent=e.message}
+  finally{busy=false;paint()}
  };return b;
 }
 async function request(action,body={}){
  const id=host.activeEventId(),user=host.auth?.currentUser;
- if(!host.online||!navigator.onLine||!host.connectedToServer||!user||host.dbRef?.key!==id||(!phone&&!host.controlSessionOwner))throw Error('Connect the correct event first.');
- const valid=()=>host.connectedToServer&&host.activeEventId()===id&&host.auth?.currentUser===user&&host.dbRef?.key===id;
- const out=await BSARA_SPARK(host.app.database(),{uid:user.uid,anonymous:user.isAnonymous,admin:!phone&&!user.isAnonymous},
-  {...body,action,event:id,session:phone?host.marshalSessionId:host.controlSessionId,version:state.version},valid);
+ const sessionId=phone?host.marshalSessionId:host.controlSessionId;
+ if(!host.online||!navigator.onLine||!host.connectedToServer||!user||host.dbRef?.key!==id||(!phone&&!host.controlSessionOwner))
+  throw Error('Connect the correct event first.');
+ const isPilot=pilot();
+ if(!isPilot&&(!ready()||!loaded||event!==id))
+  throw Error('Trusted Plan A / Plan B service is not deployed or the event mode is not verified. Do not start Smart Sync.');
+ const valid=()=>host.connectedToServer&&host.activeEventId()===id&&host.auth?.currentUser?.uid===user.uid&&
+  host.dbRef?.key===id&&(phone?host.marshalSessionId===sessionId:host.controlSessionOwner&&host.controlSessionId===sessionId);
+ const payload={...body,action,event:id,session:sessionId,version:state.version};
+ let out;
+ if(isPilot){
+  out=await BSARA_SPARK(host.app.database(),{uid:user.uid,anonymous:user.isAnonymous,admin:!phone&&!user.isAnonymous},payload,valid);
+ }else{
+  const token=await user.getIdToken();
+  const response=await fetch(endpoint(),{
+   method:'POST',mode:'cors',cache:'no-store',credentials:'omit',
+   headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+   body:JSON.stringify(payload)
+  });
+  const result=await response.json().catch(()=>({error:'Operations service returned an unreadable response.'}));
+  if(!response.ok)throw Error(result.error||('Operations service returned HTTP '+response.status+'.'));
+  out=result;
+ }
  if(!valid())throw Error('Session changed. Refresh and verify the assignment.');
  return out;
 }
-const modeB=()=>ready()&&event===host.activeEventId()&&state.mode==='B';
+const modeB=()=>event===host.activeEventId()&&loaded&&host.connectedToServer&&state.mode==='B'&&(ready()||pilot());
 function paint(){
  if($('pilotControls'))$('pilotControls').hidden=!pilot();
  if($('pilotVerify'))$('pilotVerify').hidden=!pilot();
- if(!ready()){
-  panel.hidden=phone;
-  title.textContent=pilot()?'PLAN B  /  PHONE TRIAL':'PLAN A  /  ONLINE';
-  msg.textContent=event+' · '+(host.connectedToServer?'Connected':'Offline');
-  info.textContent=pilot()?'Use Smart Sync below Marshal Management to approve each phone.':'Plan B and Emergency Marshal Recovery need Firebase setup. Plan A remains available.';
+ const sameEvent=event===host.activeEventId();
+ const modeVerified=!!(loaded&&sameEvent&&host.connectedToServer);
+ const serviceReady=ready();
+ if(!serviceReady){
+  panel.hidden=phone&&!pilot();
+  title.textContent=pilot()?'PLAN B / PHONE TRIAL':state.mode==='B'?'PLAN B / SMART SYNC · UNVERIFIED':'PLAN A / ONLINE';
+  msg.textContent=event+' · '+(modeVerified?'Firebase mode verified':host.connectedToServer?'Firebase connected · mode unverified':'Offline / unverified');
+  info.textContent=pilot()?'Isolated test event only. Use Smart Sync below Marshal Management to approve each phone.':
+   state.mode==='B'?'A cached or legacy Plan B setting was found, but the trusted operations service is not enabled. Do not issue offline SS assignments until the service and matching Firebase Rules are deployed.':
+   'Plan A remains available. Plan B, Release Marshal and Emergency Recovery require the trusted operations service and matching Firebase Rules.';
   for(const b of controls.querySelectorAll('button')){
-   b.disabled=!pilot()||b.dataset.mode!=='B';
-   b.setAttribute('aria-pressed',String(b.dataset.mode===(pilot()?'B':'A')));
+   const allowed=pilot()&&b.dataset.mode==='B';
+   b.disabled=!allowed||busy;
+   if(b.dataset.mode)b.setAttribute('aria-pressed',String(b.dataset.mode===(pilot()?'B':'A')));
   }
   return;
  }
- title.textContent=modeB()?'PLAN B  /  SMART SYNC':'PLAN A  /  ONLINE';
- msg.textContent=event+' · '+(loaded&&host.connectedToServer?'Connected':'Offline / unverified');
- for(const b of controls.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));
+ if(!modeVerified){
+  panel.hidden=phone;
+  title.textContent=state.mode==='B'?'PLAN B / SMART SYNC · UNVERIFIED':'PLAN A / ONLINE · UNVERIFIED';
+  msg.textContent=event+' · '+(host.connectedToServer?'Firebase connected · mode not verified':'Offline / unverified');
+  info.textContent='Could not verify race mode. Check the raceModes read permission in Firebase Rules, then reconnect.';
+  for(const b of controls.querySelectorAll('button'))b.disabled=true;
+  if(phone)controls.hidden=true;
+  return;
+ }
+ title.textContent=modeB()?'PLAN B / SMART SYNC':'PLAN A / ONLINE';
+ msg.textContent=event+' · Connected · Mode verified';
+ for(const b of controls.querySelectorAll('button')){
+  b.disabled=busy;
+  if(b.dataset.mode)b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));
+ }
  if(phone)controls.hidden=!modeB();
 }
 function observe(){
- const id=host.activeEventId();
- if(event!==id||watch&&(!host.app||!host.auth?.currentUser||watch.root.toString()!==host.app.database().ref().toString())){
+ const id=host.activeEventId(),user=host.auth?.currentUser,uid=user?.uid||'';
+ if(event!==id||watch&&(watchApp!==host.app||watchUid!==uid)){
   if(watch)watch.off('value',sub);
-  event=id;watch=null;loaded=false;details.replaceChildren();info.textContent='';
-  if(!phone)releases.replaceChildren();
+  event=id;watch=null;sub=null;watchUid='';watchApp=null;loaded=false;retryAt=0;
+  details.replaceChildren();info.textContent='';
+  if(!phone&&releases)releases.replaceChildren();
   state=JSON.parse(localStorage.getItem(cache(id))||'null')||{mode:'A',version:0};
  }
- if(host.app&&host.online&&host.auth?.currentUser&&host.dbRef?.key===id&&!watch){
-  watch=host.app.database().ref('raceModes/'+id);
-  sub=watch.on('value',s=>{
-   if(id!==host.activeEventId())return;
-   localStorage.setItem('spark-ready:'+id,'1');
-   if(!loaded)info.textContent='';
-   panel.hidden=false;
-   for(const b of controls.querySelectorAll('button'))b.disabled=false;
-   state=s.val()||{mode:'A',version:0};loaded=true;localStorage.setItem(cache(id),JSON.stringify(state));paint();
+ if(host.app&&host.online&&user&&host.dbRef?.key===id&&!watch&&Date.now()>=retryAt){
+  const ref=host.app.database().ref('raceModes/'+id);
+  watch=ref;watchUid=uid;watchApp=host.app;
+  sub=ref.on('value',snap=>{
+   if(id!==host.activeEventId()||host.auth?.currentUser?.uid!==uid)return;
+   state=snap.val()||{mode:'A',version:0};loaded=true;retryAt=0;
+   localStorage.setItem(cache(id),JSON.stringify(state));paint();
    if(phone)host.outboxStatus().catch(console.warn);
-  },()=>{loaded=false;info.textContent='Cannot verify mode. Check access.'});
+  },()=>{
+   loaded=false;
+   info.textContent=host.connectedToServer?
+    'Firebase is connected, but access to raceModes was denied. Check the published Firebase Rules.':
+    'Cannot verify Plan A / Plan B mode while offline.';
+   try{ref.off('value',sub)}catch{}
+   if(watch===ref){watch=null;sub=null;watchUid='';watchApp=null}
+   retryAt=Date.now()+10000;paint();
+  });
  }
  paint();
 }
