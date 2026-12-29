@@ -15,8 +15,20 @@ module.exports=function build(snapshot,admin){
  const ok="!root.child('raceOperations').child($eventId).child('retired').child(auth.uid).exists()";
  r.raceModes={$eventId:{'.read':'auth != null','.write':false}};
  r.raceOperations={'.read':false,'.write':false};
- // Registry paths from the old trial are now server-owned. Remove pilot-specific client permissions.
- r.marshalStageReservations={$eventId:{'.read':admin,'.write':false}};
+ // The trusted service is the only writer for reservations and reconciliation records.
+ // A Marshal may read only the one active SS assigned to its current authenticated session.
+ const registry="root.child('marshalStageReservations').child($eventId)";
+ const session="root.child('marshalSessions').child($eventId).child(auth.uid)";
+ const access="root.child('marshalAccessControl').child($eventId)";
+ const finished="(!root.child('events').child($eventId).child('marshalFinishedAt').exists() || now < root.child('events').child($eventId).child('marshalFinishedAt').val()+86400000)";
+ const anonymous="auth != null && auth.token.firebase.sign_in_provider == 'anonymous'";
+ const assignedRead="$stage.matches(/^SS([1-9]|1[0-9]|20)$/) && ("+admin+" || ("+anonymous+" && "+access+".child('enabled').val()==true && "+session+".child('enabled').val()==true && "+session+".child('token').val()=="+access+".child('token').val() && "+session+".child('marshalSessionId').val()==data.child('sessionId').val() && auth.uid==data.child('authUid').val() && data.child('status').val()=='active' && "+registry+".child('_users').child(auth.uid).val()==$stage && "+finished+"))";
+ r.marshalStageReservations={$eventId:{
+  '.read':admin,'.write':false,
+  _users:{'.read':false,'.write':false},
+  _drivers:{'.read':false,'.write':false},
+  $stage:{'.read':assignedRead,'.write':false}
+ }};
  r.marshalSyncStatus={$eventId:{'.read':admin,'.write':false}};
  r.marshalFirstStarts={$eventId:{'.read':admin,'.write':false}};
  for(const path of ['stageLocks/$eventId/$stage','events/$eventId/groupRotationV28','events/$eventId/results/$driverId/$stage','events/$eventId/penalties/$driverId/$stage','events/$eventId/dnfRosterCount','rotationRequests/$eventId/$groupId']){
