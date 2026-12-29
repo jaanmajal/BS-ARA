@@ -663,9 +663,11 @@ function start(root,event,control){
  }
  async function exportPlanCUpdate47(){await desk();downloadPlanC47(false)}
  async function finalHandoverPlanC47(){
-   if(c.handoverClosed){
-     const saved=await api('handoverExport');
-     if(!saved?.closed||!saved.snapshot)throw Error('Saved final handover snapshot is unavailable. Contact the organiser before retrying.');
+   // First recover a previously committed handover. This covers a lost browser
+   // response after Main/Firebase already locked the event.
+   let saved=null;
+   try{saved=await api('handoverExport')}catch(_){}
+   if(saved?.closed&&saved.snapshot){
      c=saved.c||c;
      downloadPlanC47(true,saved.snapshot);
      return;
