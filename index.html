@@ -3796,18 +3796,21 @@ async function bs28SetGroupLeader(groupId,driverId){
  if(id&&Object.entries(leaders).some(([g,value])=>g!==groupId&&String(value)===id))return bs28Show('Each group must have a different leader.',true);
  if(String(leaders[groupId]||'')===id)return;
  try{
-  const tx=await bs28EventRef().transaction(old=>{
-   if(!old||old.phase!=='SETUP'||old.enabled||old.preparedGroups)return;
-   const v=JSON.parse(JSON.stringify(old)),groups=bs28GroupIdsForPlan(v,driverIds),saved=v.leaderSelections||{};
-   if(!groups.includes(groupId)||id&&!Object.hasOwn(v.drivers||{},id))return;
+  const tx=await dbRef.transaction(event=>{
+   const old=event?.groupRotationV28;
+   if(!event||!old||old.phase!=='SETUP'||old.enabled||old.preparedGroups)return;
+   const currentIds=Object.keys(event.drivers||{}).map(String);
+   if(id&&!currentIds.includes(id))return;
+   const v=JSON.parse(JSON.stringify(old)),groups=bs28GroupIdsForPlan(v,currentIds),saved=v.leaderSelections||{};
+   if(!groups.includes(groupId))return;
    if(id&&Object.entries(saved).some(([g,value])=>g!==groupId&&String(value)===id))return;
    if(id)saved[groupId]=id;else delete saved[groupId];
    v.leaderSelections=saved;v.revision=(v.revision||0)+1;v.audit=v.audit||{};
    const now=Date.now();v.audit['leader-'+groupId+'-'+now]={action:id?'SET_GROUP_LEADER':'CLEAR_GROUP_LEADER',groupId,driverId:id||null,at:now};
-   return v;
+   return {...event,groupRotationV28:v};
   },undefined,false);
   if(!tx.committed)throw Error('The leader or group setup changed. Refresh and select again.');
-  if(tx.snapshot?.val)data.groupRotationV28=tx.snapshot.val();
+  if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val());
   bs28LeaderSignature='';bs28ManualSignature='';bs28PreviewSignature='';
   if(id)bs28ManualDraft=Object.fromEntries(Object.entries(bs28ManualDraft).map(([group,members])=>[group,members.filter(driver=>String(driver)!==id)]));
   bs28RenderMain();
