@@ -142,6 +142,19 @@ function doPost(e){
   finally{if(lock.hasLock())lock.releaseLock()}
 }
 function check(ok,msg){if(!ok){const e=new Error(msg);e.userMessage=msg;throw e}}
+function fullFeeCents_(config){
+  const fee=Number(config&&config.fee);
+  const cents=Math.round(fee*100);
+  check(Number.isFinite(fee)&&fee>=0&&Number.isSafeInteger(cents),'Invalid configured entry fee.');
+  if(config&&config.pay==='Free')check(cents===0,'Free entries must have a zero entry fee.');
+  else check(cents>0,'Paid entries require a positive full entry fee.');
+  return cents;
+}
+function appendPaymentRecord_(entry,record){
+  entry.paymentHistory=Array.isArray(entry.paymentHistory)?entry.paymentHistory:[];
+  check(!entry.paymentHistory.some(x=>x&&x.paymentId===record.paymentId),'Duplicate payment record.');
+  entry.paymentHistory.push(record);
+}
 
 function canonicalPlanC47_(value){
   if(value===null||typeof value!=='object')return JSON.stringify(value);
@@ -244,7 +257,16 @@ function route(s,p,admin,now,upload){
     const name=clean(p.name,80),phone=clean(p.phone,20),method=p.method;
     check(/^\+?[\d -]+$/.test(phone)&&/^\d{8,15}$/.test(phone.replace(/\D/g,'')),'Check WhatsApp number');
     check((c.pay==='Both'?['Cash','QR']:[c.pay]).includes(method),'Check the payment method');
-    check(p.present===true&&(method==='Free'||p.received===true),'Confirm attendance and payment');
+    const feeCents=fullFeeCents_(c),reference=String(p.paymentReference||'').trim();
+    if(method==='Free'){
+      check(c.pay==='Free'&&feeCents===0&&!p.received&&!reference,
+        'Free entries must have zero fee and zero amount received.');
+    }else{
+      check(feeCents>0&&p.received===true,'Confirm receipt of the full entry fee.');
+      if(method==='QR')check(reference.length>=3&&reference.length<=120,
+        'Enter the bank transaction reference after independently verifying the full QR transfer.');
+      else check(!reference,'A bank reference is only required for QR payment.');
+    }
     check(Array.isArray(p.members)&&p.members.length===(c.size===1?0:c.size),'Complete the team');
     const members=p.members.map(m=>clean(m,80));
     const active=list.filter(live);
@@ -254,7 +276,18 @@ function route(s,p,admin,now,upload){
     const count=active.length+Math.max((c.manual||[]).length,Number(p.manualCount)||0);
     check(count<1000&&(!c.max||count<c.max),'All places are taken or held.');
     const entry={id:'R'+(s.serial=(s.serial||0)+1),token:Utilities.getUuid(),name,phone,method,members,
-      walkIn:true,status:'walkSync',rev:1,until:0,version:s.version,started:now};
+      walkIn:true,status:'walkSync',rev:1,until:0,version:s.version,started:now,
+      paymentAmountCents:method==='Free'?0:feeCents,paid:false};
+    if(method==='Cash'){
+      entry.cashReceivedAt=now;entry.cashReceivedBy='organiser';
+      appendPaymentRecord_(entry,{paymentId:'CASH-'+entry.id+'-'+now,amountCents:feeCents,method:'Cash',
+        status:'received',recordedAt:now,recordedBy:'organiser',note:'Full cash payment confirmed.'});
+    }else if(method==='QR'){
+      entry.paymentReference=reference;entry.paymentVerifiedAt=now;entry.paymentVerifiedBy='organiser';
+      appendPaymentRecord_(entry,{paymentId:'QR-'+entry.id+'-'+now,amountCents:feeCents,method:'QR',
+        status:'verified',reference,recordedAt:now,recordedBy:'organiser',
+        note:'Full QR transfer independently verified in bank.'});
+    }
     active.push(entry);
     s.entries=active;
     return own(entry);
@@ -264,11 +297,28 @@ function route(s,p,admin,now,upload){
     const entry=list.find(x=>x.id===p.id);
     check(entry&&entry.walkIn&&entry.status==='walkSync','Refresh dashboard before retrying.');
     if(a==='walkCancel'){
+      check(!(entry.paymentHistory||[]).some(x=>x&&['received','verified'].includes(x.status)),
+        'Payment already recorded. Keep this entry and resolve roster sync; do not delete its payment history.');
       s.entries=list.filter(x=>x.id!==entry.id);
       return true;
     }
     check(typeof p.num==='string'&&/^\d+$/.test(p.num),'Check race number');
-    Object.assign(entry,{status:'approved',num:p.num,paid:entry.method!=='Free',arrived:entry.started});
+    const feeCents=fullFeeCents_(c);
+    if(entry.method==='Free'){
+      check(c.pay==='Free'&&feeCents===0&&Number(entry.paymentAmountCents||0)===0&&
+        !(entry.paymentHistory||[]).length,'Free entry payment validation failed.');
+    }else{
+      const expectedStatus=entry.method==='QR'?'verified':'received';
+      const record=(entry.paymentHistory||[]).find(x=>x&&x.method===entry.method&&
+        x.status===expectedStatus&&x.amountCents===feeCents);
+      check(feeCents>0&&Number(entry.paymentAmountCents)===feeCents&&record,
+        'Full payment record is missing. Do not confirm this walk-in.');
+      if(entry.method==='QR')check(entry.paymentReference&&entry.paymentVerifiedAt&&entry.paymentVerifiedBy,
+        'QR bank reference and verification audit are missing.');
+      if(entry.method==='Cash')check(entry.cashReceivedAt&&entry.cashReceivedBy,
+        'Cash receipt audit is missing.');
+    }
+    Object.assign(entry,{status:'approved',num:p.num,paid:entry.method!=='Free',arrived:entry.started,rev:(entry.rev||0)+1});
     return own(entry);
   }
   const used=list.filter(live).length+(c.manual||[]).length;
@@ -445,7 +495,16 @@ function route(s,p,admin,now,upload){
     check(r.status==='syncing'&&!r.accountantApproved,'Refresh dashboard');
     r.status='pending';return true;
   }
-  if(a==='paid'){check(r.status==='approved'&&r.method==='Cash','Invalid payment');r.paid=true;return true}
+  if(a==='paid'){
+    check(r.status==='approved'&&r.method==='Cash'&&!r.paid&&r.rev===p.rev,'Refresh payment status.');
+    check(p.cashReceived===true,'Confirm the full cash entry fee was physically received.');
+    const amountCents=fullFeeCents_(c);
+    r.paid=true;r.cashReceivedAt=now;r.cashReceivedBy='organiser';r.paymentAmountCents=amountCents;
+    appendPaymentRecord_(r,{paymentId:'CASH-'+r.id+'-'+now,amountCents,method:'Cash',status:'received',
+      recordedAt:now,recordedBy:'organiser',note:'Full cash payment confirmed.'});
+    r.rev=(r.rev||0)+1;
+    return true;
+  }
   if(a==='revise'||a==='decline'||a==='lock'){
     check(r.status==='pending'&&r.rev===p.rev,'Entry changed. Refresh and review again.');
     if(a==='decline'){r.until=now;r.status='expired';return true}
