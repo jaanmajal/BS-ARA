@@ -3248,7 +3248,20 @@ let bs28Preview=null,bs28PulseBusy=false,bs28PulseQueued=false,bs28PreviewSignat
 // active when Main Control's own session is blocking the coordinator.
 let bs28InboxWatcher=null,bs28InboxHandler=null,bs28InboxEvent='',bs28InboxPending=0,bs28CoordinatorWarning='';
 const bs28Core=window.BS28;
-const bs28Plan=()=>data?.groupRotationV28||data?.groupDrawDraftV28||null;
+function bs28UsablePlan(value){
+ return !!(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length&&
+  value.stages&&typeof value.stages==='object'&&!Array.isArray(value.stages)&&
+  (value.phase==='SETUP'||value.phase==='RACING'||value.drawStatus==='OFFICIAL'||value.enabled===true));
+}
+function bs28Plan(){
+ const rotation=data?.groupRotationV28,draft=data?.groupDrawDraftV28;
+ if(bs28UsablePlan(rotation))return rotation;
+ if(bs28UsablePlan(draft))return draft;
+ // Keep non-empty malformed records visible and blocking; only truly empty placeholders are ignored.
+ if(rotation&&typeof rotation==='object'&&!Array.isArray(rotation)&&Object.keys(rotation).length)return rotation;
+ if(draft&&typeof draft==='object'&&!Array.isArray(draft)&&Object.keys(draft).length)return draft;
+ return null;
+}
 const bs28OrderMode=p=>p?.startOrderMode==='performance'?'performance':'random';
 const bs28AssignmentModeForPlan=p=>p?.assignmentMode==='manual'?'manual':'random';
 const bs28OrderLabel=(p,format=data.scoringFormat)=>bs28OrderMode(p)==='random'?'RANDOM DRAW (FAIR RANDOM)':
@@ -3622,16 +3635,30 @@ function bs28WatchInbox(){
 }
 async function bs28Initialize(){
  if(!bs28CanWrite())return bs28Show('Connect as the active Main Control device before preparing the group draw.',true);
- if(bs28Plan())return bs28Show('A group draw draft or official Group Rotation already exists for this event.',true);
+ if(bs28Plan())return bs28Show('A group draw draft or official Group Rotation already exists for this event. Review the saved setup instead of initializing again.',true);
  if(Object.values(data.results||{}).some(byStage=>Object.values(byStage||{}).some(Boolean)))return bs28Show('Cannot prepare a group draw during an existing race. Use a fresh event.',true);
  if(!confirm('PREPARE GROUP DRAW for Event ID '+activeEventId()+'? This creates an editable draft only. The Group Rotation engine will not be initialized until you confirm and save the official draw.'))return;
  const stages={};data.cutoffs.forEach((_,i)=>{stages[bs28Core.ss(i)]={included:true,open:false,cancelled:false}});
  const now=Date.now(),draft={version:28,enabled:false,phase:'SETUP',revision:1,groupCount:0,assignmentMode:'random',startOrderMode:'random',setupGroupCount:2,setupGroupIds:[],leaderSelections:{},preparedGroups:null,stages,groups:{},stageOwners:{},orders:{},lateCatchup:{},audit:{init:{action:'CREATE_GROUP_DRAW_DRAFT',at:now}}};
  try{
-  const tx=await dbRef.transaction(event=>event&&!event.groupRotationV28&&!event.groupDrawDraftV28?{...event,groupDrawDraftV28:draft}:undefined,undefined,false);
-  if(!tx.committed)throw Error('A group draw draft or official Group Rotation already exists.');
+  const tx=await dbRef.transaction(event=>{
+   if(!event)return;
+   const emptyPlaceholder=value=>!!(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===0);
+   const rotation=event.groupRotationV28,existingDraft=event.groupDrawDraftV28;
+   // Never replace a real or malformed non-empty plan. An empty object is only a stale placeholder.
+   if((rotation&&!emptyPlaceholder(rotation))||(existingDraft&&!emptyPlaceholder(existingDraft)))return;
+   if(Object.values(event.results||{}).some(byStage=>Object.values(byStage||{}).some(Boolean)))return;
+   const next={...event};
+   if(emptyPlaceholder(rotation))delete next.groupRotationV28;
+   if(emptyPlaceholder(existingDraft))delete next.groupDrawDraftV28;
+   next.groupDrawDraftV28=draft;
+   return next;
+  },undefined,false);
+  if(!tx.committed)throw Error('Firebase contains an existing draw, a non-empty rotation record, or race results. Nothing was changed; refresh and inspect the saved event before retrying.');
   if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val());
-  bs28Preview=null;bs28Show('Group draw draft created. No Group Rotation engine is active. Choose group leaders and assignment method, then save the official draw.');
+  bs28Preview=null;bs28PreviewSignature='';bs28LeaderSignature='';bs28ManualSignature='';
+  bs28RenderMain();
+  bs28Show('Group draw draft created. Empty initialization placeholders were safely cleared. No official draw or Group Rotation engine is active. Choose 1 group if required, then select leaders and save the official draw.');
  }catch(e){bs28Show('Cannot create group draw draft: '+e.message,true)}
 }
 async function bs28Toggle(stage){
