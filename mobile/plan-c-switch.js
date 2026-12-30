@@ -1,6 +1,6 @@
 // Local handover only. No score import, queue edits or Firebase operations.
 window.addEventListener('load',()=>{
- const target=document.querySelector('.mHub')||document.getElementById('marshalConnectionPanel')
+ const target=document.getElementById('phoneBackupArea')||document.querySelector('.mHub')||document.getElementById('marshalConnectionPanel')
  if(!target)return
  const start=document.createElement('button')
  start.type='button';start.textContent='Switch to Plan C';start.id='planCSwitch'

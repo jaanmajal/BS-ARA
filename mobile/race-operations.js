@@ -312,7 +312,7 @@ if(phone){
   b.addEventListener('levelchange',update);b.addEventListener('chargingchange',update);update();
  }).catch(()=>{});
 }else{
- const loadBackup=()=>import('./main-emergency.js?v=484').then(m=>m.installBackup(host)).catch(e=>console.warn('Main backup unavailable',e));
+ const loadBackup=()=>import('./main-emergency.js?v=menu1').then(m=>m.installBackup(host)).catch(e=>console.warn('Main backup unavailable',e));
  if(document.readyState==='complete')loadBackup();
  else window.addEventListener('load',loadBackup,{once:true});
  for(const mode of ['A','B']){
@@ -348,7 +348,8 @@ if(phone){
 }
 window.addEventListener('load',()=>{
  if(phone){
-  $('retrySync').before(panel);
+  const slot=$('phoneBackupArea');
+  if(slot)slot.append(panel);else $('retrySync').before(panel);
   const verify=button(null,'Retry SS',()=>host.verifySelectedVisit());
   verify.id='verifyVisit';verify.hidden=true;$('visitState').after(verify);
   $('stageSelect').addEventListener('change',()=>{
@@ -357,16 +358,16 @@ window.addEventListener('load',()=>{
 
  }
  else {
-  const small=matchMedia('(max-width:800px), (max-width:960px) and (pointer:coarse) and (max-height:540px)');
-  const place=()=>{
-   const marshal=$('marshalStageManagement');
-   if(small.matches&&marshal&&!marshal.classList.contains('araAway')&&document.body.dataset.araTab==='Race')marshal.prepend(panel);
-   else if(small.matches&&$('araHome'))$('araHome').prepend(panel);
-   else $('mainScoringFormatBanner').before(panel);
-  };
-  if($('marshalStageManagement'))new MutationObserver(place).observe($('marshalStageManagement'),{attributes:true,attributeFilter:['class']});
-  place();small.addEventListener('change',place);
+  if($('planArea'))$('planArea').append(panel);
+  else $('mainScoringFormatBanner').before(panel);
  }
- observe();setInterval(observe,1000);
+ const badge=$('araPlanBadge');
+ const displayMode=()=>{
+  const label=blocked()?'PLAN C · SCORING PAUSED':pilot()?'PLAN B · TRIAL':!event?'SELECT EVENT':
+   ready()&&!loaded?'CHECKING PLAN':modeB()?'PLAN B · SMART SYNC':'PLAN A · ONLINE';
+  if(badge&&badge.textContent!==label)badge.textContent=label;
+  if(document.body.dataset.plan!==label)document.body.dataset.plan=label;
+ };
+ observe();displayMode();setInterval(()=>{observe();displayMode()},1000);
 });
 };

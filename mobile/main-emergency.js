@@ -1,9 +1,9 @@
 import {installTakeover484} from './takeover484.js?v=484';
 /* Main only. Observe existing Firebase data without writing to it. */
 export function installBackup(host){
-const anchor=document.getElementById('localDataManagement');
+const anchor=document.getElementById('raceTransfer')||document.getElementById('localDataManagement');
 if(!anchor||document.getElementById('c3Backups'))return;
-anchor.insertAdjacentHTML('beforebegin',"<section id=\"c3Backups\" style=\"padding:14px;margin:14px 0;background:#101e2e;color:white;border:1px solid #39526e;border-radius:14px\">\n<h3 style=\"margin:0\">Plan C · Emergency backup</h3>\n<p id=\"c3Status\" role=\"status\">Waiting for Main…</p>\n<p>Last 8 changes received on this device. Keep Main open. Save each Marshal backup separately before takeover.</p>\n<select id=\"c3List\" aria-label=\"Emergency snapshots\" style=\"width:100%\"></select>\n<button type=\"button\" id=\"c3Get\" disabled>Download backup</button>\n<button type=\"button\" id=\"c3Folder\" hidden>Choose auto-save folder</button>\n<p id=\"c3Disk\">Browser storage only. Choose a folder again after reloading, or download a copy before leaving Main.</p>\n</section>");
+anchor.insertAdjacentHTML(anchor.id==='raceTransfer'?'afterbegin':'beforebegin',"<section id=\"c3Backups\" style=\"padding:14px;margin:14px 0;background:#101e2e;color:white;border:1px solid #39526e;border-radius:14px\">\n<h3 style=\"margin:0\">During the race · Emergency backup</h3>\n<p id=\"c3Status\" role=\"status\">Waiting for Main…</p>\n<p>Last 8 changes received on this device. Keep Main open. Save each Marshal backup separately before takeover.</p>\n<select id=\"c3List\" aria-label=\"Emergency snapshots\" style=\"width:100%\"></select>\n<button type=\"button\" id=\"c3Get\" disabled>Download backup</button>\n<button type=\"button\" id=\"c3Folder\" hidden>Choose auto-save folder</button>\n<p id=\"c3Disk\">Browser storage only. Choose a folder again after reloading, or download a copy before leaving Main.</p>\n</section>");
 let ref=null,source=null,locks=[],locksReady=false,detach=[];
 function bind(){
  const id=host.activeEventId();

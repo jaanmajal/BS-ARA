@@ -17,7 +17,7 @@ body.araMobile.marshal-view{--accent:#ffca5a}
 .araMobile header .brand h1:after{content:'MAIN CONTROL';display:block;font:800 10px/1.5 system-ui;letter-spacing:.16em;color:var(--accent)}
 .araMobile.marshal-view header .brand h1:after{content:'MARSHAL'}
 .araMobile #status{max-width:40%;font-size:10px!important;white-space:normal;overflow-wrap:anywhere}
-.araMobile .araAway,.araMobile #mainSectionShortcuts,.araMobile:not([data-ara-tab=Home]) .araSetup,.araMobile .sync-controls:has(#retrySync:disabled){display:none!important}
+.araMobile .araAway,.araMobile #mainSectionShortcuts,.araMobile:not([data-ara-tab=Home]) .araSetup,.araMobile:not(.marshal-view) .sync-controls:has(#retrySync:disabled){display:none!important}
 .araMobile[data-ara-tab=Home] #araHome{display:block}
 .araMobile[data-ara-tab]:not([data-ara-tab=Home]) #araHeading{display:block;font-weight:850;font-size:23px;letter-spacing:-.03em;margin:18px 0 12px}
 .araMobile #araDock,.araMobile #araMini{position:fixed;left:0;right:0;background:#0e1724;z-index:80;box-sizing:border-box}
@@ -88,9 +88,6 @@ body.araMobile.marshal-view #marshalConnectionFields{min-width:0}
 body.araMobile.marshal-view #marshalPublicResultsPanel{margin-top:12px}
 body.araMobile.marshal-view #marshalConnectionPanel #araJoin input{width:100%;min-width:0}
 body.araMobile.marshal-view #marshalConnectionPanel #araJoin h2{font-size:20px}
-body.araMobile #araTools:not(:empty){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 14px}
-#araTools button{padding:8px 2px;font:650 clamp(12px,3.4vw,14px)/1.2 system-ui;text-transform:none;letter-spacing:0;background:#151f30;color:#c9d5e6;min-height:44px;min-width:0;border:1px solid #344258;border-radius:11px;margin:0;box-shadow:none}
-#araTools button[aria-pressed=true]{color:#ffae89;background:#392822;border-color:#cc704c}
 body.araMobile #araHeading{margin:14px 0 12px}
 body.araMobile #mainDriverRegistration>.row,body.araMobile #mainDriverRegistration .row:has(#name){grid-template-columns:minmax(0,1fr)}
 body.araMobile #mainDriverRegistration .scroll table{min-width:100%;font-size:13px}
@@ -103,9 +100,6 @@ body.araMobile #syncHealth{margin:2px 0 10px!important;overflow-wrap:anywhere}
 body.araMobile .araSetup .flex{justify-content:flex-end}
 body.araMobile #araHome .araHero{margin-top:8px}
 body.araMobile .araNumber{display:none}
-body.araMobile #araTools:has(>button:nth-child(5)){grid-template-columns:repeat(6,minmax(0,1fr))}
-#araTools:has(>button:nth-child(5)) button{grid-column:span 2}
-#araTools:has(>button:nth-child(5)) button:nth-child(n+4){grid-column:span 3}
 body.araMobile.marshal-view #raceControlPanel .marshal-manual-row{max-width:100%}
 body.araMobile.marshal-view #raceControlPanel .penalty-counter-card{min-width:0}
 body.araMobile #araMini span{text-transform:uppercase}
@@ -113,3 +107,51 @@ body.araMobile #araMini button{min-width:72px}
 @media(max-height:540px){body.araMobile #araDock button{min-height:42px;flex-direction:row;gap:6px}body.araMobile #araMini{position:static!important}}
 }
 @media print{#araJoin,#araMini,#araDock,#araHeading,#araHome{display:none!important}}
+/* Race day navigation. Panels retain their original controls and listeners. */
+body.stationMain{--accent:#ffcb62;--surface:#151f2e;--line:#2b384a;background:#0b111b!important;padding-bottom:calc(98px + env(safe-area-inset-bottom))!important}
+body.stationMain .araAway,body.stationMain #mainSectionShortcuts,body.stationMain:not([data-ara-tab=Home]) :is(.araSetup,#mainScoringFormatBanner,footer),body.stationMain .sync-controls:has(#retrySync:disabled){display:none!important}
+body.stationMain #araPlanBadge{color:var(--accent);font:750 12px/1.3 system-ui;letter-spacing:1px;border-bottom:1px solid var(--line);padding:5px 0 12px;margin-bottom:16px}
+body.stationMain[data-ara-tab=Home] #araHome,body.stationMain #araHeading:not(:empty){display:block}
+body.stationMain #araHeading{font:800 24px/1.35 system-ui;letter-spacing:-.6px;margin:12px 0 16px}
+body.stationMain #araHeading button{display:block;color:#ffcb62;background:none;border:none;padding:0 14px 0 0;margin:0;min-height:42px;text-align:left;width:auto;font:700 15px system-ui}
+body.stationMain #araTools:not(:empty),body.stationMain #araHome .araRows{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:16px}
+body.stationMain.araMobile :is(#araTools,#araHome) .araRows button,body.stationMain.araMobile #araTools button[data-panel]{display:flex;align-items:center;justify-content:space-between;grid-column:auto;color:#f3f6fc;min-height:64px;background:#151f2e;border:1px solid var(--line);border-radius:14px;width:100%;margin:0;padding:13px 16px;gap:10px;text-align:left;font:700 16px/1.35 system-ui;letter-spacing:0;text-transform:none}
+body.stationMain :is(#araTools,#araHome) button>span small{display:block;margin-top:4px;font:450 13px/1.4 system-ui;letter-spacing:0;text-transform:none;color:#acbbd0}
+body.stationMain :is(#araTools,#araHome .araRows) button>b{color:#acbbd0;font:500 23px system-ui}
+body.stationMain #araTools button[data-panel=handoverArea]>span{color:var(--accent)}
+body.stationMain :is(#araTools,#araHome) button:hover{border-color:#526783}
+body.stationMain #araHome h2{font:750 15px system-ui;color:var(--accent);margin:22px 0 12px}
+body.stationMain #araHome .araHero{padding:19px;background:#151f2e;border:1px solid var(--line);border-radius:16px}
+body.stationMain #araHome .araHero small{color:var(--accent);font:750 11px system-ui;letter-spacing:1.6px}
+body.stationMain #araTitle{display:block;font:800 24px/1.3 system-ui;margin:6px 0}
+body.stationMain .araStats{display:flex;gap:20px;margin-top:12px}
+body.stationMain #araHome .araStats button{display:flex;align-items:center;gap:10px;background:transparent;border:0;margin:0;padding:5px;font:600 15px system-ui;color:#acbbd0;width:auto}
+body.stationMain .araStats b{font:800 25px system-ui;color:white}
+body.stationMain #araDock{display:flex;position:fixed;bottom:0;left:0;right:0;margin:auto;max-width:980px;z-index:80;background:#111c2b;border-top:1px solid var(--line);padding:6px 6px calc(7px + env(safe-area-inset-bottom));box-sizing:border-box}
+body.stationMain #araDock button{display:flex;align-items:center;flex-flow:column;justify-content:center;gap:5px;background:none;color:#acbbd0;flex:1;min-width:0;border:0;margin:0;padding:6px 0;font:650 12px/1.3 system-ui;letter-spacing:0;text-transform:none}
+body.stationMain #araDock button[aria-current=page]{background:#262621;color:var(--accent);border-radius:10px}
+body.stationMain #araDock svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body.stationMain:has(dialog[open]) #araDock{display:none}
+body.stationMain .araNumber{display:none}
+body .stationBox{background:#151f2e;border:1px solid #2b384a;border-radius:13px;padding:0 14px;margin:10px 0;width:100%;box-sizing:border-box;min-width:0}
+body .stationBox>summary{padding:16px 0;font:700 15px/1.3 system-ui;color:#edf4ff;cursor:pointer}
+body .stationBox[open]{padding-bottom:12px}
+body .stationBox>p{font:450 14px/1.5 system-ui;color:#acbbd0}
+body .stationBox>button{width:100%;min-height:48px;margin:6px 0}
+body .stationBox>summary:focus-visible,body :is(#araTools,#araHome,#araDock) button:focus-visible{outline:2px solid #ffcb62}
+body.marshal-view #raceControlPanel .stationBox[hidden],body.marshal-view #raceControlPanel #faultRestartRow.hidden{display:none!important}
+body.marshal-view #raceControlPanel #faultRestartRow:not(.hidden){display:block;width:100%;margin:8px 0}
+body.marshal-view #raceControlPanel .falseStartMenu>summary,body #phoneBackupArea>summary{color:#ffcb62}
+body.marshal-view #raceControlPanel .falseStartMenu button{display:block;min-height:50px;width:100%;white-space:normal;font-size:14px}
+body.marshal-view #raceControlPanel .falseStartMenu .fault-restart-note{display:block;font:450 13px/1.5 system-ui;color:#b4c4d8}
+body.stationMain #handoverArea :is(input,select){max-width:100%;min-width:0}
+body.stationMain #handoverArea button{white-space:normal;min-height:44px;margin:5px 0}
+@media screen and (min-width:801px){
+ body.stationMain #araTools:not(:empty),body.stationMain #araHome .araRows{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body.stationMain #araDock button{font-size:14px;flex-direction:row;gap:9px}
+}
+@media print{body.stationMain :is(#araDock,#araTools,#araHeading,#araPlanBadge){display:none!important}}
+/* Keep secondary actions out of the layout until the operator expands them. */
+body.marshal-view #phoneBackupArea:not([open]) > :not(summary),
+body.marshal-view #raceControlPanel .stationBox:not([open]) > :not(summary),
+body.marshal-view.araMobile:not([data-ara-tab=Event]) #planCSwitch{display:none!important}

@@ -1273,7 +1273,7 @@ body.marshal-view #marshalConnectionFields #publicResultsLink {display:none!impo
 <style>
 .race-modal-time-value,.race-modal-total-value {font-variant-numeric:tabular-nums}
 @media(max-width:420px){.race-modal-totals{grid-template-columns:1fr 1.5fr}.race-modal-total-value{font-size:18px}}
-</style><link rel="stylesheet" href="mobile/app.css?v=4"><script defer src="mobile/app.js?v=4"></script>  <link rel="stylesheet" href="mobile/marshal-premium.css?v=1">
+</style><link rel="stylesheet" href="mobile/app.css?v=menu1"><script defer src="mobile/app.js?v=menu1"></script>  <link rel="stylesheet" href="mobile/marshal-premium.css?v=1">
 <style>
 body.marshal-view #raceControlPanel .timer-selectors{grid-template-columns:minmax(0,1fr)!important}
 body.marshal-view #raceControlPanel .driver-only{margin:0!important}
@@ -1387,7 +1387,7 @@ body.marshal-view #raceControlPanel #faultReleaseButton{background:#ffca69;color
 <div class="row marshal-outcome-controls"><button class="warn" id="dnf" disabled title="DNF">DNF</button><button class="dns-tab" id="markDns" type="button" title="DNS">DNS</button></div>
 <div class="row resume-row hidden" id="resumeRow"><button class="resume-run" id="resumeRun" type="button">↩ RESUME RUN</button></div>
 <div class="row confirm-stop-row hidden" id="confirmStopRow"><button class="confirm-stop" id="confirmStop" type="button">✓ CONFIRM FINISH TIME</button></div>
-<div class="row fault-restart-row hidden" id="faultRestartRow"><button class="fault-restart-button" id="faultRestartButton" type="button">↻ FALSE START · RESET TIMER (60s)</button><button class="fault-release-button" id="faultReleaseButton" type="button">↪ RELEASE LOCK · CHANGE DRIVER</button><span class="fault-restart-note" id="faultRestartNote">Reset keeps this driver reserved. Release Lock frees this SS so you can select any pending driver.</span></div>
+<div class="row fault-restart-row hidden" id="faultRestartRow"><button class="fault-restart-button" id="faultRestartButton" type="button">RETRY SAME DRIVER (60s)</button><button class="fault-release-button" id="faultReleaseButton" type="button">CHANGE DRIVER · RELEASE LOCK</button><span class="fault-restart-note" id="faultRestartNote">Reset keeps this driver reserved. Release Lock frees this SS so you can select any pending driver.</span></div>
 <div id="dnfProgressPanel" class="dnf-progress hidden"><strong>DNF RESULT DETAILS</strong><span class="pill" id="dnfProgressTotal">Total gates: 10</span><div class="row" id="dnfGateInputRow"><div><label for="dnfGatesCleared">Gates cleared</label><input id="dnfGatesCleared" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="Gates cleared"></div></div><div id="dnfProgressInfo" class="dnf-progress-info" aria-live="polite">Enter the number of gates cleared before saving DNF.</div></div>
 <div class="row buttons"><button class="primary save-result" id="saveResult" disabled>SAVE RESULT</button><span id="pendingStatus" class="muted">After STOP, check the finish time and penalties with the driver. Confirm the finish time, then select SAVE RESULT.</span></div>
 <div id="paperTimer" hidden></div>
@@ -1524,7 +1524,7 @@ body.marshal-view #raceControlPanel #faultReleaseButton{background:#ffca69;color
   if(syncMsg)host.appendChild(syncMsg);
 })();
 </script>
-<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=director484"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=director484"></script><script src="mobile/marshal-reservations.js?v=director484"></script><script src="mobile/spark-engine.js?v=director484"></script><script src="mobile/spark-db.js?v=484"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
+<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=menu1"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=director484"></script><script src="mobile/marshal-reservations.js?v=director484"></script><script src="mobile/spark-engine.js?v=director484"></script><script src="mobile/spark-db.js?v=484"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
 (()=>{'use strict';
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
 function hideConnectionToast(){if(connectionToastTimer){clearTimeout(connectionToastTimer);connectionToastTimer=null}if(connectionToastNode){connectionToastNode.classList.remove('visible');const old=connectionToastNode;setTimeout(()=>old.remove(),220);connectionToastNode=null}}
@@ -2724,7 +2724,7 @@ function render(){
  else if(pendingRun){$('runInfo').textContent=`SS${pendingRun.s+1} · ${data.drivers[pendingRun.id]?.name||'DRIVER'} · PENDING RESULT`;}
  else if(!id){$('runInfo').textContent=drivers.length?`SS${stage+1} · ALL RESULTS SAVED`:'NO DRIVERS';}
  else{$('runInfo').textContent=`SS${stage+1} · ${data.drivers[id]?.name||'DRIVER'} · ${!r?(planBReady()?'READY':'WAITING FOR SS'):r.status==='finish'?'SAVED · '+fmt(r.ms):r.status.toUpperCase()}`;}
- $('start').disabled=blocked||!id||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('stop').disabled=!running||!!pendingRun;$('dnf').disabled=!running||!!pendingRun||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('markDns').disabled=blocked||!id||!!result(id,stage)||!BS28_SCORING.normalizeFormat(data.scoringFormat);const needsStopConfirm=!!(pendingRun&&(pendingRun.requiresStopConfirmation||pendingRun.source==='timer')&&!pendingRun.confirmed);$('resumeRow').classList.toggle('hidden',!(pendingRun&&pendingRun.source==='timer'&&pendingRun.status==='finish'&&!pendingRun.confirmed));$('resumeRun').disabled=!(pendingRun&&pendingRun.source==='timer'&&pendingRun.status==='finish'&&!pendingRun.confirmed);$('confirmStopRow').classList.toggle('hidden',!needsStopConfirm);$('confirmStop').disabled=!needsStopConfirm;const faultRestartVisible=!!(pendingRun&&pendingRun.source==='timer'&&pendingRun.restartEligible&&Number(pendingRun.restartExpiresAt)>Date.now());$('faultRestartRow').classList.toggle('hidden',!faultRestartVisible);$('faultRestartButton').disabled=!faultRestartVisible;$('faultReleaseButton').disabled=!faultRestartVisible||!marshalLinkMode;if(faultRestartVisible){const seconds=Math.max(0,Math.ceil((pendingRun.restartExpiresAt-Date.now())/1000));$('faultRestartButton').textContent='↻ FALSE START · RESET TIMER ('+seconds+'s)';} $('saveResult').disabled=!pendingRun||savingResult||!BS28_SCORING.normalizeFormat(data.scoringFormat)||((pendingRun.requiresStopConfirmation||pendingRun.source==='timer')&&!pendingRun.confirmed);$('prepareManual').disabled=!!running||!id||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('prepareManual').title=pendingRun?'Update pending finish time for review':'Prepare manual finish time for review';$('prepareManual').setAttribute('aria-label',pendingRun?'Update pending finish time for review':'Prepare manual finish time for review');$('add').disabled=blocked;
+ $('start').disabled=blocked||!id||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('stop').disabled=!running||!!pendingRun;$('dnf').disabled=!running||!!pendingRun||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('markDns').disabled=blocked||!id||!!result(id,stage)||!BS28_SCORING.normalizeFormat(data.scoringFormat);const needsStopConfirm=!!(pendingRun&&(pendingRun.requiresStopConfirmation||pendingRun.source==='timer')&&!pendingRun.confirmed);$('resumeRow').classList.toggle('hidden',!(pendingRun&&pendingRun.source==='timer'&&pendingRun.status==='finish'&&!pendingRun.confirmed));$('resumeRun').disabled=!(pendingRun&&pendingRun.source==='timer'&&pendingRun.status==='finish'&&!pendingRun.confirmed);$('confirmStopRow').classList.toggle('hidden',!needsStopConfirm);$('confirmStop').disabled=!needsStopConfirm;const faultRestartVisible=!!(pendingRun&&pendingRun.source==='timer'&&pendingRun.restartEligible&&Number(pendingRun.restartExpiresAt)>Date.now());$('faultRestartRow').classList.toggle('hidden',!faultRestartVisible);$('faultRestartButton').disabled=!faultRestartVisible;$('faultReleaseButton').disabled=!faultRestartVisible||!marshalLinkMode;if(faultRestartVisible){const seconds=Math.max(0,Math.ceil((pendingRun.restartExpiresAt-Date.now())/1000));$('faultRestartButton').textContent='RETRY SAME DRIVER ('+seconds+'s)';} $('saveResult').disabled=!pendingRun||savingResult||!BS28_SCORING.normalizeFormat(data.scoringFormat)||((pendingRun.requiresStopConfirmation||pendingRun.source==='timer')&&!pendingRun.confirmed);$('prepareManual').disabled=!!running||!id||!BS28_SCORING.normalizeFormat(data.scoringFormat);$('prepareManual').title=pendingRun?'Update pending finish time for review':'Prepare manual finish time for review';$('prepareManual').setAttribute('aria-label',pendingRun?'Update pending finish time for review':'Prepare manual finish time for review');$('add').disabled=blocked;
  $('pendingStatus').textContent='';
  $('manualStatusMessage').textContent=pendingRun?`PENDING · ${fmt(pendingRun.ms||0)}`:'';
  $('roster').innerHTML=drivers.map(([id,d])=>{const late=data.lateEntries?.[id];return `<tr><td>${escape(d.num)}</td><td>${escape(d.name)}${late?` <span class="late-entry-badge">LATE ENTRY · SS${Number(late.targetStage)+1}</span>`:''}</td><td><button type="button" class="primary" data-edit-driver="${escape(id)}" data-admin-control>Edit name</button> <button type="button" data-remove="${escape(id)}">Remove</button></td></tr>`}).join('');
@@ -2915,7 +2915,7 @@ async function releaseFaultedAttemptLock(){
  }finally{
   faultReleaseBusy=false;
   $('raceControlPanel').inert=false;
-  $('faultReleaseButton').textContent='↪ RELEASE LOCK · CHANGE DRIVER';
+  $('faultReleaseButton').textContent='CHANGE DRIVER · RELEASE LOCK';
   updateMarshalStart();
  }
 }
@@ -4609,7 +4609,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  who.type='button';who.onclick=()=>tab('Event');who.title='Marshal details';
  const badge=el('img','mBadge');badge.alt='';badge.src='logo.png';
  badge.onerror=()=>{badge.onerror=()=>badge.hidden=true;badge.src='mobile/marshal192.png'};
- logo.append(el('small','','RC CRAWLER · MARSHAL v22.5'));
+ logo.append(el('small','','RC CRAWLER · MARSHAL v22.6'));
  head.append(badge,logo,who);dock.before(head);
  function measureDock(){
   body.style.setProperty('--dockHeight',dock.getBoundingClientRect().height+'px');
@@ -4627,6 +4627,20 @@ document.addEventListener('DOMContentLoaded',()=>{
  const edit=el('div','mEdit');hub.prepend(edit);
  const help=el('p','mHelp','Open the event link, save your name, then choose a stage in Timer or draw a group in Groups.');
  hub.prepend(help);
+ const backup=el('details','stationBox');backup.id='phoneBackupArea';
+ backup.append(el('summary','','Backup & handover'),el('p','','Keep a phone backup. Only switch to the laptop after Main confirms the transfer.'));
+ hub.append(backup);
+ const retry=$('retrySync'),sync=retry.closest('.sync-controls');
+ if(sync)hub.insertBefore(sync,backup);
+ const recover=$('faultRestartRow'),fault=el('details','stationBox falseStartMenu'),summary=el('summary','','False start?');
+ fault.append(summary,...recover.children);recover.append(fault);
+ $('faultRestartNote').textContent='Retry keeps this driver. Change driver discards the unsaved run and penalty taps.';
+ const options=el('details','stationBox driverActions'),outcomes=race.querySelector('.marshal-outcome-controls');
+ outcomes.before(options);options.append(el('summary','','Driver options'),outcomes);
+ $('saveResult').parentElement.after(recover);
+ const mode=()=>{const name=body.dataset.plan?.split(' · ')[0]||'BS-ARA';
+  const label=name+' · MARSHAL v22.6';if(logo.lastChild.textContent!==label)logo.lastChild.textContent=label};
+ mode();new MutationObserver(mode).observe(body,{attributes:true,attributeFilter:['data-plan']});
  link.after($('refreshMarshal'));
  const mini=$('araMini'),quick=el('button','mQuick','STOP');quick.type='button';
  mini.append(quick);quick.onclick=()=>{if(!$('stop').disabled){$('stop').click();tab('Timer')}};
@@ -4652,7 +4666,13 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(mobile&&net.parentNode!==head)head.append(net);
   if(!mobile&&net.parentNode===head)race.querySelector('.marshal-control-head').append(net);
   const phase=active?'running':review?'review':'idle';
-  body.dataset.phase=phase;
+  if(body.dataset.phase!==phase){options.open=false;body.dataset.phase=phase}
+  options.hidden=$('markDns').disabled&&$('dnf').disabled;
+  options.firstChild.textContent=active?'Driver options · DNF':'Driver options · DNS';
+  if(recover.classList.contains('hidden'))fault.open=false;
+  const seconds=$('faultRestartButton').textContent.match(/\d+s/)?.[0];
+  const prompt='False start?'+(seconds?' · '+seconds:'');
+  if(summary.textContent!==prompt)summary.textContent=prompt;
   const info=$('runInfo'),repeat=/· (RUNNING|READY)$/.test(info.textContent.trim());
   if(info.classList.contains('mRedundant')!==repeat)info.classList.toggle('mRedundant',repeat);
   if(!mobile||(!named&&eventId&&body.dataset.araTab==='Timer')){
@@ -4674,12 +4694,14 @@ document.addEventListener('DOMContentLoaded',()=>{
   hub.querySelector('h2').textContent=text;
  }
  const observer=new MutationObserver(show);
- for(const id of ['start','stop','saveResult','confirmStopRow','marshalIdentitySavedView','marshalIdentityDisplayName','penaltyTapTotal','visitState','runInfo','stageSelect']){
+ for(const id of ['start','stop','markDns','dnf','faultRestartButton','saveResult','confirmStopRow','marshalIdentitySavedView','marshalIdentityDisplayName','penaltyTapTotal','visitState','runInfo','stageSelect']){
   observer.observe($(id),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','disabled','hidden','data-gate']});
  }
+ // Observe visibility only. Updating the countdown inside this row must not retrigger show().
+ observer.observe(recover,{attributes:true,attributeFilter:['class']});
  observer.observe(body,{attributes:true,attributeFilter:['data-ara-tab','data-review']});
  phone.addEventListener('change',show);$('stageSelect').addEventListener('change',show);
  $('saveMarshalName').addEventListener('click',()=>{if(eventId&&saved()&&phone.matches)tab('Timer')});
  body.classList.add('m17');show();
 });
-</script><script defer src="mobile/plan-c-switch.js"></script></body></html>
+</script><script defer src="mobile/plan-c-switch.js?v=menu1"></script></body></html>
