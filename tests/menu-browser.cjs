@@ -23,6 +23,8 @@ function probe(){
      tab(name);
      if(!keys.length)check(visible('#mainDriverRegistration'),'driver menu');
      for(const key of keys){
+      const button=one('[data-panel="'+key+'"]');
+      check(button?.offsetWidth>=Math.min(285,frame.clientWidth-60),key+' narrow menu');
       tap('[data-panel="'+key+'"]');
       check(visible('#'+key),key+' hidden or collapsed');
       check(one('#raceOperations')===ops,'moved controls');
@@ -34,10 +36,14 @@ function probe(){
     tab('Home');check(!visible('#takeCommit')&&!visible('#raceOperations'),'controls leaked');
    }else{
     tab('Event');check(visible('#refreshMarshal'),'refresh missing');
-    check(!visible('#planCSwitch'),'handover exposed');tap('#phoneBackupArea summary');
+    check(one('#phoneBackupArea > #planCSwitch')&&!visible('#planCSwitch'),'handover exposed');tap('#phoneBackupArea summary');
     check(visible('#planCSwitch'),'handover missing');
     tab('Timer');check(!visible('#planCSwitch')&&!visible('#refreshMarshal'),'switch on Timer');
     check(one('#faultRestartRow details #faultReleaseButton')&&one('#faultRestartRow details #faultRestartButton'),'false start options missing');
+    // Visual state only. The actual lock and timer callbacks are tested in marshal-release.
+    one('#faultRestartRow').classList.remove('hidden');
+    tap('#faultRestartRow summary');
+    check(visible('#faultReleaseButton')&&visible('#faultRestartButton'),'hidden false-start controls');
     tab('Groups');check(one('#bs28RotationDetails').open,'group selection');
     tab('Penalties');check(!visible('#planCSwitch'),'switch on Penalties');
    }
