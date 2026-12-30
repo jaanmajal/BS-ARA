@@ -27,5 +27,5 @@ assert.match(main,/mobile\/race-operations\.js\?v=director484/,'Main loads updat
 assert.match(main,/mobile\/spark-engine\.js\?v=director484/,'Main loads updated engine');
 assert.match(marshal,/mobile\/race-operations\.js\?v=director484/,'Marshal loads updated operations UI');
 assert.match(marshal,/mobile\/spark-engine\.js\?v=director484/,'Marshal loads updated engine');
-assert.match(sw,/CACHE_PREFIX\+'v22\.2'/,'Marshal service worker refreshes cached shell');
+assert.match(sw,/CACHE_PREFIX\+'v22\.3'/,'Marshal service worker refreshes cached shell');
 console.log('PASS one-way Plan B guard, organiser-only Firebase write, Marshal mode read, copy-paste parity and cache refresh');
