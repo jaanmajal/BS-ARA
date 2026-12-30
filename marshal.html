@@ -3801,18 +3801,26 @@ function bs28RenderMarshal(){
 }
 // v28.8.3: existing first-start history is read-only; only a new record writes a revision.
 let bs28FirstStartError='';
-function bs28ConfirmedFirstStarter(group,stageName){
+function bs28ConfirmedFirstStarter(group,stageName,onlineOrder){
  const entry=group?.firstStartByStage?.[stageName];
  if(entry===undefined||entry===null)return '';
  const id=typeof entry==='string'?entry:typeof entry==='object'?String(entry.driverId||''):'';
  if(!id)throw Error('The saved first-start record is invalid. Ask Main Control to inspect the event backup.');
- if(typeof entry==='object'&&entry.source==='MARSHAL_STAGE_LOCK'&&entry.driverId&&entry.runId&&entry.authUid)return id;
- const count=Number(group.firstDriverCounts?.[id]);
  const history=Array.isArray(group.firstDriverHistory)?group.firstDriverHistory:Object.values(group.firstDriverHistory||{});
- if(!(Number.isInteger(count)&&count>0)&&!history.some(item=>String(item?.driverId||'')===id&&String(item?.stage||'')===stageName)){
-  throw Error('The saved first-start record has no matching count or history. No history was overwritten.');
+ const sameStage=history.filter(item=>String(item?.stage||'')===stageName);
+ if(sameStage.some(item=>String(item.driverId||'')!==id))throw Error('First starter conflicts with the saved stage history. Ask Main Control to check this SS.');
+ if(typeof entry==='object'&&entry.source==='MARSHAL_STAGE_LOCK'&&entry.driverId&&entry.runId&&entry.authUid)return id;
+ const rawCount=group.firstDriverCounts?.[id],count=Number(rawCount);
+ if((Number.isInteger(count)&&count>0)||sameStage.length)return id;
+ // Older draws can have only the stage's original driver ID. Accept it read-only
+ // under the verified online lock. Never infer a starter from the queue position.
+ if(onlineOrder&&typeof entry==='string'&&rawCount==null){
+  if(!bs28Core.memberIds(group.members).includes(id)||!onlineOrder.includes(id)){
+   throw Error('Saved first starter is outside the current group or draw. Ask Main Control to check this SS.');
+  }
+  return id;
  }
- return id;
+ throw Error('The saved first-start record has no matching count or history. No history was overwritten.');
 }
 async function bs28RecordFirstStart(id,si){
  bs28FirstStartError='';
@@ -3864,7 +3872,7 @@ async function bs28RecordFirstStart(id,si){
   }
   if(expectedGroup&&groupId!==expectedGroup)throw Error('The stage group changed while checking first-start history.');
   if(expectedDraw&&String(draw.drawId||'')!==expectedDraw)throw Error('The official draw changed while checking first-start history.');
-  return {groupId,group,draw,order,firstId:bs28ConfirmedFirstStarter(group,st)};
+  return {groupId,group,draw,order,firstId:bs28ConfirmedFirstStarter(group,st,order)};
  };
  const accept=plan=>{
   checkSession();
@@ -3876,15 +3884,15 @@ async function bs28RecordFirstStart(id,si){
  try{
   checkSession();
   const ref=app.database().ref(path);
-  let plan=(await ref.get()).val();
-  checkSession();
-  const initial=checkPlan(plan);expectedGroup=initial.groupId;expectedDraw=String(initial.draw.drawId||'');
-  if(initial.firstId)return accept(plan);
-  const stageLock=(await app.database().ref('stageLocks/'+eid+'/'+st).get()).val();
+  const [planSnap,lockSnap]=await Promise.all([ref.get(),app.database().ref('stageLocks/'+eid+'/'+st).get()]);
+  let plan=planSnap.val();
+  const stageLock=lockSnap.val();
   checkSession();
   if(!stageLock||stageLock.status!=='running'||stageLock.authUid!==owned.authUid||
      stageLock.marshalSessionId!==owned.marshalSessionId||stageLock.driverId!==driverId||
      stageLock.runId!==owned.runId||stageLock.stage!==st)throw Error('Firebase did not confirm this marshal START lock.');
+  const initial=checkPlan(plan);expectedGroup=initial.groupId;expectedDraw=String(initial.draw.drawId||'');
+  if(initial.firstId)return accept(plan);
   const firstRef=ref.child('groups/'+expectedGroup+'/firstStartByStage/'+st);
   const record={source:'MARSHAL_STAGE_LOCK',driverId,runId:owned.runId,authUid:owned.authUid,
    marshalSessionId:owned.marshalSessionId,at:Number(stageLock.startedAt)||now,
@@ -4410,7 +4418,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  who.type='button';who.onclick=()=>tab('Event');who.title='Marshal details';
  const badge=el('img','mBadge');badge.alt='';badge.src='logo.png';
  badge.onerror=()=>{badge.onerror=()=>badge.hidden=true;badge.src='mobile/marshal192.png'};
- logo.append(el('small','','RC CRAWLER · MARSHAL  v21'));
+ logo.append(el('small','','RC CRAWLER · MARSHAL v22.3'));
  head.append(badge,logo,who);dock.before(head);
  function measureDock(){
   body.style.setProperty('--dockHeight',dock.getBoundingClientRect().height+'px');
