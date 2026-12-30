@@ -3696,6 +3696,7 @@ function bs28ConfirmedFirstStarter(group,stageName){
  if(entry===undefined||entry===null)return '';
  const id=typeof entry==='string'?entry:typeof entry==='object'?String(entry.driverId||''):'';
  if(!id)throw Error('The saved first-start record is invalid. Ask Main Control to inspect the event backup.');
+ if(typeof entry==='object'&&entry.source==='MARSHAL_STAGE_LOCK'&&entry.driverId&&entry.runId&&entry.authUid)return id;
  const count=Number(group.firstDriverCounts?.[id]);
  const history=Array.isArray(group.firstDriverHistory)?group.firstDriverHistory:Object.values(group.firstDriverHistory||{});
  if(!(Number.isInteger(count)&&count>0)&&!history.some(item=>String(item?.driverId||'')===id&&String(item?.stage||'')===stageName)){
@@ -3765,48 +3766,35 @@ async function bs28RecordFirstStart(id,si){
  try{
   checkSession();
   const ref=app.database().ref(path);
-  // Read from the server before deciding whether a transaction is necessary.
   let plan=(await ref.get()).val();
   checkSession();
   const initial=checkPlan(plan);expectedGroup=initial.groupId;expectedDraw=String(initial.draw.drawId||'');
   if(initial.firstId)return accept(plan);
-  for(let attempt=0;attempt<2;attempt++){
-   let abortReason='',alreadyRecorded=false,emptyCache=false;
-   const tx=await ref.transaction(old=>{
-    abortReason='';alreadyRecorded=false;emptyCache=false;
-    // A null transaction cache is not proof that the live event was deleted.
-    // Abort, refresh, and retry once; never recreate the event from a stale copy.
-    if(old===null){emptyCache=true;return;}
-    try{
-     checkSession();
-     const current=checkPlan(old);
-     // A competing successful first START can arrive during a transaction retry.
-     // Returning undefined avoids a no-op write rejected by revision + 1 rules.
-     if(current.firstId){alreadyRecorded=true;return;}
-     const next=JSON.parse(JSON.stringify(old)),target=next.groups[current.groupId];
-     const recorded=bs28Core.recordFirstStart(target,st,driverId,current.order,now,'firstDriverHistory');
-     if(!recorded.ok||!recorded.recorded)throw Error(recorded.reason||'The first-start record could not be prepared.');
-     const revision=Number(old.revision);
-     if(!Number.isSafeInteger(revision)||revision<0)throw Error('The race-plan revision is invalid. Ask Main Control to inspect it.');
-     next.revision=revision+1;
-     next.audit=next.audit||{};
-     next.audit['first-start-'+current.groupId+'-'+st+'-'+now]={action:'RECORD_ACTUAL_FIRST_START',groupId:current.groupId,stage:st,driverId,queuePosition:current.order.indexOf(driverId)+1,at:now};
-     return next;
-    }catch(e){abortReason=e.message;return;}
-   },undefined,false);
-   if(tx.committed)return accept(tx.snapshot.val());
-   if(abortReason)throw Error(abortReason);
-   if(!alreadyRecorded&&!emptyCache)throw Error('Firebase did not commit the first-start record.');
+  const stageLock=(await app.database().ref('stageLocks/'+eid+'/'+st).get()).val();
+  checkSession();
+  if(!stageLock||stageLock.status!=='running'||stageLock.authUid!==owned.authUid||
+     stageLock.marshalSessionId!==owned.marshalSessionId||stageLock.driverId!==driverId||
+     stageLock.runId!==owned.runId||stageLock.stage!==st)throw Error('Firebase did not confirm this marshal START lock.');
+  const firstRef=ref.child('groups/'+expectedGroup+'/firstStartByStage/'+st);
+  const record={source:'MARSHAL_STAGE_LOCK',driverId,runId:owned.runId,authUid:owned.authUid,
+   marshalSessionId:owned.marshalSessionId,at:Number(stageLock.startedAt)||now,
+   queuePosition:initial.order.indexOf(driverId)+1};
+  const tx=await firstRef.transaction(current=>{
+   if(current)return;
+   return record;
+  },undefined,false);
+  checkSession();
+  if(!tx.committed){
    plan=(await ref.get()).val();
-   checkSession();
    const latest=checkPlan(plan);
    if(latest.firstId)return accept(plan);
-   if(alreadyRecorded)throw Error('The first-start record changed during verification. Refresh before START.');
+   throw Error('Firebase did not commit the first-start record. Check the deployed Firebase Rules.');
   }
-  throw Error('Firebase could not load the race plan for the history transaction. Refresh and try again.');
+  plan=(await ref.get()).val();
+  return accept(plan);
  }catch(e){
   const code=String(e?.code||'').trim(),detail=String(e?.message||e);
-  bs28FirstStartError=(code?code+': ':'')+detail+'\nEvent: '+eid+' · '+st+'\nPath: '+path;
+  bs28FirstStartError=(code?code+': ':'')+detail+'\\nEvent: '+eid+' · '+st+'\\nPath: '+path;
   setMsg('First-start history could not be verified. Timer remains stopped. '+bs28FirstStartError,true);
   return false;
  }
