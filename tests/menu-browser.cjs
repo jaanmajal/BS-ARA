@@ -34,6 +34,13 @@ function probe(){
      }
     }
     tab('Home');check(!visible('#takeCommit')&&!visible('#raceOperations'),'controls leaked');
+   }else if(frame.clientWidth>800){
+    check(visible('#refreshMarshal'),'desktop refresh missing');
+    check(!visible('#planCSwitch'),'desktop handover exposed');
+    tap('#phoneBackupArea summary');
+    check(visible('#planCSwitch'),'desktop handover missing');
+    tap('#phoneBackupArea summary');
+    check(!visible('#planCSwitch'),'desktop handover failed to close');
    }else{
     tab('Event');check(visible('#refreshMarshal'),'refresh missing');
     check(one('#phoneBackupArea > #planCSwitch')&&!visible('#planCSwitch'),'handover exposed');tap('#phoneBackupArea summary');
@@ -71,7 +78,7 @@ async function run(){
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'none'; connect-src 'none'");
   if(!file){
    res.setHeader('Content-Type','text/html');
-   return res.end('<!doctype html><body><script>window.addEventListener("message",e=>{if(e.origin===location.origin)new Image().src="/report?msg="+encodeURIComponent(e.data)})</script><iframe width="390" height="844" data-role="main" src="/index.html"></iframe><iframe width="1240" height="850" data-role="main" src="/index.html"></iframe><iframe width="390" height="844" data-role="marshal" src="/marshal.html"></iframe><script>window.onload=()=>setTimeout('+probe.toString()+',1500)</script>');
+   return res.end('<!doctype html><body><script>window.addEventListener("message",e=>{if(e.origin===location.origin)new Image().src="/report?msg="+encodeURIComponent(e.data)})</script><iframe width="390" height="844" data-role="main" src="/index.html"></iframe><iframe width="1240" height="850" data-role="main" src="/index.html"></iframe><iframe width="390" height="844" data-role="marshal" src="/marshal.html"></iframe><iframe width="1240" height="844" data-role="marshal" src="/marshal.html"></iframe><script>window.onload=()=>setTimeout('+probe.toString()+',1500)</script>');
   }
   if(!/^(?:(?:mobile|v30)\/)?[\w.-]+\.(?:js|css|png|html)$/.test(file)||file==='firebase-config.js'||!fs.existsSync(file)){
    res.writeHead(404);return res.end();
