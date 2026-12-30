@@ -127,6 +127,16 @@ body:not(.phone) header{max-width:1220px}
 
 .desk aside button.switch44{color:#ffce80;border:1px solid #675336;margin-top:8px;text-align:center}
 
+
+body.phone .raceMenu {padding:0 14px;background:#151f2e;border:1px solid #2b384a;border-radius:13px}
+body.phone .raceMenu>summary{cursor:pointer;padding:16px 0;color:#edf4fe;font-weight:700}
+body.phone .raceMenu[open]{padding-bottom:12px}
+body.phone .raceMenu.alertMenu>summary{color:#ffcb62}
+body.phone .raceMenu p{font-size:14px;color:#c0cee1}
+body.phone #startReadyC,body.phone #root .stop,body.phone .timerFace+button,body.phone .saveRun{min-height:61px;font-weight:800;font-size:19px}
+body.phone #startReadyC:disabled{color:#bbcade;background:#243243;opacity:1}
+body.phone nav button[aria-current=true]{color:#ffcb62;background:#292821;border-radius:11px}
+body.phone .timerFace{background:#151f2e;border-color:#2b384a;border-radius:16px}
 </style>
 <header><b class=logo><em>///</em> BS-ARA</b><small id=mode>PLAN C</small></header><div id=note></div><main id=root>Connecting to base…</main>
 <script>/* jsQR, Apache 2.0
@@ -10856,7 +10866,7 @@ function adopt(){
 let tab='',chosen='',noticeTimer
 const paths={Timer:'M9 2h6M12 10v5l3 1M18 7l2-2M12 5a8.5 8.5 0 1 0 .01 0',Penalties:'M3 3h18v18H3zM12 7v10M7 12h10',Groups:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',Event:'M3 5h18v16H3zM7 3v4M17 3v4M3 10h18M8 15h4'}
 function chromeC(){
- document.querySelector('header').innerHTML='<div class=brand><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAADp0lEQVR4nO3cMW4eNxSF0ScjndI4te1Neh3eZNy78gLSBQECT+H7D/n45pwFiAL44XKgQm/vHz8V/K4Pu38BziYgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIn/s/gUiP79+eeFP+/Pb3xtPqaqfP76/8qC/Pr/wp/2KBSJycEDm5+qgJfNTRwdEB6cGZH6uDlo1P3VuQDQhICJHBuT9ujpo4ftVhwZEH+cFtGwY1jh6furEgNYYlul9BETksIB8Pl8dtPz9quMCopuTAhr2XTJgfuqsgNYYlundBETkmICGDcOM96sOCmiNYZkuICAiZwTkzz9XB+17v+qUgGjrgICGfZdMmp86IqA1hmW6jICIdA/I5/PVQbvfr+ofEM21DmjYd8m8+anmAa0xLNPFBESkb0DDhmHk+1WdA1pjWKbrNQ1o2L1OnZ9qG9AawzLd4tEBkesY0LBhGPx+Vc+A1hiW6S7tAhp2r7PnpxoGtMawTDd6aEC8Sq+Ahg3D+PerugW0xrBM92oU0LB7fcL8VKuAONHjAhq2c9t1CWjYvT7k/ao+Aa0xLNMOnhUQL9cioGHD8Jz3q5oEtMawTJvYH9Cwe33U/FSHgDjaUwIatnN9bA5o2L0+7f2q7QGtMSzTVnYGNOxeHzg/9ZAF4j7zAxq2c91sC2jYvT7z/arxCzQs04b2BDTsXh87PzV+gbjb5ICG7VxPGwIadq9Pfr9q9gKxwOqA1v1H5jX/YPrZ81MWiNDMgIZ9ZnW2NKBh9+r9qqkLxDLrAvL5fHXKmfNTFojQtICGfWb1tyigYffq/frXtAVisVEBDdu5I6wIaNi9er/+a9QCsd7tAfnzz9Uph89PWSBCQwIa9pl1kHsDGnav3q//G7JA7HJjQD6fr04ZMT9lgQgJiMhdAXm/rk6Z8n6VBSJ0S0Dm5+qUQfNTFojQ2/vHT7t/Bw5mgYgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiMg/byBDAKa2FnwAAAAASUVORK5CYII=" alt=""><div><b>BS-ARA</b><small>MARSHAL · PLAN C · R2</small></div></div><div id=baseStatus></div>'
+ document.querySelector('header').innerHTML='<div class=brand><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAADp0lEQVR4nO3cMW4eNxSF0ScjndI4te1Neh3eZNy78gLSBQECT+H7D/n45pwFiAL44XKgQm/vHz8V/K4Pu38BziYgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIn/s/gUiP79+eeFP+/Pb3xtPqaqfP76/8qC/Pr/wp/2KBSJycEDm5+qgJfNTRwdEB6cGZH6uDlo1P3VuQDQhICJHBuT9ujpo4ftVhwZEH+cFtGwY1jh6furEgNYYlul9BETksIB8Pl8dtPz9quMCopuTAhr2XTJgfuqsgNYYlundBETkmICGDcOM96sOCmiNYZkuICAiZwTkzz9XB+17v+qUgGjrgICGfZdMmp86IqA1hmW6jICIdA/I5/PVQbvfr+ofEM21DmjYd8m8+anmAa0xLNPFBESkb0DDhmHk+1WdA1pjWKbrNQ1o2L1OnZ9qG9AawzLd4tEBkesY0LBhGPx+Vc+A1hiW6S7tAhp2r7PnpxoGtMawTDd6aEC8Sq+Ahg3D+PerugW0xrBM92oU0LB7fcL8VKuAONHjAhq2c9t1CWjYvT7k/ao+Aa0xLNMOnhUQL9cioGHD8Jz3q5oEtMawTJvYH9Cwe33U/FSHgDjaUwIatnN9bA5o2L0+7f2q7QGtMSzTVnYGNOxeHzg/9ZAF4j7zAxq2c91sC2jYvT7z/arxCzQs04b2BDTsXh87PzV+gbjb5ICG7VxPGwIadq9Pfr9q9gKxwOqA1v1H5jX/YPrZ81MWiNDMgIZ9ZnW2NKBh9+r9qqkLxDLrAvL5fHXKmfNTFojQtICGfWb1tyigYffq/frXtAVisVEBDdu5I6wIaNi9er/+a9QCsd7tAfnzz9Uph89PWSBCQwIa9pl1kHsDGnav3q//G7JA7HJjQD6fr04ZMT9lgQgJiMhdAXm/rk6Z8n6VBSJ0S0Dm5+qUQfNTFojQ2/vHT7t/Bw5mgYgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiMg/byBDAKa2FnwAAAAASUVORK5CYII=" alt=""><div><b>BS-ARA</b><small>MARSHAL · PLAN C · R3</small></div></div><div id=baseStatus></div>'
  const nav=document.createElement('nav')
  for(const [name,path] of Object.entries(paths)){
   const b=document.createElement('button')
@@ -10980,19 +10990,21 @@ function paint(){
    h+='<small>STAGE (SS)</small><h2>'+stageInfo+'</h2>'
    if(r){
     h+='<small>DRIVER</small><h2>'+driver(r.d)+'</h2>'+esc(memberSlots(e,r.d).filter(Boolean).join(' / '))+clockFace()
-    if(live)h+=btn('STOP','stopRun()','stop')+btn('DNF · Did not finish','dnf()')
+    if(live)h+=btn('STOP','stopRun()','stop')+'<details class=raceMenu><summary>Driver options · DNF</summary>'+btn('DNF · Did not finish','dnf()')+'</details>'
     else{
      h+='<h2 class=gold>'+r.status.toUpperCase()+(r.pointOut?' · POINT-OUT':'')+'</h2>'
+     h+=btn('SAVE ON PHONE','finish()','go saveRun')
      if(r.status!=='dns'&&!r.pointOut)h+=btn(r.status==='dnf'?'Set gates cleared · '+r.gates:'Change to DNF','dnf()')
      if(r.status==='finish'&&r.ms<=60000&&Date.now()-r.started-r.ms<=60000){
-      h+=btn('FALSE START · RESET TIMER','resetAttempt()')+btn('RELEASE LOCK · CHANGE DRIVER','changeDriverC()')
-      setTimeout(()=>{if(book.active===r&&Date.now()-r.started-r.ms>60000)document.querySelector('[onclick="changeDriverC()"]')?.remove()},Math.max(0,r.started+r.ms+60050-Date.now()))
+      h+='<details id=falseStartC class="raceMenu alertMenu"><summary>False start? · 60s window</summary>'+
+       btn('Retry same driver','resetAttempt()')+btn('Change driver · Release lock','changeDriverC()')+
+       '<p>Discard this attempt and its penalty taps. Your group keeps this SS.</p></details>'
+      setTimeout(()=>{if(book.active===r&&Date.now()-r.started-r.ms>60000)document.querySelector('#falseStartC')?.remove()},Math.max(0,r.started+r.ms+60050-Date.now()))
      }
-     h+=btn('Save on phone','finish()','go')
     }
     if(r.status!=='dns')h+=btn('Penalties · '+tapsLabel(r),"switchPage('Penalties')")
    }else if(left.length){
-    h+='<label>DRIVER · OFFICIAL ORDER<select id=driver onchange="chosen=this.value;refreshReadyC()">'+left.map(d=>opt(d,'#'+e.drivers[d].num+' '+e.drivers[d].name)).join('')+'</select></label>'+clockFace()+'<button id=startReadyC disabled onclick="startCheckedC(false)">CHECKING…</button><button id=dnsReadyC disabled onclick="startCheckedC(true)">DNS · Did not start</button>'
+    h+='<label>DRIVER · OFFICIAL ORDER<select id=driver onchange="chosen=this.value;refreshReadyC()">'+left.map(d=>opt(d,'#'+e.drivers[d].num+' '+e.drivers[d].name)).join('')+'</select></label>'+clockFace()+'<button id=startReadyC disabled onclick="startCheckedC(false)">CHECKING…</button><details class=raceMenu><summary>Driver options · DNS</summary><button id=dnsReadyC disabled onclick="startCheckedC(true)">DNS · Did not start</button></details>'
    }else h+='<section><h2>Group complete</h2>Keep this tab open for auto release. Check with Main if held.'+syncButton+'</section>'
   }
  }else if(tab==='Penalties'){
@@ -11003,14 +11015,17 @@ function paint(){
   if(!v)h+=phoneSetup()
   else h+='<small>GROUP '+esc(v.group)+'</small><h2>'+stageInfo+'</h2><section>'+(assigned?left.length+' remaining':'Waiting for laptop approval')+order.map(d=>'<div class=line>'+driver(d)+'<small>'+(done.has(d)?'RECORDED':r?.d===d?'CURRENT':'WAITING')+'</small></div>').join('')+'</section>'+(r?'':syncButton)+(assigned?btn('Go to Timer',"switchPage('Timer')"):'')
  }else{
-  h+=(v&&!r?btn('Sync via Base QR','begin452()','go'):'')+hero()+'<small>'+esc(e.eventId+' · '+S.formatLabel(e.scoringFormat))+'</small><h2>'+esc(e.eventName)+'</h2><div id=araStatus></div><section><p id=shell>'+shellInfo()+'</p><p>Auto sync while idle · '+(remoteLink?'Internet QR':'Base Wi-Fi')+'. Keep this tab open.</p>'+(r?'Finish and save before syncing.':syncButton)+btn('Export phone backup','copyRuns()')+'</section>'
+  h+=hero()+'<small>'+esc(e.eventId+' · '+S.formatLabel(e.scoringFormat))+'</small><h2>'+esc(e.eventName)+'</h2><div id=araStatus></div><section><p id=shell>'+shellInfo()+'</p><p>Auto sync while idle · '+(remoteLink?'Internet QR':'Base Wi-Fi')+'. Keep this tab open.</p>'+(r?'Finish and save before syncing.':syncButton)+'</section>'
+  h+='<details id=backupMenuC class="raceMenu alertMenu"><summary>Backup & handover</summary>'+btn('Export phone backup','copyRuns()')+(v&&!r?btn('Sync via Base QR','begin452()','go'):'')+'</details>'
   h+=currentPaper()
-  h+='<details><summary>Event rules & stages</summary><p>'+esc(S.formatLabel(e.scoringFormat))+'</p>'+e.cutoffs.map((ms,i)=>'<p>SS'+(i+1)+' · '+(allowedStage(e,i)?esc(e.gateTotals[i]+' gates · '+ms/60000+' min'):'Excluded')+'</p>').join('')+'<h3>Penalty values</h3>'+e.penaltyRules.map(rule=>'<p>'+esc(rule.name+' · '+rule.points+(S.isPureTimeAttack(e.scoringFormat)?' min':' pts'))+'</p>').join('')+'</details>'
+  h+='<details class=raceMenu><summary>Event rules & stages</summary><p>'+esc(S.formatLabel(e.scoringFormat))+'</p>'+e.cutoffs.map((ms,i)=>'<p>SS'+(i+1)+' · '+(allowedStage(e,i)?esc(e.gateTotals[i]+' gates · '+ms/60000+' min'):'Excluded')+'</p>').join('')+'<h3>Penalty values</h3>'+e.penaltyRules.map(rule=>'<p>'+esc(rule.name+' · '+rule.points+(S.isPureTimeAttack(e.scoringFormat)?' min':' pts'))+'</p>').join('')+'</details>'
   h+='<details><summary>Group roster</summary>'+Object.entries(e.teams).map(([g,ids])=>'<p>'+esc('Group '+g+' · '+ids.filter(d=>!e.withdrawn43?.[d]).map(d=>'#'+e.drivers[d].num+' '+e.drivers[d].name).join(', '))+'</p>').join('')+'</details>'
  }
  if(tab==='Timer'&&!r)h+=currentPaper()
  const scroll=root.scrollTop
+ const expanded=Array.from(document.querySelectorAll('#backupMenuC[open],#falseStartC[open]'),el=>el.id)
  root.innerHTML=h;root.scrollTop=scroll
+ for(const id of expanded)if($(id))$(id).open=true
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',String(tab===b.dataset.page)))
  if($('driver')&&left.includes(chosen))$('driver').value=chosen
  refreshReadyC()

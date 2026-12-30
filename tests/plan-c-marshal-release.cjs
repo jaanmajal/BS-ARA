@@ -27,7 +27,7 @@ context.save();context.paint();
 assert.match(root.innerHTML,/startCheckedC\(false\)/);
 assert.equal(elements.startReadyC.textContent,'START · READY');
 context.startCheckedC(false);now+=500;context.stopRun();
-assert.match(root.innerHTML,/RELEASE LOCK/);book.active.counts=[2];context.save();
+assert.match(root.innerHTML,/False start\?/);assert.match(root.innerHTML,/Release lock/);book.active.counts=[2];context.save();
 consent=false;context.changeDriverC();assert.equal(book.active.d,'105');consent=true;
 fail=true;context.changeDriverC();assert.equal(book.active.counts[0],2);fail=false;
 const original=store.get('phone');

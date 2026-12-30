@@ -7,7 +7,7 @@ const paths={
  Drivers:'M15 20v-2c0-5-12-5-12 0v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M16 4q6 3 0 7 M18 14q4 1 3 6',
  Race:'M5 21V4m0 1c7-5 8 5 15 0v10c-7 5-9-5-15 0',
  Results:'M3 20V10h6v10m0 0V4h6v16m0 0v-7h6v7M2 20h20',
- More:'M4 6h16M4 12h16M4 18h16',
+ Control:'M4 6h16M4 12h16M4 18h16',
  Timer:'M10 2h4M12 2v3m6 2 2-2M12 9v5l3 1M12 5a8 8 0 1 0 .01 0',
  Penalties:'M4 4h16v16H4ZM8 12h8m-4-4v8',
  Groups:'M3 4h7v6H3zM14 4h7v6h-7zM3 14h7v6H3zM14 14h7v6h-7z',
@@ -16,73 +16,99 @@ const paths={
 };
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>';
 const add=(tag,id,html)=>{const e=document.createElement(tag);e.id=id;e.innerHTML=html;return e};
-const tabs=marshal?['Timer','Penalties','Groups','Event']:['Home','Drivers','Race','Results','More'];
+const tabs=marshal?['Timer','Penalties','Groups','Event']:['Home','Drivers','Race','Results','Control'];
 const nav=add('nav','araDock',tabs.map(k=>'<button type="button" data-tab="'+k+'">'+icon(k)+'<span>'+k+'</span></button>').join(''));
 nav.setAttribute('aria-label',marshal?'Marshal navigation':'Main navigation');
 const select=k=>nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===k?'page':'false'));
 const top=()=>window.scrollTo({top:0,behavior:'instant'});
 let go;
 if(!marshal){
- const panels={Home:[],Drivers:['mainDriverRegistration'],Race:['bs28Panel','manualInputPanel','marshalStageManagement','penaltyPanel','stageGateSetup'],Results:['mainLeaderboardPanel','eventRecoveryPanel','a4Reports'],More:['eventSettingsPanel','eventUtilitiesPanel','luckyDrawPanel','eventQuickLinks','orderCard']};
+ // Keep the existing panels mounted. Navigation only changes what is visible.
  const setup=$('nwOpen')?.closest('section');
  if(!setup)return;
  setup.classList.add('araSetup');
- const dash=add('div','araHome','<div class="araHero"><small>EVENT OVERVIEW</small><strong id="araTitle"></strong><span id="araDate"></span><div class="araStats"><button type="button" data-go="Drivers"><b id="araCount"></b><span id="araUnit"></span></button><button type="button" data-go="Race" data-target="stageGateSetup"><b id="araStages"></b>Stages</button></div></div><h2>Quick access</h2>'+
- [['More','eventSettingsPanel','Connect','Event connection'],['Race','bs28Panel','Groups','Groups & stages'],['Race','marshalStageManagement','Race','Marshal access'],['Results','mainLeaderboardPanel','Results','Leaderboard']].map(([tab,id,key,title])=>'<button type="button" class="araLink" data-go="'+tab+'" data-target="'+id+'">'+icon(key)+title+'<span>›</span></button>').join(''));
- $('mainScoringFormatBanner').before(dash);
+ const menu={
+  Home:[],
+  Drivers:[['mainDriverRegistration','Drivers','Registration, check-in and driver list']],
+  Race:[
+   ['bs28Panel','Groups & stages','Group draw, assignments and SS status'],
+   ['marshalStageManagement','Marshals','Access, stage locks and approvals'],
+   ['manualInputPanel','Manual entry','Record a driver result'],
+   ['stageGateSetup','Stage setup','Time limits and gates'],
+   ['penaltyPanel','Penalty rules','Points, time and scoring'],
+   ['orderCard','Correct draw order','Review and correct a saved order']],
+  Results:[
+   ['mainLeaderboardPanel','Live standings','Driver and team rankings'],
+   ['eventRecoveryPanel','Corrections','Review results and conflicts'],
+   ['publishArea','Publish results','Import results from the laptop'],
+   ['a4Reports','Reports','Printable lists and results'],
+   ['eventQuickLinks','Display & links','Share Marshal and public results links']],
+  Control:[
+   ['eventSettingsPanel','Event connection','Event ID and connection settings'],
+   ['planArea','Race plan','Plan A online or Plan B smart sync'],
+   ['eventUtilitiesPanel','Backup & recovery','Data, imports, recovery inbox and diagnostics'],
+   ['handoverArea','Plan C handover','Transfer registration or race control to the laptop'],
+   ['luckyDrawPanel','Lucky draw','Prizes and draw controls']]
+ };
+ const entry=(key,title,desc,attr)=>'<button type="button" '+attr+'="'+key+'"><span>'+title+'<small>'+desc+'</small></span><b aria-hidden="true">›</b></button>';
+ const dash=add('div','araHome','<div class="araHero"><small>RACE OVERVIEW</small><strong id="araTitle"></strong><span id="araDate"></span><div class="araStats"><button type="button" data-go="Drivers"><b id="araCount"></b><span id="araUnit"></span></button><button type="button" data-go="Race" data-target="stageGateSetup"><b id="araStages"></b>Stages</button></div></div><h2>Race day</h2><div class="araRows">'+
+  [['Race','bs28Panel','Groups & stages','See who is on each SS'],['Results','mainLeaderboardPanel','Live standings','Check scores and positions'],['Drivers','mainDriverRegistration','Drivers','Registration and check-in']].map(([tab,id,label,hint])=>entry(tab,label,hint,'data-go').replace('<button ','<button data-target="'+id+'" ')).join('')+'</div>');
+ const heading=add('div','araHeading',''),choices=add('nav','araTools','');
+ choices.setAttribute('aria-label','Section tools');choices.className='araRows';
+ const plan=add('section','planArea',''),publish=add('section','publishArea','');
+ const handover=add('section','handoverArea','<details class="stationBox"><summary>Before the race · Registration</summary><p>Open Registration Centre, then choose Laptop handover for sync, exports and reconciliation.</p><button type="button">Open Registration Centre</button><p role="status"></p></details><div id="raceTransfer"></div>');
+ handover.querySelector('button').onclick=()=>{
+  const b=$('openCentre');
+  if(!b||b.hidden||b.disabled){
+   handover.querySelector('[role=status]').textContent='Connect as the active organiser to open Registration Centre.';return;
+  }
+  handover.querySelector('[role=status]').textContent='';b.click();
+ };
+ if($('pubPanel'))publish.append($('pubPanel'));
+ const badge=add('div','araPlanBadge','Checking plan…');
+ setup.before(badge);
+ $('mainScoringFormatBanner').before(dash,heading,choices,plan,handover,publish);
  const source=$('mainDriverRegistration');
  function update(){
-   const d=source.dataset;
-   $('araTitle').textContent=d.raceTitle||$('eventId').value||'Event setup';
-   $('araDate').textContent=d.raceDate||'';
-   $('araCount').textContent=d.raceDrivers||'0';$('araStages').textContent=d.raceStages||'0';$('araUnit').textContent=d.raceUnit||'Drivers';
+  const d=source.dataset;
+  $('araTitle').textContent=d.raceTitle||$('eventId').value||'Event setup';
+  $('araDate').textContent=d.raceDate||'';
+  $('araCount').textContent=d.raceDrivers||'0';$('araStages').textContent=d.raceStages||'0';$('araUnit').textContent=d.raceUnit||'Drivers';
  }
- new MutationObserver(update).observe(source,{attributes:true,attributeFilter:['data-race-title','data-race-date','data-race-drivers','data-race-stages','data-race-unit']});update();
- const heading=add('div','araHeading','');
- $('manualInputPanel').before(heading);
- const labels={bs28Panel:'Groups',manualInputPanel:'Manual entry',marshalStageManagement:'Marshals',penaltyPanel:'Penalties',stageGateSetup:'Stages',mainLeaderboardPanel:'Standings',eventRecoveryPanel:'Corrections',a4Reports:'Reports',eventSettingsPanel:'Connection',eventUtilitiesPanel:'Utilities',luckyDrawPanel:'Lucky draw',eventQuickLinks:'Share links',orderCard:'Draw order'};
- for(const summary of document.querySelectorAll('details[data-main-section]>summary')){
-   const node=summary.firstChild;
-   const prefix=node?.textContent.match(/^\d+\.\s+/)?.[0];
-   if(prefix&&node.nodeType===3){
-     node.deleteData(0,prefix.length);
-     const number=document.createElement('span');number.className='araNumber';number.textContent=prefix;summary.prepend(number);
-   }
+ new MutationObserver(update).observe(source,{attributes:true,attributeFilter:['data-race-title','data-race-date','data-race-drivers','data-race-unit']});update();
+ const titles={Drivers:'Drivers',Race:'Race control',Results:'Results',Control:'Station control'};
+ const all=Object.values(menu).flat();
+ const sectionFor=id=>Object.keys(menu).find(k=>menu[k].some(row=>row[0]===id));
+ let active='Home',current='';
+ function show(tab,target){
+  if(!menu[tab])return;
+  const rows=menu[tab],picked=rows.find(([key])=>key===target)||(rows.length===1?rows[0]:null);
+  const id=picked?.[0]||'';
+  active=tab;current=id;body.dataset.araTab=tab;select(tab);
+  for(const [key] of all)$(key)?.classList.toggle('araAway',key!==id);
+  heading.replaceChildren();choices.replaceChildren();
+  if(picked&&rows.length>1){
+   const back=add('button','','‹  '+titles[tab]);back.type='button';back.onclick=()=>go(tab);
+   heading.append(back,document.createTextNode(picked[1]));
+  }else heading.textContent=titles[tab]||'';
+  if(!picked)choices.innerHTML=rows.map(([k,label,hint])=>entry(k,label,hint,'data-panel')).join('');
+  if(!picked)return;
+  const detail=$(id)?.querySelector('details[data-main-section]');
+  if(detail)detail.open=true;
+  if(id==='publishArea'&&$('pubPanel'))$('pubPanel').open=true;
  }
- const choices=add('nav','araTools','');
- choices.setAttribute('aria-label','Section tools');
- heading.after(choices);
- let active='Home';
- const last={};
- const show=(tab,target)=>{
-   const ids=panels[tab];
-   const id=target||last[tab]||ids[0];
-   if(id)last[tab]=id;
-   active=tab;body.dataset.araTab=tab;select(tab);
-   heading.textContent=({Drivers:'Driver registration',Race:'Race control',Results:'Results & reports',More:'Event tools'})[tab]||'';
-   for(const key of Object.values(panels).flat())$(key)?.classList.toggle('araAway',key!==id);
-   choices.replaceChildren();
-   if(ids.length>1)for(const key of ids){
-     const btn=add('button','',labels[key]);
-     btn.type='button';btn.dataset.panel=key;
-     btn.setAttribute('aria-controls',key);
-     btn.setAttribute('aria-pressed',String(key===id));
-     choices.append(btn);
-   }
-   const detail=$(id)?.querySelector('details[data-main-section]');
-   if(phone.matches&&detail){for(const other of document.querySelectorAll('details[data-main-section][open]'))if(other!==detail)other.open=false;detail.open=true}
- };
  go=(tab,target)=>{show(tab,target);top()};
  choices.onclick=e=>{const key=e.target.closest('[data-panel]')?.dataset.panel;if(key)go(active,key)};
  dash.onclick=e=>{const btn=e.target.closest('[data-go]');if(btn)go(btn.dataset.go,btn.dataset.target)};
  document.addEventListener('toggle',e=>{
-   if(!phone.matches||!e.target.matches?.('details[data-main-section][open]'))return;
-   const id=e.target.parentElement.id,tab=Object.keys(panels).find(k=>panels[k].includes(id));
-   if(tab&&(tab!==active||last[tab]!==id))show(tab,id);
+  if(!e.target.matches?.('details[data-main-section][open]'))return;
+  const id=e.target.parentElement.id,tab=sectionFor(id);
+  if(tab&&current!==id)show(tab,id);
  },true);
- phone.addEventListener('change',()=>{if(phone.matches)go(active)});
- window.addEventListener('pageshow',e=>{if(e.persisted&&phone.matches)show(active)});
+ window.addEventListener('pageshow',e=>{if(e.persisted)show(active,current)});
  show('Home');
+ body.classList.add('stationMain');
+
 }else{
  const panel=$('marshalConnectionPanel');if(!panel)return;
  const current=params.get('event');
