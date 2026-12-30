@@ -10856,7 +10856,7 @@ function adopt(){
 let tab='',chosen='',noticeTimer
 const paths={Timer:'M9 2h6M12 10v5l3 1M18 7l2-2M12 5a8.5 8.5 0 1 0 .01 0',Penalties:'M3 3h18v18H3zM12 7v10M7 12h10',Groups:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',Event:'M3 5h18v16H3zM7 3v4M17 3v4M3 10h18M8 15h4'}
 function chromeC(){
- document.querySelector('header').innerHTML='<div class=brand><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAADp0lEQVR4nO3cMW4eNxSF0ScjndI4te1Neh3eZNy78gLSBQECT+H7D/n45pwFiAL44XKgQm/vHz8V/K4Pu38BziYgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIn/s/gUiP79+eeFP+/Pb3xtPqaqfP76/8qC/Pr/wp/2KBSJycEDm5+qgJfNTRwdEB6cGZH6uDlo1P3VuQDQhICJHBuT9ujpo4ftVhwZEH+cFtGwY1jh6furEgNYYlul9BETksIB8Pl8dtPz9quMCopuTAhr2XTJgfuqsgNYYlundBETkmICGDcOM96sOCmiNYZkuICAiZwTkzz9XB+17v+qUgGjrgICGfZdMmp86IqA1hmW6jICIdA/I5/PVQbvfr+ofEM21DmjYd8m8+anmAa0xLNPFBESkb0DDhmHk+1WdA1pjWKbrNQ1o2L1OnZ9qG9AawzLd4tEBkesY0LBhGPx+Vc+A1hiW6S7tAhp2r7PnpxoGtMawTDd6aEC8Sq+Ahg3D+PerugW0xrBM92oU0LB7fcL8VKuAONHjAhq2c9t1CWjYvT7k/ao+Aa0xLNMOnhUQL9cioGHD8Jz3q5oEtMawTJvYH9Cwe33U/FSHgDjaUwIatnN9bA5o2L0+7f2q7QGtMSzTVnYGNOxeHzg/9ZAF4j7zAxq2c91sC2jYvT7z/arxCzQs04b2BDTsXh87PzV+gbjb5ICG7VxPGwIadq9Pfr9q9gKxwOqA1v1H5jX/YPrZ81MWiNDMgIZ9ZnW2NKBh9+r9qqkLxDLrAvL5fHXKmfNTFojQtICGfWb1tyigYffq/frXtAVisVEBDdu5I6wIaNi9er/+a9QCsd7tAfnzz9Uph89PWSBCQwIa9pl1kHsDGnav3q//G7JA7HJjQD6fr04ZMT9lgQgJiMhdAXm/rk6Z8n6VBSJ0S0Dm5+qUQfNTFojQ2/vHT7t/Bw5mgYgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiMg/byBDAKa2FnwAAAAASUVORK5CYII=" alt=""><div><b>BS-ARA</b><small>MARSHAL · PLAN C</small></div></div><div id=baseStatus></div>'
+ document.querySelector('header').innerHTML='<div class=brand><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAADp0lEQVR4nO3cMW4eNxSF0ScjndI4te1Neh3eZNy78gLSBQECT+H7D/n45pwFiAL44XKgQm/vHz8V/K4Pu38BziYgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIn/s/gUiP79+eeFP+/Pb3xtPqaqfP76/8qC/Pr/wp/2KBSJycEDm5+qgJfNTRwdEB6cGZH6uDlo1P3VuQDQhICJHBuT9ujpo4ftVhwZEH+cFtGwY1jh6furEgNYYlul9BETksIB8Pl8dtPz9quMCopuTAhr2XTJgfuqsgNYYlundBETkmICGDcOM96sOCmiNYZkuICAiZwTkzz9XB+17v+qUgGjrgICGfZdMmp86IqA1hmW6jICIdA/I5/PVQbvfr+ofEM21DmjYd8m8+anmAa0xLNPFBESkb0DDhmHk+1WdA1pjWKbrNQ1o2L1OnZ9qG9AawzLd4tEBkesY0LBhGPx+Vc+A1hiW6S7tAhp2r7PnpxoGtMawTDd6aEC8Sq+Ahg3D+PerugW0xrBM92oU0LB7fcL8VKuAONHjAhq2c9t1CWjYvT7k/ao+Aa0xLNMOnhUQL9cioGHD8Jz3q5oEtMawTJvYH9Cwe33U/FSHgDjaUwIatnN9bA5o2L0+7f2q7QGtMSzTVnYGNOxeHzg/9ZAF4j7zAxq2c91sC2jYvT7z/arxCzQs04b2BDTsXh87PzV+gbjb5ICG7VxPGwIadq9Pfr9q9gKxwOqA1v1H5jX/YPrZ81MWiNDMgIZ9ZnW2NKBh9+r9qqkLxDLrAvL5fHXKmfNTFojQtICGfWb1tyigYffq/frXtAVisVEBDdu5I6wIaNi9er/+a9QCsd7tAfnzz9Uph89PWSBCQwIa9pl1kHsDGnav3q//G7JA7HJjQD6fr04ZMT9lgQgJiMhdAXm/rk6Z8n6VBSJ0S0Dm5+qUQfNTFojQ2/vHT7t/Bw5mgYgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiMg/byBDAKa2FnwAAAAASUVORK5CYII=" alt=""><div><b>BS-ARA</b><small>MARSHAL · PLAN C · R2</small></div></div><div id=baseStatus></div>'
  const nav=document.createElement('nav')
  for(const [name,path] of Object.entries(paths)){
   const b=document.createElement('button')
@@ -10918,6 +10918,51 @@ function currentPaper(){
  })
  return paperPending(e.eventId,v.s,rows,esc,S.formatManualDuration,root.querySelector('.paperPending')?.open)
 }
+// A phone owns the approved visit. Changing drivers must never close the visit.
+function phoneGateC(d){
+ if(book.park452||book.transferred452)return 'CHECK TRANSFER'
+ const v=book.v
+ if(!v?.token||v.status!=='active'||v.id!==state.id||!book.phone||v.phone!==book.phone||
+    v.s!==book.s||!book.group||v.group!==book.group||!book.marshal||v.marshal!==book.marshal)return 'CHECK ASSIGNMENT'
+ if(!allowedStage(e,book.s)||e.raceStarted46===false)return 'CHECK STAGE'
+ if(!d||!e.drivers[d]||e.withdrawn43?.[d]||!v.drivers.includes(d))return 'CHECK DRIVER'
+ if([...state.runs,...book.runs].some(x=>x.s===book.s&&x.d===d))return 'RESULT SAVED'
+ try{if(localStorage.getItem(store)!==lastSaved)return 'CHECK OTHER TAB'}catch{return 'CHECK STORAGE'}
+ return ''
+}
+function refreshReadyC(){
+ const button=$('startReadyC')
+ if(!button||!$('driver'))return
+ const reason=book.active?'RUN IN PROGRESS':phoneGateC($('driver').value)
+ button.disabled=!!reason;button.className=reason?'':'go'
+ button.textContent=reason||'START · READY'
+ $('dnsReadyC').disabled=!!reason
+}
+window.addEventListener('storage',ev=>{if(!admin&&book&&(ev.key===store||ev.key===null))refreshReadyC()})
+function startCheckedC(dns){
+ if(book.active)return
+ const reason=phoneGateC($('driver')?.value)
+ if(reason){refreshReadyC();return say(reason+' · Check with Main before timing.')}
+ const before=lastSaved
+ try{startRun(dns)}catch(err){
+  if(lastSaved===before)delete book.active
+  refreshReadyC();say(err.message)
+ }
+}
+function changeDriverC(){
+ const a=book.active
+ const eligible=()=>a&&book.active===a&&a.status==='finish'&&!a.pointOut&&a.ms>0&&a.ms<=60000&&
+  Number.isFinite(a.started)&&Date.now()-a.started-a.ms<=60000&&a.eventId===state.id&&
+  a.s===book.s&&a.group===book.group&&a.marshal===book.marshal&&a.reservationId===book.v?.token&&
+  !!a.runId&&!book.runs.some(x=>x.runId===a.runId)&&!phoneGateC(a.d)
+ if(!eligible())return say('Check the 60-second window, assignment and saved results. Attempt retained.')
+ if(!confirm('Discard the unsaved attempt and penalties for #'+e.drivers[a.d].num+' on SS'+(a.s+1)+'? Your group keeps this SS.'))return
+ if(!eligible())return say('Window expired or assignment changed. Attempt retained.')
+ delete book.active
+ try{save()}catch(err){book.active=a;return say(err.message)}
+ chosen=book.v.drivers.find(d=>d!==a.d&&!phoneGateC(d))||a.d
+ paint();say('Attempt discarded. Check the selected driver before START.')
+}
 function paint(){
  const r=book.active,s=book.s,v=book.v,live=r&&!r.status,assigned=v?.status==='active'
  if(!$('baseStatus'))chromeC()
@@ -10939,12 +10984,15 @@ function paint(){
     else{
      h+='<h2 class=gold>'+r.status.toUpperCase()+(r.pointOut?' · POINT-OUT':'')+'</h2>'
      if(r.status!=='dns'&&!r.pointOut)h+=btn(r.status==='dnf'?'Set gates cleared · '+r.gates:'Change to DNF','dnf()')
-     if(r.status==='finish'&&r.ms<=60000&&Date.now()-r.started-r.ms<=60000)h+=btn('FALSE START · RESET TIMER','resetAttempt()')
+     if(r.status==='finish'&&r.ms<=60000&&Date.now()-r.started-r.ms<=60000){
+      h+=btn('FALSE START · RESET TIMER','resetAttempt()')+btn('RELEASE LOCK · CHANGE DRIVER','changeDriverC()')
+      setTimeout(()=>{if(book.active===r&&Date.now()-r.started-r.ms>60000)document.querySelector('[onclick="changeDriverC()"]')?.remove()},Math.max(0,r.started+r.ms+60050-Date.now()))
+     }
      h+=btn('Save on phone','finish()','go')
     }
     if(r.status!=='dns')h+=btn('Penalties · '+tapsLabel(r),"switchPage('Penalties')")
    }else if(left.length){
-    h+='<label>DRIVER · OFFICIAL ORDER<select id=driver onchange="chosen=this.value">'+left.map(d=>opt(d,'#'+e.drivers[d].num+' '+e.drivers[d].name)).join('')+'</select></label>'+clockFace()+btn('START','startRun(false)','go')+btn('DNS · Did not start','startRun(true)')
+    h+='<label>DRIVER · OFFICIAL ORDER<select id=driver onchange="chosen=this.value;refreshReadyC()">'+left.map(d=>opt(d,'#'+e.drivers[d].num+' '+e.drivers[d].name)).join('')+'</select></label>'+clockFace()+'<button id=startReadyC disabled onclick="startCheckedC(false)">CHECKING…</button><button id=dnsReadyC disabled onclick="startCheckedC(true)">DNS · Did not start</button>'
    }else h+='<section><h2>Group complete</h2>Keep this tab open for auto release. Check with Main if held.'+syncButton+'</section>'
   }
  }else if(tab==='Penalties'){
@@ -10965,6 +11013,7 @@ function paint(){
  root.innerHTML=h;root.scrollTop=scroll
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',String(tab===b.dataset.page)))
  if($('driver')&&left.includes(chosen))$('driver').value=chosen
+ refreshReadyC()
  if($('group')&&state.jobs.some(x=>x.group===book.group)){$('group').value=book.group;jobView()}
  statusCard();if(r&&$('clock'))$('clock').textContent=timerText(r.status?r.ms:elapsed(r))
 }

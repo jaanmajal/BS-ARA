@@ -1371,7 +1371,7 @@ body.m17 #raceControlPanel .mSave #saveResult{min-height:58px!important}
 body.m17 #raceControlPanel .mSave #saveResult:disabled{color:#9aaec3;background:#243446}
 }
 </style><style>body.araMobile:not([data-ara-tab=Timer]) #paperTimer,#paperTimer[hidden],#paperEvent[hidden]{display:none!important}body.marshal-view #raceControlPanel #start[data-gate=ready]:enabled{background:#26dc94!important;color:#062f22!important}
-body.marshal-view #raceControlPanel #start:is([data-gate=locked],[data-gate=reserved]){background:#ffca69!important;color:#392603!important}
+body.marshal-view #raceControlPanel #start:is([data-gate=locked],[data-gate=reserved],[data-gate=recover]){background:#ffca69!important;color:#392603!important}
 body.marshal-view #raceControlPanel #start[data-gate=waiting]{background:#223144!important;color:#bbcadc!important}
 body.marshal-view #raceControlPanel #faultReleaseButton{background:#ffca69;color:#38240a;min-height:46px}
 </style></head><body class="marshal-view">
@@ -1967,6 +1967,9 @@ async function acquireStageLock(driverId,stageIndex,fromStart=false){
   }
   alert('Another run is still active on this phone. Finish and save it first.');return false;
  }
+ if(localStorage.getItem(stageLockLocalKey(activeEventId()))||localStorage.getItem(activeRunKey)||localStorage.getItem(pendingRunKey)){
+  alert('Check the saved run on this phone. Nothing was overwritten.');return false;
+ }
  const runId='offline-'+(crypto?.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10));
  localStageLock={eventId:activeEventId(),stage:'SS'+(Number(stageIndex)+1),driverId:String(driverId),runId,marshalSessionId,authUid:String(auth.currentUser.uid),reservationId:reservation.reservationId,offline:true};
  try{localStorage.setItem(stageLockLocalKey(activeEventId()),JSON.stringify(localStageLock))}
@@ -2163,7 +2166,7 @@ function queueDurable(id,s,r){
  if(!pending.some(x=>queueEventId(x)===activeEventId()&&x.path===path))enqueue(path,r);
  return {queued:true};
 }
-let checkedVisit=null,visitRead=0;
+let checkedVisit=null,checkedAudit=null,visitRead=0;
 function planBReady(){
  if(window.RaceOps?.blocked?.())return false;
  if(!window.RaceOps?.modeB())return true;
@@ -2237,11 +2240,13 @@ function showVisit(){
  }
  if(verifyingVisit){picker.disabled=true;$('driver').disabled=true}
  const ss='SS'+(Number(stage)+1),error=visitTarget?.error;
- box.hidden=!idle;box.dataset.ok=String(!!idle&&ok);
+ const gate=idle&&ok&&window.BS28_MARSHAL_READY?marshalStartState(selected(),stage):null;
+ const hold=gate&&gate.state!=='ready';
+ box.hidden=!idle;box.dataset.ok=String(!!idle&&ok&&!hold);
  verify.hidden=!idle||ok||!error||verifyingVisit;
  verify.disabled=!live;verify.textContent='Retry '+ss;
  if(!idle)return;
- box.textContent='PLAN B · '+(ok?ss+(live?' · READY FOR OFFLINE':' · OFFLINE · READY'):
+ box.textContent='PLAN B · '+(ok?ss+(hold?' · '+gate.label:live?' · READY FOR OFFLINE':' · OFFLINE · READY'):
   marshalStatus()||(!visitTarget?'Select SS below or complete the group draw':
   ss+' · '+(error||(verifyingVisit?'Verifying '+ss+'…':visitTarget.tries?'Retrying verification…':'Waiting for official order and driver'))));
  if(!ok){
@@ -2325,14 +2330,14 @@ async function outboxStatus(){
  if(!marshalLinkMode||!window.BSARA_OFFLINE_STORE)return;
  const serial=++visitRead,eid=activeEventId(),rows=await BSARA_OFFLINE_STORE.listAll(eid);
  const si=Number(stage),v=window.BSARA_MARSHAL_RESERVATIONS_ENABLED?await BSARA_OFFLINE_STORE.getReservation(eid,si):null;
+ const audit=v?await BSARA_OFFLINE_STORE.getMeta('first-start:'+eid+':SS'+(si+1)+':'+v.reservationId):null;
  if(eid!==activeEventId()||si!==Number(stage))return;
  const shown=rows.filter(x=>x.stageIndex===si&&(v?x.reservationId===v.reservationId:x.epoch===String(data.raceResetId||'')));
  if(serial!==visitRead)return;
  startPendingRows=rows.filter(row=>row.status!=='synced');startOutboxEvent=eid;
- updateMarshalStart();
  updatePaperB(eid,si,shown,v);
  const prior=checkedVisit;
- checkedVisit=v;
+ checkedVisit=v;checkedAudit=audit;updateMarshalStart();
  if((prior?.reservationId!==v?.reservationId)&&!running&&!pendingRun)render();
  showVisit();
  BSARA_FLOW.render($('araStatus'),{plan:window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'B':'A',stage:si,group:v?.groupId||bs28Plan()?.stageOwners?.['SS'+(si+1)]||'',online:!!(navigator.onLine&&online&&connectedToServer&&marshalSessionVerified&&!marshalAccessRevoked),current:running||pendingRun,reserved:!!v,roster:v?Object.keys(v.drivers):pendingStageDriverIds(si),flight:shown.find(x=>x.id===replaying)?.runId,rows:shown.map(x=>({...x,verified:!!x.receipt?.verified}))});
@@ -2829,50 +2834,68 @@ async function releaseFaultedAttemptLock(){
  // STOP keeps the exact run in memory for Resume until the finish is confirmed.
  // The release confirmation may discard that paused attempt, never a live timer.
  if(savingResult||bs28Starting||bs28Submitting||releasing)return alert('Another action is in progress. Wait for it to finish.');
- if(localStageLock.offline)return alert('This SS uses an offline reservation. Reset the same driver or check with Main Control.');
+ const offline=localStageLock.offline===true;
  const paused=running;
  const sameAttempt=()=>pendingRun===p&&running===paused&&p.status==='finish'&&
   (!paused||(!p.confirmed&&p.requiresStopConfirmation&&paused.id===p.id&&paused.s===p.s&&
    paused.stageLockRunId===p.stageLockRunId&&paused.startAt===p.startAt))&&
   activeEventId()===eid&&sameRunLock(localStageLock,p.id,p.s,p.stageLockRunId)&&!marshalAccessRevoked;
  if(!sameAttempt())return alert('The paused timer does not match this attempt. Check the driver and SS.');
- if(!online||!connectedToServer||!navigator.onLine||!marshalGateRef||!auth?.currentUser?.uid)
+ if(!offline&&(!online||!connectedToServer||!navigator.onLine||!marshalGateRef||!auth?.currentUser?.uid))
   return alert('Reconnect to Firebase before releasing this lock. Nothing has been changed.');
- if(!confirm('RELEASE SS'+(Number(p.s)+1)+' FOR ANY DRIVER?\\n\\nThis discards the current unsaved false-start attempt, clears its local penalty taps, and releases this exact run lock plus its matching Marshal session lock. The timer will remain stopped. You can then select any pending driver for this SS.'))
+ if(!confirm(offline?
+  'Discard the unsaved attempt and penalty taps for #'+(data.drivers[p.id]?.num||p.id)+' on '+stageName+'? This phone keeps its SS assignment.':
+  'RELEASE SS'+(Number(p.s)+1)+' FOR ANY DRIVER?\\n\\nThis discards the current unsaved false-start attempt, clears its local penalty taps, and releases this exact run lock plus its matching Marshal session lock. The timer will remain stopped. You can then select any pending driver for this SS.'))
   return;
  if(!sameAttempt()||Date.now()>p.restartExpiresAt)return alert('The run changed or the false-start window expired. No lock was released.');
  const owned={...localStageLock},uid=String(auth.currentUser.uid),runId=String(p.stageLockRunId||'');
  if(!runId||owned.runId!==runId||owned.eventId!==eid||owned.stage!==stageName||owned.driverId!==String(p.id)||owned.authUid!==uid||owned.marshalSessionId!==marshalSessionId)
   return alert('The local run identity changed. Refresh and inspect the current lock.');
- const stageRef=app.database().ref('stageLocks/'+eid+'/'+stageName),activeRef=marshalGateRef.child('activeLock');
  try{
   faultReleaseBusy=true;
   $('raceControlPanel').inert=true;
   $('faultReleaseButton').textContent='RELEASING LOCK…';
-  const [stageSnap,activeSnap,resultSnap]=await Promise.all([
-   stageRef.once('value'),activeRef.once('value'),dbRef.child('results/'+p.id+'/'+p.s).once('value')
-  ]);
-  const live=stageSnap.val(),active=activeSnap.val();
-  if(resultSnap.exists())throw Error('A result has already been saved for this driver and SS. Use Main Control correction instead.');
-  if(!sameAttempt()||result(p.id,p.s)||!connectedToServer||!navigator.onLine)throw Error('Run or connection changed. Check the current SS.');
-  if(!live||live.runId!==runId||live.driverId!==String(p.id)||live.authUid!==uid||live.marshalSessionId!==marshalSessionId||live.status!=='running')
-   throw Error('The Firebase stage lock no longer matches this false-start attempt. No lock was released.');
-  if(!active||active.runId!==runId||active.driverId!==String(p.id)||active.authUid!==uid||active.marshalSessionId!==marshalSessionId||active.stageName!==stageName)
-   throw Error('The Marshal session lock does not match this run. No lock was released; ask Main Control to inspect it.');
-  const tx=await stageRef.transaction(current=>{
-   if(sameAttempt()&&current&&current.runId===runId&&current.driverId===String(p.id)&&current.authUid===uid&&current.marshalSessionId===marshalSessionId&&current.stage===stageName&&current.status==='running')return null;
-   return;
-  },undefined,false);
-  if(!tx.committed)throw Error('The stage lock changed before release. Refresh and retry only after checking Main Control.');
-  const activeTx=await activeRef.transaction(current=>{
-   if(current&&current.runId===runId&&current.driverId===String(p.id)&&current.authUid===uid&&current.marshalSessionId===marshalSessionId&&current.stageName===stageName)return null;
-   return;
-  },undefined,false);
-  if(!activeTx.committed)throw Error('Stage lock released, but the matching Marshal session pointer changed. Check Main Control before starting another driver.');
-  const [stageVerify,activeVerify]=await Promise.all([stageRef.once('value'),activeRef.once('value')]);
-  if(stageVerify.val()?.runId===runId)throw Error('The original run is still locked. Check with Main Control.');
-  const remaining=activeVerify.val();
-  if(remaining&&remaining.runId===runId&&remaining.stageName===stageName)throw Error('The original Marshal session pointer remains. Do not start another driver yet.');
+  let anotherRun=false;
+  if(offline){
+   // Discard the paused run only. Never release a group reservation or edit a queued result.
+   const [visit,rows]=await Promise.all([localVisit(p.s,p.id),BSARA_OFFLINE_STORE.listAll(eid)]);
+   const saved=JSON.parse(localStorage.getItem(stageLockLocalKey(eid))||'null');
+   const pendingCopy=JSON.parse(localStorage.getItem(pendingRunKey)||'null');
+   const activeCopy=JSON.parse(localStorage.getItem(activeRunKey)||'null');
+   if(!visit||visit.reservationId!==owned.reservationId||!sameAttempt()||Date.now()>p.restartExpiresAt||
+      !saved?.offline||saved.reservationId!==owned.reservationId||!sameRunLock(saved,p.id,p.s,runId)||
+      pendingCopy?.stageLockRunId!==runId||pendingCopy.id!==p.id||pendingCopy.s!==p.s||
+      (activeCopy&&(activeCopy.stageLockRunId!==runId||activeCopy.id!==p.id||activeCopy.s!==p.s))||marshalStageSaved(p.id,p.s)||
+      rows.some(r=>r.runId===runId||(r.stageIndex===p.s&&String(r.driverId)===String(p.id))))
+    throw Error('Check your saved run and SS assignment. No attempt was discarded.');
+  }else{
+   const stageRef=app.database().ref('stageLocks/'+eid+'/'+stageName),activeRef=marshalGateRef.child('activeLock');
+   const [stageSnap,activeSnap,resultSnap]=await Promise.all([
+    stageRef.once('value'),activeRef.once('value'),dbRef.child('results/'+p.id+'/'+p.s).once('value')
+   ]);
+   const live=stageSnap.val(),active=activeSnap.val();
+   if(resultSnap.exists())throw Error('A result has already been saved for this driver and SS. Use Main Control correction instead.');
+   if(!sameAttempt()||result(p.id,p.s)||!connectedToServer||!navigator.onLine)throw Error('Run or connection changed. Check the current SS.');
+   if(!live||live.runId!==runId||live.driverId!==String(p.id)||live.authUid!==uid||live.marshalSessionId!==marshalSessionId||live.status!=='running')
+    throw Error('The Firebase stage lock no longer matches this false-start attempt. No lock was released.');
+   if(!active||active.runId!==runId||active.driverId!==String(p.id)||active.authUid!==uid||active.marshalSessionId!==marshalSessionId||active.stageName!==stageName)
+    throw Error('The Marshal session lock does not match this run. No lock was released; ask Main Control to inspect it.');
+   const tx=await stageRef.transaction(current=>{
+    if(sameAttempt()&&current&&current.runId===runId&&current.driverId===String(p.id)&&current.authUid===uid&&current.marshalSessionId===marshalSessionId&&current.stage===stageName&&current.status==='running')return null;
+    return;
+   },undefined,false);
+   if(!tx.committed)throw Error('The stage lock changed before release. Refresh and retry only after checking Main Control.');
+   const activeTx=await activeRef.transaction(current=>{
+    if(current&&current.runId===runId&&current.driverId===String(p.id)&&current.authUid===uid&&current.marshalSessionId===marshalSessionId&&current.stageName===stageName)return null;
+    return;
+   },undefined,false);
+   if(!activeTx.committed)throw Error('Stage lock released, but the matching Marshal session pointer changed. Check Main Control before starting another driver.');
+   const [stageVerify,activeVerify]=await Promise.all([stageRef.once('value'),activeRef.once('value')]);
+   if(stageVerify.val()?.runId===runId)throw Error('The original run is still locked. Check with Main Control.');
+   const remaining=activeVerify.val();
+   if(remaining&&remaining.runId===runId&&remaining.stageName===stageName)throw Error('The original Marshal session pointer remains. Do not start another driver yet.');
+   anotherRun=stageVerify.exists();
+  }
   if(!sameAttempt())throw Error('The local attempt changed. Check with Main Control before continuing.');
   if(data.penalties?.[p.id]?.[p.s]){
    const before=clone(data.penalties[p.id][p.s]);
@@ -2883,8 +2906,8 @@ async function releaseFaultedAttemptLock(){
   try{localStorage.removeItem(activeRunKey);localStorage.removeItem(pendingRunKey);localStorage.removeItem(stageLockLocalKey(eid))}catch(e){}
   localStageLock=null;stage=Number(p.s);localStorage.setItem('bs28-stage',String(stage));localStorage.setItem(selectedDriverKey,'');localStorage.setItem(lastClockKey,'0');
   $('clock').textContent='00:00:00';$('manualTime').value='';persist();render();
-  $('quickPenaltyStatus').textContent=stageVerify.exists()?'RELEASED · SS NOW IN USE':'LOCK RELEASED · SELECT ANY PENDING DRIVER';
-  setMsg(stageVerify.exists()?'Your run was released. Another marshal has claimed this SS.':'SS'+(Number(p.s)+1)+' lock released and verified. The faulty attempt was discarded. Select any pending driver and press START. Timer remains stopped.',false);
+  $('quickPenaltyStatus').textContent=anotherRun?'RELEASED · SS NOW IN USE':'LOCK RELEASED · SELECT ANY PENDING DRIVER';
+  setMsg(offline?'Attempt discarded. '+stageName+' is still assigned to this phone. Select a pending driver.':anotherRun?'Your run was released. Another marshal has claimed this SS.':'SS'+(Number(p.s)+1)+' lock released and verified. The faulty attempt was discarded. Select any pending driver and press START. Timer remains stopped.',false);
  }catch(e){
   const message=String(e?.message||e);
   setMsg('Could not safely release the false-start lock: '+message,true);
@@ -2999,10 +3022,17 @@ $('penaltyCounters').onclick=async e=>{const add=e.target.closest('[data-add-pen
 $('saveStageSetupAll').onclick=()=>{if(!requireAdmin())return;if(running||pendingRun)return alert('Finish reviewing and save the current result first');const cutoffInputs=[...document.querySelectorAll('.stage-cutoff-input')];const gateInputs=[...document.querySelectorAll('.stage-gate-input')];if(cutoffInputs.length!==data.cutoffs.length||gateInputs.length!==data.gateTotals.length)return alert('Stage setup rows are not ready yet. Please try again.');const nextCutoffs=[];const nextGates=[];for(let s=0;s<data.cutoffs.length;s++){const minutes=Number(cutoffInputs[s].value);const total=Number(gateInputs[s].value);if(!Number.isInteger(minutes)||minutes<1||minutes>999)return alert('Enter a whole-number cutoff between 1 and 999 minutes for SS'+(s+1));if(!Number.isInteger(total)||total<1||total>999)return alert('Enter a whole-number total gate count between 1 and 999 for SS'+(s+1));if(total!==gateTotalForStage(s)&&Object.keys(data.drivers||{}).some(id=>!!result(id,s)))return alert('Total gate markers for SS'+(s+1)+' cannot be changed after a result has been saved for that SS.');nextCutoffs.push(minutes*60000);nextGates.push(total)}const oldCutoffs=[...data.cutoffs],oldGates=[...data.gateTotals];data.cutoffs=nextCutoffs;data.gateTotals=nextGates;for(let s=0;s<data.cutoffs.length;s++){if(oldCutoffs[s]!==nextCutoffs[s])recordHistory('stage cutoff changed','SS'+(s+1),s,Math.ceil((oldCutoffs[s]||0)/60000),Math.ceil(nextCutoffs[s]/60000));if((oldGates[s]??10)!==nextGates[s])recordHistory('stage total gate markers changed','SS'+(s+1),s,oldGates[s]??10,nextGates[s])}persist();render();sendOrQueue('cutoffs',data.cutoffs);sendOrQueue('gateTotals',data.gateTotals);extendAdminAfterCorrection()};$('add').onclick=()=>{if(running||pendingRun)return alert('Finish reviewing and save the current result first');if(data.cutoffs.some((_,si)=>!!data.drawLocks?.[si]||hasStageResults(si)))return alert('Driver registration is closed because a draw is locked or a stage result has been saved. Register all drivers before drawing and locking the running order.');const num=$('num').value.trim(),name=$('name').value.trim().toLocaleUpperCase('en-US');$('name').value=name;if(!num||!name)return alert('Enter number and name');if(Object.values(data.drivers).some(d=>d.num===num))return alert('Race number already exists');const id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);data.drivers[id]={num,name};sync('drivers/'+id,data.drivers[id]);$('num').value='';$('name').value=''};$('roster').onclick=async e=>{const editButton=e.target.closest('[data-edit-driver]');if(editButton){const id=editButton.dataset.editDriver;if(!id||!data.drivers[id])return;if(running||pendingRun)return alert('Finish and save the active run before editing driver details.');if(!requireAdmin())return;const current=clone(data.drivers[id]);const proposed=prompt('Correct driver name for race #'+current.num+':',String(current.name||''));if(proposed===null)return;const name=proposed.trim().toLocaleUpperCase('en-US');if(!name)return alert('Driver name cannot be blank.');if(name===String(current.name||''))return;if(!requireAdmin())return;const updated={...current,name};data.drivers[id]=updated;recordHistory('driver name corrected',id,stage,current,updated);try{persist()}catch(err){data.drivers[id]=current;return alert('Could not save the corrected name locally. No Firebase update was sent. '+err.message)}render();const outcome=await sendOrQueue('drivers/'+id,updated);if(outcome.online)setMsg('Driver name updated and verified by Firebase.');else if(outcome.queued)setMsg('Driver name updated locally and queued for Firebase sync.');else setMsg('WARNING: driver name changed locally but the sync queue could not be saved. Export a JSON backup immediately.',true);return}const removeButton=e.target.closest('[data-remove]');const id=removeButton?.dataset.remove;if(!id||running||pendingRun)return;if(!requireAdmin())return;if(data.cutoffs.some((_,si)=>!!data.drawLocks?.[si]||hasStageResults(si)))return alert('Driver removal is closed because a draw is locked or a stage result has been saved. Use the correction workflow for result changes.');if(!confirm('Remove driver and ALL their results?'))return;if(!requireAdmin())return;delete data.drivers[id];delete data.results[id];if(data.penalties)delete data.penalties[id];for(const si of Object.keys(data.drawOrders||{})){data.drawOrders[si]=(data.drawOrders[si]||[]).filter(driverId=>driverId!==id);sendOrQueue('drawOrders/'+si,data.drawOrders[si])}sendOrQueue('drivers/'+id,null);sendOrQueue('results/'+id,null);sendOrQueue('penalties/'+id,null);persist();render()};$('drawStageSelect').onchange=()=>{if(drawSpinning)return;drawStage=Number($('drawStageSelect').value)||0;localStorage.setItem('bs28-draw-stage',String(drawStage));renderDrawSection()};$('spinDraw').onclick=spinDrawOrder;$('lockDrawOrder').onclick=lockDrawOrder;$('unlockDrawOrder').onclick=unlockDrawOrder;$('addLateDriver').onclick=addLateDriverToSelectedStage;$('clearAllRaceData').onclick=clearAllRaceDataForNewRace;let bs28Starting=false;
 $('start').onclick=async()=>{
  if(bs28Starting||running||pendingRun)return;if(flushing&&!window.BSARA_MARSHAL_RESERVATIONS_ENABLED)return alert('Finishing sync. Retry START shortly.');
- if(marshalLinkMode&&!window.RaceOps?.modeB()&&!window.RaceOps?.pilot()){
-  const checkOnly=$('start').dataset.gate==='locked';
+ if(marshalLinkMode&&!window.RaceOps?.pilot()){
+  const checkOnly=['locked','recover'].includes($('start').dataset.gate);
   updateMarshalStart();
   if($('start').dataset.gate==='locked')return inspectMarshalLock(selected(),stage);
+  if($('start').dataset.gate==='recover'){
+   try{
+    if(!await recoverOldFalseStart(localStageLock,checkedVisit,String(selected()),stage))
+     alert('This phone has a saved lock. Check the original run with Main before timing.');
+   }catch(e){alert('Could not check the saved run. '+e.message)}
+   updateMarshalStart();return;
+  }
   if(checkOnly||$('start').disabled)return;
  }
  bs28Starting=true;updateMarshalStart();
@@ -3555,35 +3585,59 @@ function marshalStartState(id,si){
  const ss=bs28Core.ss(si),eid=activeEventId();
  if(faultReleaseBusy||releasing)return wait('RELEASING…');
  if(bs28Starting)return wait('STARTING…');
- if(savingResult||bs28Submitting||bs28Switching||replaying||flushing)return wait('SYNCING…');
+ const modeB=!!window.RaceOps?.modeB();
+ if(savingResult||bs28Submitting||bs28Switching||(!modeB&&(replaying||flushing)))return wait('SYNCING…');
  if(!id||!data.drivers?.[id])return wait('SELECT DRIVER');
  if(!BS28_SCORING.normalizeFormat(data.scoringFormat))return wait('CHECK FORMAT');
  if(!marshalName)return wait('SAVE MARSHAL NAME');
  if(expiredMarshal()||marshalAccessRevoked||window.RaceOps?.blocked?.())return wait('CHECK ACCESS');
- if(!online||!connectedToServer||!navigator.onLine)return wait('OFFLINE · RECONNECT');
- if(connecting||disconnecting||!marshalSessionVerified||!auth?.currentUser?.uid||!marshalGateRef||!dbRef||!startSession||
-    !bs28LiveLocksReady||bs28LockEventId!==eid||!bs28LivePlanReady||bs28LivePlanEvent!==eid||
-    window.RaceOps?.modeLoaded?.()===false||startOutboxEvent!==eid)return wait('CHECKING…');
- if(!startSession.enabled||startSession.token!==marshalLinkToken||startSession.marshalSessionId!==marshalSessionId)
-  return wait('CHECK SESSION');
- const pointer=startSession.activeLock;
- if(pointer&&(pointer.authUid!==auth.currentUser.uid||pointer.marshalSessionId!==marshalSessionId||!/^SS[1-9]\d*$/.test(pointer.stageName)))
-  return wait('CHECK SESSION LOCK');
  if(marshalStageSaved(id,si))return wait('RESULT SAVED');
  if(startPendingRows.some(r=>r.stageIndex===si&&String(r.driverId)===id))return wait('CHECK SYNC');
- const lock=bs28Locks[ss];
- const mine=!!(lock&&lock.status==='running'&&sameRunLock(localStageLock,id,si,lock.runId)&&
-  lock.authUid===localStageLock.authUid&&lock.marshalSessionId===marshalSessionId&&lock.driverId===id);
- if(lock&&!mine)return {state:'locked',label:ss+' LOCKED · CHECK'};
- for(const [other,l] of Object.entries(bs28Locks)){
-  if(other===ss||!l)continue;
-  if(String(l.driverId)===id)return wait('DRIVER ON '+other);
-  if(l.authUid===auth.currentUser.uid&&l.marshalSessionId===marshalSessionId)return wait('FINISH '+other);
+ let mine=false;
+ if(modeB){
+  if(!planBReady()||verifyingVisit||startOutboxEvent!==eid)return wait('VERIFY SS');
+  if(checkedAudit?.status==='conflict')return wait('CHECK SS HISTORY');
+  if(bs28LiveLocksReady&&bs28LockEventId===eid&&connectedToServer&&navigator.onLine&&
+     Object.entries(bs28Locks).some(([st,l])=>l&&(st===ss||String(l.driverId)===id)))return wait('CHECK SS LOCK');
+  try{
+   const saved=JSON.parse(localStorage.getItem(stageLockLocalKey(eid))||'null');
+   if(localStorage.getItem(activeRunKey)||localStorage.getItem(pendingRunKey))return wait('CHECK SAVED RUN');
+   if(saved||localStageLock){
+    mine=!!(saved?.offline&&localStageLock?.offline&&saved.reservationId===checkedVisit.reservationId&&
+     localStageLock.reservationId===saved.reservationId&&sameRunLock(saved,id,si,saved.resetRunId)&&
+     sameRunLock(localStageLock,id,si,saved.runId)&&localStageLock.resetRunId===saved.runId);
+    if(!mine){
+     if(saved?.offline&&!saved.resetRunId&&saved.reservationId===checkedVisit.reservationId&&
+        sameRunLock(saved,id,si,saved.runId)&&JSON.stringify(saved)===JSON.stringify(localStageLock))
+      return {state:'recover',label:'CHECK LOCAL RUN'};
+     return wait('CHECK LOCAL RUN');
+    }
+   }
+  }catch{return wait('CHECK STORAGE')}
+ }else{
+  if(!online||!connectedToServer||!navigator.onLine)return wait('OFFLINE · RECONNECT');
+  if(connecting||disconnecting||!marshalSessionVerified||!auth?.currentUser?.uid||!marshalGateRef||!dbRef||!startSession||
+     !bs28LiveLocksReady||bs28LockEventId!==eid||!bs28LivePlanReady||bs28LivePlanEvent!==eid||
+     window.RaceOps?.modeLoaded?.()===false||startOutboxEvent!==eid)return wait('CHECKING…');
+  if(!startSession.enabled||startSession.token!==marshalLinkToken||startSession.marshalSessionId!==marshalSessionId)
+   return wait('CHECK SESSION');
+  const pointer=startSession.activeLock;
+  if(pointer&&(pointer.authUid!==auth.currentUser.uid||pointer.marshalSessionId!==marshalSessionId||!/^SS[1-9]\d*$/.test(pointer.stageName)))
+   return wait('CHECK SESSION LOCK');
+  const lock=bs28Locks[ss];
+  mine=!!(lock&&lock.status==='running'&&sameRunLock(localStageLock,id,si,lock.runId)&&
+   lock.authUid===localStageLock.authUid&&lock.marshalSessionId===marshalSessionId&&lock.driverId===id);
+  if(lock&&!mine)return {state:'locked',label:ss+' LOCKED · CHECK'};
+  for(const [other,l] of Object.entries(bs28Locks)){
+   if(other===ss||!l)continue;
+   if(String(l.driverId)===id)return wait('DRIVER ON '+other);
+   if(l.authUid===auth.currentUser.uid&&l.marshalSessionId===marshalSessionId)return wait('FINISH '+other);
+  }
  }
  const draw=drawOrderState(si);
  if(draw.exists&&(!draw.locked||!draw.current||!draw.order.includes(id)))return wait('CHECK DRAW');
  if(bs28IsActive()){
-  if(!bs28IsFirebaseLive()||bs28ResultsEvent!==eid)return wait('CHECKING…');
+  if(!modeB&&(!bs28IsFirebaseLive()||bs28ResultsEvent!==eid))return wait('CHECKING…');
   const plan=bs28Plan(),gid=plan.stageOwners?.[ss],g=plan.groups?.[gid],info=plan.stages?.[ss];
   if(plan.phase!=='RACING'||!info?.included||!info.open||info.cancelled)return wait(ss+' CLOSED');
   const order=Object.values(plan.orders?.[gid]?.[ss]?.order||{}).map(String);
@@ -3594,14 +3648,18 @@ function marshalStartState(id,si){
    return wait('CATCH UP ON '+catchup.currentStage);
   if(g.type==='CATCHUP'&&(plan.lateCatchup?.[id]?.[ss]?.status!=='IN_PROGRESS'||plan.groups?.[g.baseGroupId]?.currentStage===ss))
    return wait('CHECK CATCH-UP');
-  try{bs28ConfirmedFirstStarter(g,ss,order)}catch(e){return wait('CHECK SS HISTORY')}
+  if(modeB&&!BSARA_REPLAY.sameVisit({...checkedVisit,driverId:id},{...data,groupRotationV28:plan}))return wait('VERIFY SS');
+  try{
+   const first=bs28ConfirmedFirstStarter(g,ss,order);
+   if(modeB&&first&&checkedAudit&&checkedAudit.driverId!==first)return wait('CHECK SS HISTORY');
+  }catch(e){return wait('CHECK SS HISTORY')}
  }
  return mine?{state:'reserved',label:'RESTART · RESERVED'}:{state:'ready',label:'START · READY'};
 }
 function updateMarshalStart(){
  if(!window.BS28_MARSHAL_READY||!marshalLinkMode)return;
  const btn=$('start');
- if(running||pendingRun||window.RaceOps?.modeB()||window.RaceOps?.pilot()){
+ if(running||pendingRun||window.RaceOps?.pilot()){
   if(btn.dataset.gate){delete btn.dataset.gate;btn.textContent='START'}
   return;
  }
@@ -3920,7 +3978,7 @@ function bs28RenderMarshal(){
 }
 // v28.8.3: existing first-start history is read-only; only a new record writes a revision.
 let bs28FirstStartError='';
-function bs28ConfirmedFirstStarter(group,stageName,onlineOrder){
+function bs28ConfirmedFirstStarter(group,stageName,verifiedOrder){
  const entry=group?.firstStartByStage?.[stageName];
  if(entry===undefined||entry===null)return '';
  const id=typeof entry==='string'?entry:typeof entry==='object'?String(entry.driverId||''):'';
@@ -3932,9 +3990,9 @@ function bs28ConfirmedFirstStarter(group,stageName,onlineOrder){
  const rawCount=group.firstDriverCounts?.[id],count=Number(rawCount);
  if((Number.isInteger(count)&&count>0)||sameStage.length)return id;
  // Older draws can have only the stage's original driver ID. Accept it read-only
- // under the verified online lock. Never infer a starter from the queue position.
- if(onlineOrder&&typeof entry==='string'&&rawCount==null){
-  if(!bs28Core.memberIds(group.members).includes(id)||!onlineOrder.includes(id)){
+ // under the verified online lock or matching offline reservation. Never infer a starter from the queue position.
+ if(verifiedOrder&&typeof entry==='string'&&rawCount==null){
+  if(!bs28Core.memberIds(group.members).includes(id)||!verifiedOrder.includes(id)){
    throw Error('Saved first starter is outside the current group or draw. Ask Main Control to check this SS.');
   }
   return id;
@@ -3952,7 +4010,11 @@ async function bs28RecordFirstStart(id,si){
    const plan=clone(bs28Plan()),groupId=plan?.stageOwners?.[st],group=plan?.groups?.[groupId],draw=plan?.orders?.[groupId]?.[st];
    const order=Array.isArray(draw?.order)?draw.order.map(String):Object.values(draw?.order||{}).map(String);
    if(!plan?.enabled||plan.phase!=='RACING'||!plan.stages?.[st]?.included||!plan.stages[st].open||plan.stages[st].cancelled||!group||group.currentStage!==st||!['READY','RACING'].includes(group.status)||!bs28Core.memberIds(group.members).includes(driverId)||!order.includes(driverId))throw Error('Cached Group Rotation assignment no longer authorises this driver.');
-   const currentFirst=bs28ConfirmedFirstStarter(group,st);
+   const visit=await localVisit(si,driverId);
+   if(!visit||visit.reservationId!==owned.reservationId||!sameRunLock(localStageLock,id,si,owned.runId)||
+      !BSARA_REPLAY.sameVisit({...visit,driverId},{...data,groupRotationV28:plan}))
+    throw Error('Verify the current SS reservation and draw before starting.');
+   const currentFirst=bs28ConfirmedFirstStarter(group,st,order);
    const auditKey='first-start:'+eid+':'+st+':'+owned.reservationId;
    const savedAudit=await BSARA_OFFLINE_STORE.getMeta(auditKey);
    if(savedAudit&&savedAudit.status==='conflict')throw Error('Review first starter with Main.');
@@ -4037,9 +4099,18 @@ async function bs28RecordFirstStart(id,si){
  }
 }
 async function bs28ReleaseUnstartedStageLock(id,si){
- if(!marshalLinkMode||!app||!localStageLock)return false;
+ if(!marshalLinkMode||!localStageLock)return false;
  const owned={...localStageLock},eid=owned.eventId,stageName='SS'+(Number(si)+1);
  if(owned.stage!==stageName||owned.driverId!==String(id)||!owned.runId)return false;
+ if(owned.offline){
+  try{
+   const key=stageLockLocalKey(eid),saved=JSON.parse(localStorage.getItem(key)||'null');
+   if(running||pendingRun||savingResult||owned.resetRunId||localStorage.getItem(activeRunKey)||localStorage.getItem(pendingRunKey)||
+      !saved?.offline||!owned.reservationId||saved.reservationId!==owned.reservationId||!sameRunLock(saved,id,si,owned.runId))return false;
+   localStorage.removeItem(key);localStageLock=null;return true;
+  }catch{return false}
+ }
+ if(!app)return false;
  const ref=app.database().ref('stageLocks/'+eid+'/'+stageName);
  try{
   const tx=await ref.transaction(current=>current&&current.status==='running'&&String(current.runId)===String(owned.runId)&&String(current.driverId)===String(id)&&String(current.marshalSessionId)===String(owned.marshalSessionId)?null:undefined,undefined,false);
@@ -4538,7 +4609,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  who.type='button';who.onclick=()=>tab('Event');who.title='Marshal details';
  const badge=el('img','mBadge');badge.alt='';badge.src='logo.png';
  badge.onerror=()=>{badge.onerror=()=>badge.hidden=true;badge.src='mobile/marshal192.png'};
- logo.append(el('small','','RC CRAWLER · MARSHAL v22.4'));
+ logo.append(el('small','','RC CRAWLER · MARSHAL v22.5'));
  head.append(badge,logo,who);dock.before(head);
  function measureDock(){
   body.style.setProperty('--dockHeight',dock.getBoundingClientRect().height+'px');
@@ -4595,7 +4666,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   quick.hidden=!active;
   const stage=$('stageSelect').value;
   mini.querySelector('span').textContent=stage===''?'Timer':'SS'+(Number(stage)+1);
-  const guide=!eventId?'Open Event to join a race':!named?'Enter your marshal name to continue':$('start').dataset.gate==='locked'?'Tap to check the stage lock':$('start').dataset.gate==='reserved'?'Same driver reserved':!$('start').disabled?'Ready to start':'';
+  const guide=!eventId?'Open Event to join a race':!named?'Enter your marshal name to continue':$('start').dataset.gate==='locked'?'Tap to check the stage lock':$('start').dataset.gate==='recover'?'Tap to check the saved run':$('start').dataset.gate==='reserved'?'Same driver reserved':!$('start').disabled?'Ready to start':'';
   tip.textContent=active||review?'':guide;
   tip.hidden=!tip.textContent||(!$('visitState').hidden&&!!eventId&&named);
   tip.classList.toggle('ready',!$('start').disabled&&(!$('start').dataset.gate||$('start').dataset.gate==='ready'));
