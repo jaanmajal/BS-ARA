@@ -1764,10 +1764,40 @@ function showStageLockConflictModal(stageName,lock,driverId,driver){
         }
         throw Error('RESET NOT CONFIRMED: Firebase still shows a stage lock. Check that Rules v7 is published and the link is open.');
       }
+      // Plan A keeps a second copy of the active run under this marshal session.
+      // Force-unlocking stageLocks alone leaves that pointer behind, causing
+      // this same phone to be rejected as "A different run is still active".
+      // Clear only the exact pointer belonging to the run just verified above.
+      let sessionPointerState='none';
+      if(marshalGateRef&&auth?.currentUser?.uid){
+        const activeRef=marshalGateRef.child('activeLock');
+        try{
+          const activeSnapshot=await activeRef.once('value');
+          const active=activeSnapshot.val();
+          if(active&&String(active.runId||'')===String(exactLock.runId||'')&&
+             String(active.stageName||'')===stageName&&
+             String(active.driverId||'')===String(exactLock.driverId||'')&&
+             String(active.authUid||'')===String(auth.currentUser.uid)&&
+             String(active.marshalSessionId||'')===String(marshalSessionId||'')){
+            const activeTx=await activeRef.transaction(current=>{
+              if(current&&String(current.runId||'')===String(exactLock.runId||'')&&
+                 String(current.stageName||'')===stageName&&
+                 String(current.driverId||'')===String(exactLock.driverId||'')&&
+                 String(current.authUid||'')===String(auth.currentUser.uid)&&
+                 String(current.marshalSessionId||'')===String(marshalSessionId||''))return null;
+              return;
+            },undefined,false);
+            if(!activeTx.committed)throw Error('The matching marshal session lock pointer changed. Refresh Main Control before retrying.');
+            sessionPointerState='cleared';
+          }else if(active){
+            sessionPointerState='different';
+          }
+        }catch(e){throw Error(describeError('MARSHAL SESSION LOCK CLEANUP',e))}
+      }
       if(localStageLock&&localStageLock.eventId===eventId&&localStageLock.stage===stageName&&String(localStageLock.runId||'')===String(exactLock.runId||'')){
         localStageLock=null;try{localStorage.removeItem(stageLockLocalKey(eventId))}catch(e){}
       }
-      setMsg('ADMIN FORCE UNLOCK SUCCESS: '+eventId+' / '+stageName+'. Timer remains STOPPED. Press START for a new 00:00:00 run. Saved results were not deleted.',false);
+      setMsg('ADMIN FORCE UNLOCK SUCCESS: '+eventId+' / '+stageName+'. '+(sessionPointerState==='cleared'?'The matching marshal session lock was also cleared. ':'')+(sessionPointerState==='different'?'A different marshal session lock was preserved; inspect Main Control before retrying. ':'')+'Timer remains STOPPED. Press START for a new 00:00:00 run. Saved results were not deleted.',false);
       finish('unlocked');
     }catch(e){
       const message=String(e?.message||e);
