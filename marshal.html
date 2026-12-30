@@ -4671,7 +4671,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   options.firstChild.textContent=active?'Driver options · DNF':'Driver options · DNS';
   if(recover.classList.contains('hidden'))fault.open=false;
   const seconds=$('faultRestartButton').textContent.match(/\d+s/)?.[0];
-  summary.textContent='False start?'+(seconds?' · '+seconds:'');
+  const prompt='False start?'+(seconds?' · '+seconds:'');
+  if(summary.textContent!==prompt)summary.textContent=prompt;
   const info=$('runInfo'),repeat=/· (RUNNING|READY)$/.test(info.textContent.trim());
   if(info.classList.contains('mRedundant')!==repeat)info.classList.toggle('mRedundant',repeat);
   if(!mobile||(!named&&eventId&&body.dataset.araTab==='Timer')){
@@ -4693,9 +4694,11 @@ document.addEventListener('DOMContentLoaded',()=>{
   hub.querySelector('h2').textContent=text;
  }
  const observer=new MutationObserver(show);
- for(const id of ['start','stop','markDns','dnf','faultRestartRow','faultRestartButton','saveResult','confirmStopRow','marshalIdentitySavedView','marshalIdentityDisplayName','penaltyTapTotal','visitState','runInfo','stageSelect']){
+ for(const id of ['start','stop','markDns','dnf','faultRestartButton','saveResult','confirmStopRow','marshalIdentitySavedView','marshalIdentityDisplayName','penaltyTapTotal','visitState','runInfo','stageSelect']){
   observer.observe($(id),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','disabled','hidden','data-gate']});
  }
+ // Observe visibility only. Updating the countdown inside this row must not retrigger show().
+ observer.observe(recover,{attributes:true,attributeFilter:['class']});
  observer.observe(body,{attributes:true,attributeFilter:['data-ara-tab','data-review']});
  phone.addEventListener('change',show);$('stageSelect').addEventListener('change',show);
  $('saveMarshalName').addEventListener('click',()=>{if(eventId&&saved()&&phone.matches)tab('Timer')});

@@ -55,6 +55,7 @@ async function run(){
  const finished=new Promise(resolve=>done=resolve);
  const server=http.createServer((req,res)=>{
   const file=new URL(req.url,'http://localhost').pathname.slice(1);
+  if(!file||file.endsWith('.html'))console.log('Loading',file||'test frames');
   if(file==='report'){
    const msg=new URL(req.url,'http://localhost').searchParams.get('msg');
    console.log(msg);res.writeHead(204);res.end();
@@ -85,8 +86,9 @@ async function run(){
   const exit=new Promise((resolve,reject)=>{child.on('exit',resolve);child.on('error',reject)});
   const result=await Promise.race([finished,exit]);
   if(child.exitCode===null){child.kill();await exit}
+  if(result!== 'PASS browser menus') console.error('Browser probe result:',result);
   if(result!=='PASS browser menus')throw Error(String(result)+' '+err.slice(-350));
   console.log('PASS browser menus on phone and desktop, Plan C handover isolation and Marshal tabs');
- }finally{server.close();fs.rmSync(profile,{recursive:true,force:true,maxRetries:4})}
+ }finally{server.close();await fs.promises.rm(profile,{recursive:true,force:true,maxRetries:8,retryDelay:200})}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
