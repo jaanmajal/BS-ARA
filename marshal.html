@@ -1867,7 +1867,7 @@ return false}const confirmedLock=tx.snapshot.val();if(!background)localStageLock
   // different marshal's active pointer or a pointer whose stage still has a live lock.
   const priorStage=String(priorActive.stageName||'');
   const priorStageKey=priorStage;
-  if(priorActive.marshalSessionId!==marshalSessionId||priorActive.authUid!==authUid||!/^SS[1-9]\\d*$/.test(priorStageKey))
+  if(priorActive.marshalSessionId!==marshalSessionId||priorActive.authUid!==authUid||!/^SS[1-9]\d*$/.test(priorStageKey))
    throw Error('A different Marshal session is still active. Ask Main Control to inspect its stage lock; nothing was cleared.');
   const priorLockRef=app.database().ref('stageLocks/'+eventId+'/'+priorStageKey);
   const priorLock=(await priorLockRef.get()).val();
