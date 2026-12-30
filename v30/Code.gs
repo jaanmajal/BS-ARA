@@ -1022,11 +1022,48 @@ function policy484_(uid){
     const w=rules[key]?.$eventId?.['.write'];
     check(typeof w==='string'&&w.includes("auth.uid == '"+uid+"'"),msg);
   }
+  // Plan A may write one narrowly scoped first-start leaf for a verified active
+  // Marshal run. Do not treat this as a general Marshal grant: every condition
+  // below is required, and all other non-organiser writes remain rejected.
+  const firstStartPath=['events','$eventId','groupRotationV28','groups','$groupId','firstStartByStage','$stage'];
+  const firstStart=rules?.events?.$eventId?.groupRotationV28?.groups?.$groupId?.firstStartByStage?.$stage;
+  const firstStartWrite=firstStart?.['.write'];
+  const firstStartValidate=firstStart?.['.validate'];
+  const firstStartConditions=[
+    "!root.child('events').child($eventId).child('planCFreeze484').exists()",
+    "auth != null",
+    "auth.token.firebase.sign_in_provider == 'anonymous'",
+    "root.child('marshalAccessControl').child($eventId).child('enabled').val() == true",
+    "root.child('marshalSessions').child($eventId).child(auth.uid).child('enabled').val() == true",
+    "root.child('marshalSessions').child($eventId).child(auth.uid).child('token').val() == root.child('marshalAccessControl').child($eventId).child('token').val()",
+    "root.child('events').child($eventId).child('groupRotationV28').child('enabled').val() == true",
+    "root.child('events').child($eventId).child('groupRotationV28').child('phase').val() == 'RACING'",
+    "root.child('events').child($eventId).child('groupRotationV28').child('stageOwners').child($stage).val() == $groupId",
+    "root.child('events').child($eventId).child('groupRotationV28').child('groups').child($groupId).child('currentStage').val() == $stage",
+    "root.child('events').child($eventId).child('groupRotationV28').child('stages').child($stage).child('included').val() == true",
+    "root.child('events').child($eventId).child('groupRotationV28').child('stages').child($stage).child('open').val() == true",
+    "root.child('stageLocks').child($eventId).child($stage).child('status').val() == 'running'",
+    "root.child('stageLocks').child($eventId).child($stage).child('authUid').val() == auth.uid",
+    "root.child('stageLocks').child($eventId).child($stage).child('marshalSessionId').val() == root.child('marshalSessions').child($eventId).child(auth.uid).child('marshalSessionId').val()",
+    "root.child('stageLocks').child($eventId).child($stage).child('driverId').val() == newData.child('driverId').val()",
+    "root.child('stageLocks').child($eventId).child($stage).child('runId').val() == newData.child('runId').val()",
+    "!data.exists()",
+    "newData.child('source').val() == 'MARSHAL_STAGE_LOCK'",
+    "newData.child('authUid').val() == auth.uid",
+    "newData.child('marshalSessionId').val() == root.child('marshalSessions').child($eventId).child(auth.uid).child('marshalSessionId').val()"
+  ];
+  const validFirstStart=typeof firstStartWrite==='string'&&firstStartConditions.every(x=>firstStartWrite.includes(x))&&
+    typeof firstStartValidate==='string'&&firstStartValidate.includes("newData.hasChildren(['source','driverId','runId','authUid','marshalSessionId','at','queuePosition'])")&&
+    firstStartValidate.includes("newData.child('queuePosition').val() <= 999");
+  check(validFirstStart,msg);
   // Refuse additional unguarded grants, including permissions inherited from a parent.
-  function inspect(node){
+  function inspect(node,path=[]){
     for(const [key,value] of Object.entries(node)){
-      if(key==='.write'&&value!==false)check(typeof value==='string'&&value.startsWith(prefix)&&value.includes(active),msg);
-      if(value&&typeof value==='object')inspect(value);
+      if(key==='.write'&&value!==false){
+        const scopedFirstStart=path.length===firstStartPath.length&&path.every((part,index)=>part===firstStartPath[index]);
+        check(scopedFirstStart?validFirstStart:(typeof value==='string'&&value.startsWith(prefix)&&value.includes(active)),msg);
+      }
+      if(value&&typeof value==='object')inspect(value,[...path,key]);
     }
   }
   inspect(rules);

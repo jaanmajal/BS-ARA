@@ -1861,7 +1861,24 @@ if(action==='check'){
   return false;
 }
 return false}const confirmedLock=tx.snapshot.val();if(!background)localStageLock={eventId,stage:stageName,driverId:String(driverId),runId:confirmedLock.runId,marshalSessionId,authUid,reservationId:confirmedLock.reservationId||null};try{const activeLock={driverId:String(driverId),stageKey:String(stageIndex),stageName,runId:confirmedLock.runId,marshalSessionId,authUid,stageReservationId:confirmedLock.reservationId||null,updatedAt:Date.now()};const activeRef=marshalGateRef.child('activeLock');
- await activeRef.get();
+ const priorActive=(await activeRef.get()).val();
+ if(priorActive&&!(priorActive.runId===activeLock.runId&&priorActive.marshalSessionId===marshalSessionId&&priorActive.authUid===authUid&&priorActive.driverId===String(driverId))){
+  // Recover only a stale pointer from this same phone/session. Never clear a
+  // different marshal's active pointer or a pointer whose stage still has a live lock.
+  const priorStage=String(priorActive.stageName||'');
+  const priorStageKey=priorStage;
+  if(priorActive.marshalSessionId!==marshalSessionId||priorActive.authUid!==authUid||!/^SS[1-9]\d*$/.test(priorStageKey))
+   throw Error('A different Marshal session is still active. Ask Main Control to inspect its stage lock; nothing was cleared.');
+  const priorLockRef=app.database().ref('stageLocks/'+eventId+'/'+priorStageKey);
+  const priorLock=(await priorLockRef.get()).val();
+  if(priorLock&&priorLock.runId===priorActive.runId&&priorLock.driverId===priorActive.driverId&&priorLock.authUid===authUid&&priorLock.marshalSessionId===marshalSessionId)
+   throw Error('Your previous run still owns '+priorStageKey+'. Save its result or use Release Lock before selecting another driver.');
+  const staleTx=await activeRef.transaction(current=>{
+   if(current&&current.runId===priorActive.runId&&current.driverId===priorActive.driverId&&current.stageName===priorStageKey&&current.authUid===authUid&&current.marshalSessionId===marshalSessionId)return null;
+   return;
+  },undefined,false);
+  if(!staleTx.committed)throw Error('The old Marshal session pointer changed during recovery. Check Main Control and retry.');
+ }
  const ownedTx=await activeRef.transaction(x=>!x||(x.runId===activeLock.runId&&x.marshalSessionId===marshalSessionId&&x.authUid===authUid&&x.driverId===String(driverId))?activeLock:undefined,undefined,false);
  if(!ownedTx.committed)throw Error('A different run is still active.');const verifiedActive=(await marshalGateRef.child('activeLock').once('value')).val();if(!verifiedActive||verifiedActive.runId!==confirmedLock.runId||verifiedActive.driverId!==String(driverId)||verifiedActive.stageKey!==String(stageIndex))throw new Error('Firebase did not confirm the active marshal stage lock.');try{if(!background)localStorage.setItem(stageLockLocalKey(eventId),JSON.stringify(localStageLock))}catch(e){setMsg('Stage lock is active, but local reservation backup failed: '+e.message,true)}return true}catch(e){try{await ref.transaction(current=>current&&current.runId===confirmedLock.runId&&current.authUid===authUid&&current.marshalSessionId===marshalSessionId&&current.driverId===String(driverId)?null:undefined,undefined,false)}catch(cleanupError){}if(background)return false;localStageLock=null;try{localStorage.removeItem(stageLockLocalKey(eventId))}catch(cleanupError){}alert('Could not register the active marshal stage lock. Timer was not started: '+e.message);return false}}catch(e){alert('Could not acquire the Firebase stage lock. Timer was not started: '+e.message);return false}}
 function sameRunLock(lock,driverId,stageIndex,runId){

@@ -54,5 +54,5 @@ const main=fs.readFileSync('index.html','utf8');
 const marshal=fs.readFileSync('marshal.html','utf8');
 assert.match(main,/mobile\/spark-engine\.js\?v=director484/);
 assert.match(marshal,/mobile\/spark-engine\.js\?v=director484/);
-assert.ok(fs.readFileSync('marshal-sw.js','utf8').includes("CACHE_NAME=CACHE_PREFIX+'v21.8'"),'Marshal service worker cache version is refreshed');
+assert.ok(fs.readFileSync('marshal-sw.js','utf8').includes("CACHE_NAME=CACHE_PREFIX+'v22.2'"),'Marshal service worker cache version is refreshed');
 console.log('PASS: server + client engines enforce one-way Plan B; repeats are idempotent; Firebase rule and Main/Marshal UI/cache are aligned.');

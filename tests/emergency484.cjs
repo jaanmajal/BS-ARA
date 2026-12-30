@@ -44,7 +44,7 @@ for(const mutate of [
  t=>t.desk[8]={registry:{SS2:{reservationId:'missing'}}},t=>t.desk[9]={a:{status:'pending'}},
  t=>t.state.entries.push({status:'held'}),t=>t.race.results.d[0].ms++,t=>t.race.raceResetId='other',
  t=>t.race.revision43++,t=>t.p.ready.body.importedRunCount++,t=>t.p.event='Other',
- t=>t.p.confirmed=false,t=>t.policy.rules.stageLocks.$eventId['.write']='auth != null'
+ t=>t.p.confirmed=false,t=>t.policy.rules.stageLocks.$eventId['.write']='auth != null',t=>t.policy.rules.events.$eventId.groupRotationV28.groups.$groupId.firstStartByStage.$stage['.write']='auth != null'
 ]){
  const t=fixture();mutate(t);assert.throws(t.run);assert.equal(t.writes,0);assert.equal(t.state.config.open,true);
 }
