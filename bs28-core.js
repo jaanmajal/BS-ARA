@@ -25,6 +25,13 @@
       const history=Array.isArray(state?.firstDriverHistory)?state.firstDriverHistory:Array.isArray(state?.history)?state.history:[];
       for(const item of history){const id=String(item?.driverId||'');if(id)counts[id]=(counts[id]||0)+1;}
     }
+    // Marshal START records are stored as independently authorised leaf writes.
+    // Include these in fair weighting without double-counting legacy string entries.
+    for(const item of Object.values(state?.firstStartByStage||{})){
+      if(item&&typeof item==='object'&&item.source==='MARSHAL_STAGE_LOCK'&&item.driverId){
+        const id=String(item.driverId);counts[id]=(counts[id]||0)+1;
+      }
+    }
     return counts;
   }
   // Every member keeps a non-zero chance at queue position 1. Lower actual first-start counts receive higher weight.
