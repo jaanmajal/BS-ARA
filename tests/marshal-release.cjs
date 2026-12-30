@@ -81,4 +81,63 @@ const tap=id=>$(id).onclick(),state=()=>{c.updateMarshalStart();return $('start'
  assert.ok(!locks.SS1&&!gate.activeLock&&!c.pendingRun&&!c.running,messages.join());
  assert.deepEqual(messages,[]);
  console.log('PASS Marshal READY, lock conflicts, cancel, double tap, change driver, reset and confirmed release');
+
+ // Plan B uses an approved offline assignment and never needs a Firebase run lock.
+ const memory=new Map(),rows=[];
+ let audit=null,seq=0,failAudit=false;
+ c.window.RaceOps=c.RaceOps={modeB:()=>true,blocked:()=>false,pilot:()=>false};
+ c.window.BSARA_MARSHAL_RESERVATIONS_ENABLED=true;
+ c.navigator.onLine=c.connectedToServer=c.online=false;
+ c.app=c.dbRef=c.marshalGateRef=null;
+ c.crypto={randomUUID:()=>String(++seq)};
+ c.localStorage={getItem:k=>memory.get(k)??null,removeItem:k=>memory.delete(k),setItem:(k,v)=>memory.set(k,v)};
+ c.pending=[];c.history=[];
+ c.BS28=core;
+ for(const file of ['marshal-replay','marshal-reservations'])
+  vm.runInContext(require('node:fs').readFileSync('mobile/'+file+'.js','utf8'),c);
+ vm.runInContext(part('async function localVisit(', 'async function ensureMarshalStageReservation')+
+  part('function planBReady()', 'let faultReleaseBusy=')+
+  part('async function recoverOldFalseStart(', 'async function acquireStageLock('),c);
+ driver='d105';plan.groups.G1.firstStartByStage={SS1:driver};
+ data.groupRotationV28=plan;c.bs28Plan=()=>data.groupRotationV28;
+ const v={reservationId:'v',eventId:eid,stageIndex:0,authUid:'phone',sessionId:'s',status:'active',
+  drivers:{d105:true,d106:true},...c.BSARA_REPLAY.assignment(data,0)};
+ c.checkedVisit=v;c.verifyingVisit=false;c.checkedAudit=null;
+ c.BSARA_OFFLINE_STORE=c.window.BSARA_OFFLINE_STORE={
+  listReservations:async()=>[v],getReservation:async()=>v,listAll:async()=>rows,getMeta:async()=>audit,
+  setMeta:async(k,val)=>{if(failAudit)throw Error('storage unavailable');audit=val}
+ };
+ assert.equal(state(),'ready');assert.equal($('start').textContent,'START · READY');
+ v.status='closed';assert.equal(state(),'waiting');v.status='active';
+ v.drawId='old';assert.equal(state(),'waiting');v.drawId='d';
+ c.checkedAudit={status:'conflict'};assert.equal(state(),'waiting');c.checkedAudit=null;
+ memory.set(eid,'{}');assert.equal(state(),'waiting');memory.delete(eid);
+ await tap('start');assert.equal(c.running?.id,driver,messages.join());tap('stop');
+ const local=memory.get(eid);assert.ok(c.localStageLock.offline);
+ data.penalties.d105=[[{count:1}]];
+ agree=false;await tap('faultReleaseButton');assert.ok(c.pendingRun);agree=true;
+ memory.set(eid,JSON.stringify({...c.localStageLock,runId:'other'}));await tap('faultReleaseButton');
+ assert.match(messages.pop(),/No attempt was discarded/);assert.ok(c.pendingRun);memory.set(eid,local);
+ rows.push({stageIndex:0,driverId:driver});await tap('faultReleaseButton');
+ assert.match(messages.pop(),/No attempt was discarded/);assert.ok(c.pendingRun);rows.pop();
+ await tap('faultReleaseButton');assert.ok(!c.running&&!c.pendingRun&&!c.localStageLock&&!memory.has(eid),messages.join());
+ assert.equal(data.penalties.d105[0],undefined);assert.equal(v.status,'active');
+ driver='d106';assert.equal(state(),'ready');await tap('start');
+ assert.equal(c.running?.id,driver,messages.join());assert.equal(audit,null);
+ assert.equal(plan.groups.G1.firstStartByStage.SS1,'d105');
+ tap('stop');await tap('faultRestartButton');assert.equal(state(),'reserved');
+ await tap('start');tap('stop');tap('confirmStop');await tap('faultReleaseButton');
+ assert.ok(!c.localStageLock&&!c.pendingRun,messages.join());
+ const old={...JSON.parse(local),driverId:driver};c.localStageLock=old;memory.set(eid,JSON.stringify(old));
+ assert.equal(state(),'recover');await tap('start');assert.match(messages.pop(),/saved lock/);
+ assert.ok(!c.running&&memory.has(eid));memory.delete(eid);c.localStageLock=null;
+ // Fail between acquiring the local lock and recording the first start. Retry safely.
+ plan.groups.G1={members:ids,currentStage:ss,status:'READY'};failAudit=true;
+ assert.equal(state(),'ready');await tap('start');assert.match(messages.pop(),/storage unavailable/);
+ assert.ok(!memory.has(eid)&&!c.localStageLock&&!c.running);failAudit=false;
+ await tap('start');assert.equal(audit?.driverId,driver,messages.join());tap('stop');await tap('faultReleaseButton');
+ driver='d105';assert.equal(state(),'ready');await tap('start');assert.equal(c.running?.id,driver,messages.join());
+ assert.equal(audit.driverId,'d106');assert.equal(v.status,'active');
+ assert.deepEqual(messages,[]);
+ console.log('PASS Plan B offline READY, verified draw, legacy starter, release, conflicts, retries and retained assignment');
 })().catch(e=>{console.error(e);process.exitCode=1});
