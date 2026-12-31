@@ -185,5 +185,5 @@ function update(){
  if(tag!==last&&!busy&&!window.connectingMain){last=tag;if(account)run(refresh)}
 }
 setInterval(update,1200);update();
-if(typeof window!=='undefined')window.BSARA_EVENT_MANAGER_READY='v4';
+if(typeof window!=='undefined')window.BSARA_EVENT_MANAGER_READY='v6';
 })();
