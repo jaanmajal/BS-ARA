@@ -117,7 +117,7 @@ async function downloadVisit(current=()=>true){
  const a=BSARA_REPLAY.assignment({...host.data,groupRotationV28:host.bs28Plan()},s);
  if(!current()||!modeB()||host.running||host.pendingRun||host.savingResult||String(host.selected())!==d||!a.order.includes(d))throw Error('Selection changed. Select SS again.');
  const {visit}=await request('reserve',{...a,stage:'SS'+(s+1)});
- if(!current()||!modeB()||id!==host.activeEventId()||s!==Number(host.stage)||!BSARA_MARSHAL_RESERVATIONS.valid(visit,id,s,host.auth.currentUser.uid,host.marshalSessionId,d,{...host.data,groupRotationV28:host.bs28Plan()}))throw Error('Verify the assignment in Main before leaving.');
+ if(!current()||!modeB()||id!==host.activeEventId()||s!==Number(host.stage)||!BSARA_MARSHAL_RESERVATIONS.valid(visit,id,s,host.auth.currentUser.uid,host.marshalSessionId,d,{...host.data,groupRotationV28:host.bs28Plan()}))throw Error('Firebase did not confirm this SS reservation. Reconnect and verify the same assignment before leaving.');
  await store.saveReservation(visit);
  if(host.bs28IsActive())host.data.groupRotationV28=clone(host.bs28Plan());
  host.persist();
