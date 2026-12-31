@@ -69,6 +69,7 @@ if(!marshal){
  const badge=add('div','araPlanBadge','Checking plan…');
  setup.before(badge);
  $('mainScoringFormatBanner').before(dash,heading,choices,plan,handover,publish);
+ if(typeof bs28RenderMain==='function')bs28RenderMain();
  const source=$('mainDriverRegistration');
  function update(){
   const d=source.dataset;
