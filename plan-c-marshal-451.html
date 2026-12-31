@@ -11384,7 +11384,7 @@ function boot451(){
  showJoin()
 }
 
-let win452,origin452,nonce452,link452,switchAfterSync452=false
+let win452,origin452,nonce452,link452,awaitingAck452=false,switchAfterSync452=false
 function park452(){
  const v=book.v
  document.querySelector('nav')?.remove()
@@ -11454,7 +11454,7 @@ function lockTransfer452(){
 }
 function send452(){
  if(!link452||!book.park452||book.transferred452||localStorage.getItem(store)!==lastSaved)return
- nonce452=uid();origin452=link452.origin
+ awaitingAck452=false;nonce452=uid();origin452=link452.origin
  win452=window.open(origin452+'/base452'+link452.hash+'&transfer='+nonce452,'_blank')
  $('msg452').textContent=win452?'Check the local tab for laptop confirmation.':'Allow a new tab or use the backup option below.'
 }
@@ -11464,13 +11464,14 @@ window.addEventListener('message',ev=>{
  if(msg?.kind==='ready452'&&msg.nonce===nonce452){
   const rows=book.runs.filter(r=>r.reservationId===v.token)
   if(rows.length<v.drivers.length&&!msg.partialR5){
-   $('msg452').textContent='Laptop needs R5. Cancel before transfer, finish this SS here and sync the full group.'
+   $('msg452').textContent=book.sent452?'Transfer locked. Retry with the matching R5 laptop. Keep this tab open.':'Laptop needs R5. Cancel before transfer, finish this SS here and sync the full group.'
    return
   }
   if(!lockTransfer452())return
   win452.postMessage({kind:'stage452',nonce:nonce452,payload:{id,phone:book.phone,v,park452:true,sent452:true,runs:rows}},origin452)
+  awaitingAck452=true
  }
- if(msg?.kind==='verified452'&&msg.token===v.token&&Array.isArray(msg.ids)){
+ if(awaitingAck452&&msg?.kind==='verified452'&&msg.token===v.token&&Array.isArray(msg.ids)){
   const rows=book.runs.filter(r=>r.reservationId===v.token)
   if(msg.ids.length!==rows.length||!rows.every(r=>msg.ids.includes(r.runId)))return
   for(const r of rows){r.synced=true;delete r.conflict}
