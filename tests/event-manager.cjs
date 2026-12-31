@@ -3,7 +3,9 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 const uid='cs3Papt9wmcoTCD92Vggf0xcvX02',main=fs.readFileSync('index.html','utf8')
 const script=fs.readFileSync('mobile/event-manager.js','utf8')
 assert.ok(main.includes('Object.defineProperties(window,'),'Main exposes Event Manager bridge');
-for(const name of ['auth','online','dbRef','app','MainDevice','authenticateOrganiser','loadedLocalEventId','activeEventId'])assert.ok(main.includes(name+':{configurable:true,get:'),'bridge exposes '+name);
+for(const name of ['auth','online','dbRef','app','authenticateOrganiser','loadedLocalEventId','activeEventId'])assert.ok(main.includes(name+':{configurable:true,get:'),'bridge exposes '+name);
+assert.ok(!main.includes('MainDevice:{configurable:true,get:'),'MainDevice remains the separately loaded global object');
+assert.ok(!main.includes('BS28_SCORING:{configurable:true,get:'),'BS28_SCORING remains the separately loaded global object');
 const nodes={},mem={},saved=[],db={},race={eventName:'Sample',drivers:{a:{}},cutoffs:[1000],scoringFormat:'modified_bs'};
 function node(){return {value:'',children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]},setAttribute(){},removeAttribute(){}}}
 function ref(path){let start='';
