@@ -3709,7 +3709,7 @@ async function bs28CancelStage(stage){
    return {...v,[key]:plan};
   },undefined,false);
   if(!tx.committed)throw Error('Stage or race history changed. Refresh and retry.');
-  if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val);
+  if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val());
   bs28PreviewSignature='';bs28RenderMain();
   bs28Show(stage+' cancelled. It is excluded from the official score; saved history was not deleted.');
  }catch(e){bs28Show('Could not cancel '+stage+': '+e.message,true)}
@@ -3868,7 +3868,7 @@ async function bs28SetGroupLeader(groupId,driverId){
    return {...event,groupDrawDraftV28:v};
   },undefined,false);
   if(!tx.committed)throw Error('The leader or group draft changed. Refresh and select again.');
-  if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val);
+  if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val());
   bs28LeaderSignature='';bs28ManualSignature='';bs28PreviewSignature='';
   if(id)bs28ManualDraft=Object.fromEntries(Object.entries(bs28ManualDraft).map(([group,members])=>[group,members.filter(driver=>String(driver)!==id)]));
   bs28RenderMain();
