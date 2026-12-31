@@ -511,7 +511,7 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
 #luckyDrawPanel .ld-winner-table td:nth-child(3):before{content:'WINNER  ';font-size:10px;font-weight:800;color:#9bb6d5;display:inline}
 }
 @media(prefers-reduced-motion:reduce){#ldShowcaseOverlay .ld-spin .ld-number,#ldShowcaseOverlay .ld-won .ld-number,#ldShowcaseOverlay .ld-won .ld-name,#ldShowcaseOverlay .ld-confetti span{animation:none}}
-</style><link rel="stylesheet" href="v30/style.css?v=31working2"><style>#openCentre[hidden],#resizeTeam[hidden],#reviewBadge[hidden]{display:none!important}</style><link rel="stylesheet" href="mobile/app.css?v=menu2"><script defer src="mobile/app.js?v=menu1"></script></head><body>
+</style><link rel="stylesheet" href="v30/style.css?v=31working2"><style>#openCentre[hidden],#resizeTeam[hidden],#reviewBadge[hidden]{display:none!important}</style><link rel="stylesheet" href="mobile/app.css?v=menu2"><script defer src="mobile/app.js?v=events1"></script></head><body>
 <header><div class="brand"><img src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER" class="brand-logo"><div><h1>RC CRAWLER</h1><small>MAIN CONTROL · TEC-ARTS CRAWLER</small></div></div><span class="pill" id="status">Local mode</span></header>
 
 <div id="mainScoringFormatBanner" class="sync-health pending scoring-format-banner" role="status" aria-live="polite">SCORING FORMAT: NOT SELECTED</div>
@@ -526,7 +526,7 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
 <a class="bs-nav-link" href="#mainLeaderboardPanel">5. LEADERBOARD</a>
 <a class="bs-nav-link" href="#eventRecoveryPanel">6. CORRECTIONS</a>
 <a class="bs-nav-link" href="#marshalStageManagement">7. MARSHALS</a>
-<a class="bs-nav-link" href="#eventSettingsPanel">8. CONNECTION</a>
+<a class="bs-nav-link" href="#eventSettingsPanel">8. EVENT MANAGER</a>
 <a class="bs-nav-link" href="#eventUtilitiesPanel">9. UTILITIES</a>
 <a class="bs-nav-link" href="#luckyDrawPanel">10. LUCKY DRAW</a></div>
  </details>
@@ -611,16 +611,26 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
 <section class="card" id="marshalStageManagement"><details data-main-section=""><summary>7. MARSHAL MANAGEMENT</summary><div class="event-link-row" style="margin:12px 0"><strong>MARSHAL LINK</strong><div id="marshalQuickActions" class="event-link-actions"><a id="marshalLink" href="marshal.html?event=bs28-test&marshal=1" target="_blank" rel="noopener">Go to Marshal ↗</a><button type="button" id="copyMarshalLink" class="copy-link-button">Copy Marshal Link</button></div></div><div class="marshal-access-controls"><div id="marshalAccessStatus" class="sync-health offline" role="status" aria-live="polite">OFFLINE · ACCESS UNVERIFIED</div><div id="finishNote" role="status"></div><button type="button" class="copy-link-button" id="finishEvent" disabled>Finish event · Close Marshal in 24h</button><div class="row" id="marshalAccessActions"><button type="button" id="showMarshalLink" class="copy-link-button">Open Marshal Access</button><div class="marshal-access-close" id="marshalSharePanel"><button type="button" id="closeMarshalLink" class="copy-link-button marshal-link-close" aria-label="Close marshal access">Close Marshal Access</button></div></div></div><div class="row"><div><label for="marshalLockStage">Stage lock to reset</label><select id="marshalLockStage"></select></div><button type="button" id="resetMarshalStageLock" class="warn">Reset SS Lock</button></div><div id="marshalLockAdminStatus" class="muted" role="status" aria-live="polite">Select a stage. The single-stage reset releases only that SS lock.</div><div id="emergencyAdminResetPanel" style="margin:14px 0 10px;padding:14px;border:2px solid #a83242;border-radius:13px;background:linear-gradient(160deg,#32151e,#1d121a)"><h3 style="margin:0 0 6px;color:#ffd9df">EMERGENCY RESET</h3><p class="muted" style="font-size:12px;line-height:1.5;margin:0 0 10px">Stop all racing first. Releases timer/session locks, revokes marshal links and discards unsaved timer runs. Unfinished groups keep their SS and driver queue. Saved results remain. Recover queued phone results before resetting; share the new marshal link afterward.</p><button type="button" id="emergencyAdminResetAllLocks" class="stop" style="width:100%;min-height:52px;font-weight:950">⚠ Reset All Locks</button><div id="emergencyAdminResetStatus" class="muted" role="status" aria-live="polite" style="font-size:12px;line-height:1.5;margin-top:9px">Requires the authorised organiser account and an active Firebase connection. A new marshal link is generated after reset.</div></div></details></section>
 <section class="card" id="eventSettingsPanel">
   <details data-main-section="">
-    <summary>8. EVENT CONNECTION</summary>
-    <p class="muted event-settings-note">Use the same Event ID on all devices.</p>
+    <summary>8. EVENT MANAGER</summary>
+    <p class="muted event-settings-note">Sign in below to find an event by name. You can also connect by ID.</p>
     <div class="event-settings-fields">
-      <div><label for="eventId">Event ID</label><input id="eventId" value="bs28-test" maxlength="80" placeholder="e.g. bs28-test" autocapitalize="off" spellcheck="false" autocomplete="off"></div>
+      <div><label for="eventId">Event ID for manual connection</label><input id="eventId" value="bs28-test" maxlength="80" placeholder="e.g. bs28-test" autocapitalize="off" spellcheck="false" autocomplete="off"></div>
       <div><label for="email">Email</label><input id="email" type="email" placeholder="organiser@example.com" autocomplete="username" spellcheck="false"></div>
       <div><label for="password">Password</label><input id="password" type="password" placeholder="Enter your password" autocomplete="current-password"></div>
     </div>
     <label style="display:flex;align-items:center;gap:10px;min-height:46px"><input id="keepMain" type="checkbox" style="width:21px;height:21px;flex:none">Keep me signed in on this device</label>
-    <div class="event-settings-buttons"><button id="connect" class="primary" type="button">Connect / Sign In</button><button id="disconnect" type="button">Disconnect</button></div>
-    <div class="muted event-settings-help">Private devices only. This remembers Main and Registration Centre for this event. Use Disconnect to sign out and forget access.</div>
+    <div id="eventManager">
+      <button type="button" class="primary" id="eventBrowse">Sign in &amp; show My Events</button>
+      <p role="status" class="muted" id="eventNotice"></p>
+      <div id="eventLibrary" hidden>
+        <input type="search" id="findEvent" placeholder="Search name, date or Event ID" aria-label="Find an event">
+        <div id="eventCards"></div>
+        <button type="button" id="eventCreate">＋ Create new event</button>
+        <button type="button" id="eventArchive">Archived on this device</button>
+      </div>
+    </div>
+    <div class="event-settings-buttons"><button id="connect" class="primary" type="button">Connect by ID</button><button id="disconnect" type="button">Sign out</button></div>
+    <div class="muted event-settings-help">Private devices only. This remembers Main and Registration Centre for this event. Use Sign out to forget access.</div>
     
     <div id="syncMsg" class="muted" role="status" aria-live="polite"></div>
   </details>
@@ -4967,4 +4977,15 @@ function reset(){el('nwChannel').value='Manual';setRegistration();el('nwGate').v
  new MutationObserver(filter).observe(list,{childList:true});
  filter();
 })();
-</script></body></html>
+</script>
+<style>
+#eventManager{margin:16px 0;padding-bottom:14px;border-bottom:1px solid #49607b}
+#eventManager [hidden]{display:none!important}
+#eventManager button{min-height:44px;width:100%;margin:5px 0}
+#eventManager article{padding:15px;margin:12px 0;background:#0e1929;border-radius:14px;border:1px solid #364862;overflow-wrap:anywhere}
+#eventManager small{display:block;color:#b8cbe2;margin:5px 0}
+#eventManager summary{cursor:pointer;padding:12px 0;color:#ffc966}
+#eventManager .emDanger{color:#ffadad;border-color:#a55151}
+#eventManager[aria-busy=true] button{opacity:.55;pointer-events:none}
+</style>
+<script src="mobile/event-manager.js?v=1"></script></body></html>

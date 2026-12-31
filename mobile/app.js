@@ -44,7 +44,7 @@ if(!marshal){
    ['a4Reports','Reports','Printable lists and results'],
    ],
   Control:[
-   ['eventSettingsPanel','Event connection','Event ID and connection settings'],
+   ['eventSettingsPanel','Event Manager','Find, switch or archive events'],
    ['planArea','Race plan','Plan A online or Plan B smart sync'],
    ['eventUtilitiesPanel','Backup & recovery','Data, imports, recovery inbox and diagnostics'],
    ['handoverArea','Plan C handover','Transfer registration or race control to the laptop'],
@@ -53,7 +53,7 @@ if(!marshal){
  const homeCatchupStyle=add('style','araHomeCatchupStyle','#bs28HomeCatchup{margin:14px 0;padding:14px;border:1px solid #b77928;border-radius:12px;background:#2b2115;color:#f6e7c9}#bs28HomeCatchup h2{margin:0 0 8px;color:#ffd18a;font-size:16px}#bs28HomeCatchup .bs28-stage{margin:8px 0;padding:10px;border:1px solid #765326;border-radius:9px;background:#382b1b}#bs28HomeCatchup button{min-height:40px;margin-top:8px}');
  const entry=(key,title,desc,attr)=>'<button type="button" '+attr+'="'+key+'"><span>'+title+'<small>'+desc+'</small></span><b aria-hidden="true">›</b></button>';
  const dash=add('div','araHome','<div class="araHero"><small>RACE OVERVIEW</small><strong id="araTitle"></strong><span id="araDate"></span><div class="araStats"><button type="button" data-go="Drivers"><b id="araCount"></b><span id="araUnit"></span></button><button type="button" data-go="Race" data-target="stageGateSetup"><b id="araStages"></b>Stages</button></div></div><div id="bs28HomeCatchup" class="araHomeCatchup" hidden></div><h2>Race day</h2><div class="araRows">'+
-  [['Race','bs28Panel','Groups & stages','See who is on each SS'],['Results','mainLeaderboardPanel','Live standings','Check scores and positions'],['Drivers','mainDriverRegistration','Drivers','Registration and check-in']].map(([tab,id,label,hint])=>entry(tab,label,hint,'data-go').replace('<button ','<button data-target="'+id+'" ')).join('')+'</div>');
+  [['Race','bs28Panel','Groups & stages','See who is on each SS'],['Results','mainLeaderboardPanel','Live standings','Check scores and positions'],['Drivers','mainDriverRegistration','Drivers','Registration and check-in'],['Control','eventSettingsPanel','Switch event','My Events and organiser sign-in']].map(([tab,id,label,hint])=>entry(tab,label,hint,'data-go').replace('<button ','<button data-target="'+id+'" ')).join('')+'</div>');
  const heading=add('div','araHeading',''),choices=add('nav','araTools','');
  choices.setAttribute('aria-label','Section tools');choices.className='araRows';
  const plan=add('section','planArea',''),publish=add('section','publishArea','');
