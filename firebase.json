@@ -1,11 +1,18 @@
 {
   "database": {
-    "rules": "firebase_rules_v28.json"
+    "rules": "firebase_rules_v29.json"
   },
   "emulators": {
     "database": {
       "host": "127.0.0.1",
       "port": 9000
     }
+  },
+  "functions": {
+    "source": "operations",
+    "codebase": "default",
+    "predeploy": [
+      "sh operations/prepare.sh"
+    ]
   }
 }
