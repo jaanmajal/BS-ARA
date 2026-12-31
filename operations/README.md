@@ -24,4 +24,7 @@ Use an isolated Firebase project first. The existing online organiser remains tr
 ## Local checks
 
 Run `node tests/operations.cjs`, `node tests/marshal-replay.cjs` and `python tests/phone-session.py`. For tests/rotation-browser.py use a fresh RTDB emulator at 127.0.0.1 port 9902 for each scenario. The script resets the demo-bsara namespace. Provide CHROME and NODE_PATH with Chromium, Playwright, firebase 11.10.0 and @firebase/rules-unit-testing 4.0.1. Run with no flags for B, ONLINE_ONLY=1 for A, CONTEST=1 with each plan for simultaneous selection, and RECOVERY=1 for device transfer. Negative tests deliberately trigger permission_denied and a contested SS refusal.
-\n## Plan B2 — autonomous Marshal operation\n\nSee [`PLAN-B2-AUTONOMOUS.md`](../PLAN-B2-AUTONOMOUS.md). Main Control is a setup and organiser-recovery console, not a live dependency for ordinary Plan B race progression. Keep Firebase available for new SS reservations, group rotation and result sync. The Main-page emergency snapshot listener is not active while Main is closed; keep each phone's local export and paper record.\n
+
+## Plan B2 — autonomous Marshal operation
+
+See [`PLAN-B2-AUTONOMOUS.md`](../PLAN-B2-AUTONOMOUS.md). Main Control is a setup and organiser-recovery console, not a live dependency for ordinary Plan B race progression. Keep Firebase available for new SS reservations, group rotation and result sync. The Main-page emergency snapshot listener is not active while Main is closed; keep each phone's local export and paper record.
