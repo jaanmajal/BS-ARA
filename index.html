@@ -5001,10 +5001,3 @@ function reset(){el('nwChannel').value='Manual';setRegistration();el('nwGate').v
  },true);
 })();
 </script></body></html>
-<script>
-(()=>{const b=document.getElementById('eventBrowse'),n=document.getElementById('eventNotice');if(!b||!n)return;
- b.addEventListener('click',()=>{if(window.BSARA_EVENT_MANAGER_READY!=='v3'){n.textContent='Button tap detected, but the Event Manager script did not finish loading. Reload this page and check the GitHub Pages deployment.';return}
- if(!n.textContent)n.textContent='Button tap received. Checking organiser connection…';
- },true);
-})();
-</script></body></html>
