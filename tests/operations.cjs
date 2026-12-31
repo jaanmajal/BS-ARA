@@ -75,3 +75,5 @@ assert.equal(call(admin,'mode',{mode:'B',version:1}).state.version,1);
 assert.throws(()=>call(admin,'mode',{mode:'A',version:1}),/Plan B is permanent for this event/);
 assert.equal(root.raceOperations[id].review[review.key].status,'archived');
 console.log('PASS mode guards, lock recovery, exclusive assignment, DNF, DNS, retry, reset, transfer, retired phone, conflict, manual verification, import and audit');
+
+require('./plan-b2-autonomous.cjs');
