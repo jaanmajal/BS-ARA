@@ -95,18 +95,11 @@ if(!marshal){
   }else heading.textContent=titles[tab]||'';
   if(!picked)choices.innerHTML=rows.map(([k,label,hint])=>entry(k,label,hint,'data-panel')).join('');
   if(!picked)return;
-  const detail=$(id)?.querySelector('details[data-main-section]');
-  if(detail)detail.open=true;
   if(id==='publishArea'&&$('pubPanel'))$('pubPanel').open=true;
  }
  go=(tab,target)=>{show(tab,target);top()};
  choices.onclick=e=>{const key=e.target.closest('[data-panel]')?.dataset.panel;if(key)go(active,key)};
  dash.onclick=e=>{const btn=e.target.closest('[data-go]');if(btn)go(btn.dataset.go,btn.dataset.target)};
- document.addEventListener('toggle',e=>{
-  if(!e.target.matches?.('details[data-main-section][open]'))return;
-  const id=e.target.parentElement.id,tab=sectionFor(id);
-  if(tab&&current!==id)show(tab,id);
- },true);
  window.addEventListener('pageshow',e=>{if(e.persisted)show(active,current)});
  show('Home');
  body.classList.add('stationMain');

@@ -8,6 +8,9 @@ on:
       - main
     paths:
       - index.html
+      - mobile/app.js
+      - tests/menu-browser.cjs
+      - .github/workflows/plan-c-main-sync.yml
       - marshal.html
       - marshal-sw.js
       - mobile/race-operations.js
@@ -36,8 +39,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - name: Test tab navigation and always-visible Main Control pages
+        run: node tests/menu-browser.cjs
       - name: Check JavaScript syntax
         run: |
+          node --check mobile/app.js
           node --check mobile/race-operations.js
           node --check mobile/spark-engine.js
           node --check operations/engine.cjs
