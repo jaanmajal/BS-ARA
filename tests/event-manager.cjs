@@ -33,7 +33,7 @@ await t.open('103');assert.equal(mem.selected,'103');assert(ctx.location.target.
 ctx.auth={currentUser:{uid:'wrong-user',email:'other@example.com'}};
 await nodes.eventBrowse.onclick();
 assert.match(nodes.eventNotice.textContent,/not authorised to list My Events/);
-ctx.auth={currentUser:{uid}};
+ctx.auth={currentUser:{uid}};db.deny=false;
 await nodes.eventBrowse.onclick();
 assert.match(nodes.eventNotice.textContent,/My Events · Firebase/);
 console.log('PASS Event Manager click feedback, organiser identity and authenticated refresh');
