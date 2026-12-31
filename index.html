@@ -4169,33 +4169,61 @@ async function bs28Pulse(){
   }
  }finally{bs28PulseBusy=false}
 }
+function bs28CaptureSetupView(target){
+ const active=target||document.activeElement,detail=$('bs28Details'),scroll=[];
+ for(let node=active;node&&node!==document.body;node=node.parentElement){
+  if(node.scrollHeight>node.clientHeight+4&&getComputedStyle(node).overflowY!=='visible')scroll.push({node,top:node.scrollTop,left:node.scrollLeft});
+ }
+ return {x:window.scrollX,y:window.scrollY,detailOpen:!!detail?.open,focusId:active?.id||'',focusClass:active?.classList?.contains('bs28-leader-select')?'leader':active?.classList?.contains('bs28-initial')?'initial':'',group:active?.dataset?.group||'',scroll};
+}
+function bs28RestoreSetupView(view){
+ if(!view)return;
+ const restore=()=>{
+  const detail=$('bs28Details');if(detail&&view.detailOpen)detail.open=true;
+  for(const item of view.scroll)if(item.node?.isConnected){item.node.scrollTop=item.top;item.node.scrollLeft=item.left}
+  let focus=view.focusId?$(view.focusId):null;
+  if(!focus&&view.focusClass==='leader')focus=[...document.querySelectorAll('.bs28-leader-select')].find(el=>el.dataset.group===view.group);
+  if(!focus&&view.focusClass==='initial')focus=[...document.querySelectorAll('.bs28-initial')].find(el=>el.dataset.group===view.group);
+  if(focus&&!focus.disabled)try{focus.focus({preventScroll:true})}catch{}
+  window.scrollTo({left:view.x,top:view.y,behavior:'instant'});
+  for(const item of view.scroll)if(item.node?.isConnected){item.node.scrollTop=item.top;item.node.scrollLeft=item.left}
+ };
+ requestAnimationFrame(()=>requestAnimationFrame(restore));
+}
 const bs28PanelEl=$('bs28Panel');if(bs28PanelEl){
  bs28PanelEl.addEventListener('change',async e=>{
-  if(e.target.matches('.bs28-initial')){await bs28SetPreparationStage(e.target.dataset.group,e.target.value);return}
-  if(e.target.id==='bs28GroupCount'){await bs28SetGroupCount(e.target.value);return}
-  if(e.target.id==='bs28AssignmentMode'){await bs28SetAssignmentMode(e.target.value);return}
-  if(e.target.matches('.bs28-driver-picker')){
-   const group=e.target.dataset.group,id=e.target.value;
-   if(bs28CanWrite()&&bs28ManualDraft[group]&&Object.hasOwn(data.drivers||{},id)&&!Object.values(bs28ManualDraft).flat().includes(id)){bs28ManualDraft[group].push(id);await bs28SaveManualDraft();}
-   bs28RenderMain();return;
-  }
-  if(e.target.id==='bs28StartOrderMode'){await bs28SetStartOrderMode(e.target.value);return}
-  if(e.target.matches('.bs28-leader-select')){const select=e.target;select.disabled=true;await bs28SetGroupLeader(select.dataset.group,select.value);return}
+  const view=bs28CaptureSetupView(e.target);
+  try{
+   if(e.target.matches('.bs28-initial')){await bs28SetPreparationStage(e.target.dataset.group,e.target.value);return}
+   if(e.target.id==='bs28GroupCount'){await bs28SetGroupCount(e.target.value);return}
+   if(e.target.id==='bs28AssignmentMode'){await bs28SetAssignmentMode(e.target.value);return}
+   if(e.target.matches('.bs28-driver-picker')){
+    const group=e.target.dataset.group,id=e.target.value;
+    if(bs28CanWrite()&&bs28ManualDraft[group]&&Object.hasOwn(data.drivers||{},id)&&!Object.values(bs28ManualDraft).flat().includes(id)){bs28ManualDraft[group].push(id);await bs28SaveManualDraft();}
+    bs28RenderMain();return;
+   }
+   if(e.target.id==='bs28StartOrderMode'){await bs28SetStartOrderMode(e.target.value);return}
+   if(e.target.matches('.bs28-leader-select')){const select=e.target;select.disabled=true;await bs28SetGroupLeader(select.dataset.group,select.value);return}
+  }finally{bs28RestoreSetupView(view)}
  });
  bs28PanelEl.addEventListener('click',async e=>{
-  const target=e.target.closest('[data-v28-action]');if(!target)return;const act=target.dataset.v28Action,ss=target.dataset.stage;
-  if(['manual-up','manual-down','manual-remove'].includes(act)){
-   const members=bs28ManualDraft[target.dataset.group],index=members?.indexOf(target.dataset.driver);
-   if(!bs28CanWrite()||index==null||index<0)return;
-   if(act==='manual-remove')members.splice(index,1);
-   else{
-    const next=index+(act==='manual-up'?-1:1);
-    if(next<0||next>=members.length)return;
-    [members[index],members[next]]=[members[next],members[index]];
+  const target=e.target.closest('[data-v28-action]');if(!target)return;
+  const view=bs28CaptureSetupView(target);
+  try{
+   const act=target.dataset.v28Action,ss=target.dataset.stage;
+   if(['manual-up','manual-down','manual-remove'].includes(act)){
+    const members=bs28ManualDraft[target.dataset.group],index=members?.indexOf(target.dataset.driver);
+    if(!bs28CanWrite()||index==null||index<0)return;
+    if(act==='manual-remove')members.splice(index,1);
+    else{
+     const next=index+(act==='manual-up'?-1:1);
+     if(next<0||next>=members.length)return;
+     [members[index],members[next]]=[members[next],members[index]];
+    }
+    await bs28SaveManualDraft();bs28RenderMain();return;
    }
-   await bs28SaveManualDraft();bs28RenderMain();return;
-  }
-  try{if(act==='init')await bs28Initialize();else if(act==='toggle')await bs28Toggle(ss);else if(act==='cancel')await bs28CancelStage(ss);else if(act==='divide')await bs28DivideGroups();else if(act==='save-manual')await bs28SaveManualGroups();else if(act==='start')await bs28StartRace();else if(act==='late')await bs28RegisterLate();else if(act==='catchup')await bs28ScheduleCatchup(target.dataset.driver,ss);else if(act==='pulse')await bs28Pulse()}catch(err){bs28Show('V28 action failed: '+err.message,true)}
+   try{if(act==='init')await bs28Initialize();else if(act==='toggle')await bs28Toggle(ss);else if(act==='cancel')await bs28CancelStage(ss);else if(act==='divide')await bs28DivideGroups();else if(act==='save-manual')await bs28SaveManualGroups();else if(act==='start')await bs28StartRace();else if(act==='late')await bs28RegisterLate();else if(act==='catchup')await bs28ScheduleCatchup(target.dataset.driver,ss);else if(act==='pulse')await bs28Pulse()}catch(err){bs28Show('V28 action failed: '+err.message,true)}
+  }finally{bs28RestoreSetupView(view)}
  });
 }
 /* RC CRAWLER v28.7.8: independent Event ID-scoped lucky draw. */
