@@ -36,13 +36,13 @@
 - After registration, organiser draws 2 / 3 / 4 groups; each gets a distinct OPEN starting stage and fresh driver order.
 - Marshal can start any eligible driver **within** that group; the NEXT DRIVER banner follows the first incomplete driver in its saved group draw.
 - At STOP / SAVE, all server-confirmed group results and released run locks cause coordinator to mark the stage complete.
-- Marshal selects any new OPEN / AVAILABLE / UNCOMPLETED SS. Main Control coordinator atomically reserves that stage and writes one new draw.
+- In Plan B, an authorised Marshal phone can select any eligible OPEN / AVAILABLE / UNCOMPLETED SS. Its Firebase reservation request atomically claims that stage and validates the saved draw; Main Control does not need to remain open.
 - Switching, signing in, refreshing or force unlocking **never starts the stopwatch**; marshal presses START manually.
 - CLOSE is temporary; CANCEL removes the SS from everybody's official overall score but keeps saved records and draw history.
 - Late entries and supervised catch-up are managed from Main Control.
 
 ## Operational warnings
-- **No Cloud Functions**: Main Control browser must stay connected, visible and awake. Requests wait when it is offline, then process after reconnection.
+- Plan A's original browser coordinator may require Main Control to stay connected for coordinator-driven operations. In Plan B/B2, after the organiser activates Plan B and completes setup, Main Control may close: Marshal phones reserve new SS and synchronise through Firebase directly. Each phone still needs internet for a new reservation and result sync; only an already-approved assignment can be completed offline. Main must reconnect for recovery, device replacement, conflict review and Plan C authorisation.
 - A 6-digit PIN in public browser code is a convenience recovery control, not cryptographic organiser authorization. Protect the new Firebase project's data with UID-based rules, approved marshal sessions and restricted stage-reset scope.
 - Never place organiser passwords in the website source or share your Firebase Auth password.
 - Pending uploads or unfinished runs must be exported/recovered before switching stages. Reconnect rather than clearing phone browser storage.
