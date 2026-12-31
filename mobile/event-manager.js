@@ -5,7 +5,7 @@ const by=id=>document.getElementById(id), panel=by('eventManager');
 const valid=id=>/^[a-zA-Z0-9-]{1,80}$/.test(id);
 const admin='cs3Papt9wmcoTCD92Vggf0xcvX02';
 const values=x=>Object.values(x||{}), storage='bsara-directory-v1:'+admin;
-const current=()=>window.online?window.dbRef?.window.key:null;
+const current=()=>window.online?window.dbRef?.key:null;
 const authorised=()=>window.auth?.currentUser?.uid===admin;
 const locked=x=>x?.planCFreeze484||x?.planCPrimary47?.active;
 const status=t=>by('eventNotice').textContent=t;
@@ -25,7 +25,7 @@ function summary(id,x){
 }
 function safeLocal(id){
  if(!navigator.onLine||!authorised()||window.online&&(!window.connectedToServer||!window.controlSessionOwner))throw Error('Reconnect as the organiser first.');
- if(window.running||window.pendingRun||window.savingResult||window.flushing||window.controlRunPendingSave||window.pending.length||localStorage.getItem(window.activeRunKey)||localStorage.getItem(window.pendingRunKey)||localStorage.getItem('bs28-test-control-run-window.pending:'+id))throw Error('Finish all timers, saves and window.pending sync first.');
+ if(window.running||window.pendingRun||window.savingResult||window.flushing||window.controlRunPendingSave||window.pending.length||localStorage.getItem(window.activeRunKey)||localStorage.getItem(window.pendingRunKey)||localStorage.getItem('bs28-test-control-run-pending:'+id))throw Error('Finish all timers, saves and pending sync first.');
 }
 async function inspect(id,remove=false){
  safeLocal(id);
@@ -36,7 +36,7 @@ async function inspect(id,remove=false){
  if(locked(race))throw Error(id+' is under Plan C control.');
  if(ctrl?.runActive||ctrl?.takeoverRequest||values(locks).length||values(phones).some(x=>x?.activeLock)||
  [visits,desk?.registry].some(r=>Object.keys(r||{}).some(k=>/^SS\d+$/.test(k)))||
- values(sync).some(r=>r.window.pending||r.conflicts)||values(inbox).some(b=>values(b).some(r=>r.status==='window.pending'))||
+ values(sync).some(r=>r.window.pending||r.conflicts)||values(inbox).some(b=>values(b).some(r=>r.status==='pending'))||
  [...values(desk?.review),...values(ops?.review)].some(r=>r.status==='open'))throw Error(id+' has active assignments or unresolved work. Finish and sync first.');
  if(remove&&gate?.enabled)throw Error('Disable Marshal access for this event before deleting it.');
  return race
