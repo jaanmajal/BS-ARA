@@ -91,6 +91,11 @@ function collect(){
   ]))};
  }
  const meta={eventId:c.id,format:'BS-ARA-C3',mode:c.mode,modeVersion:window.RaceOps?.modeVersion?.(),source:'Main event listener',pendingPaths:c.pending,activeStages:c.locks,mainBusy:c.busy};
+ // Keep payment hints outside the canonical race payload. The laptop organiser
+ // must verify Free before preparing the signed takeover.
+ const policy=x.registrationInfo47||x.registrationInfo;
+ meta.entryChannel=x.entryChannel||'';
+ if(policy)meta.registrationInfo47={fee:policy.fee,feeCents:policy.feeCents,paymentMethods:policy.paymentMethods||policy.pay};
  const stamp=JSON.stringify([copy,meta]);if(last===stamp)return;
  const at=Date.now(),count=Object.values(copy.results||{}).reduce((n,v)=>n+Object.values(v||{}).filter(Boolean).length,0);
  copy._syncBackup={...meta,exportedAt:new Date(at).toISOString()};

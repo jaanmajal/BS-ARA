@@ -312,7 +312,7 @@ if(phone){
   b.addEventListener('levelchange',update);b.addEventListener('chargingchange',update);update();
  }).catch(()=>{});
 }else{
- const loadBackup=()=>import('./main-emergency.js?v=menu1').then(m=>m.installBackup(host)).catch(e=>console.warn('Main backup unavailable',e));
+ const loadBackup=()=>import('./main-emergency.js?v=handover4').then(m=>m.installBackup(host)).catch(e=>console.warn('Main backup unavailable',e));
  if(document.readyState==='complete')loadBackup();
  else window.addEventListener('load',loadBackup,{once:true});
  for(const mode of ['A','B']){
