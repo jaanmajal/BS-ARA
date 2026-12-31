@@ -60,6 +60,7 @@ require('./marshal-first-start.cjs');
 require('./marshal-release.cjs');
 // Includes Plan C timer recovery on unsaved stops.
 require('./plan-c-marshal-release.cjs');
+require('./plan-c-transfer-r5.cjs');
 console.log('PASS: server + client engines enforce one-way Plan B; repeats are idempotent; Firebase rule and Main/Marshal UI/cache are aligned.');
 require('./menu-browser.cjs');
 require('./event-manager.cjs');
