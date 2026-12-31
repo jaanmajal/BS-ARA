@@ -45,3 +45,5 @@ jobs:
         run: node v30/plan-c-export.test.cjs
       - name: Test paired pre-race registration sync
         run: node v30/online-sync.test.cjs
+      - name: Test Main Event Manager
+        run: node tests/event-manager.cjs
