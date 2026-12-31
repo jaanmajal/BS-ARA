@@ -3727,7 +3727,7 @@ async function bs28SetStartOrderMode(value){
    v.audit['start-order-'+Date.now()]={action:'SET_START_ORDER_MODE',mode,at:Date.now()};return v;
   },undefined,false);
   if(!tx.committed)throw Error('Group draw draft changed while saving the starting-order rule.');
-  if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val);
+  if(tx.snapshot?.val)data=normalizeData({...data,groupDrawDraftV28:tx.snapshot.val()});
   bs28Show('Subsequent SS starting order saved: '+bs28OrderLabel(data.groupDrawDraftV28)+'.');
  }catch(e){bs28Show('Could not save starting-order option: '+e.message,true)}
  finally{bs28RenderMain()}
@@ -3751,7 +3751,7 @@ async function bs28SetAssignmentMode(value){
    v.audit['assignment-mode-'+Date.now()]={action:'SET_REMAINING_DRIVER_ASSIGNMENT_MODE',mode,at:Date.now()};return v;
   },undefined,false);
   if(!tx.committed)throw Error('Group leaders or draft changed while saving the assignment method.');
-  if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val);
+  if(tx.snapshot?.val)data=normalizeData({...data,groupDrawDraftV28:tx.snapshot.val()});
   bs28LeaderSignature='';bs28ManualSignature='';bs28PreviewSignature='';bs28RenderMain();
   bs28Show(mode==='manual'?'Manual assignment selected. Assign every remaining driver to a group; leaders are already fixed.':'Random / even distribution selected. Confirm the official draw when ready.');
  }catch(e){bs28Show('Could not save the assignment method: '+e.message,true);bs28RenderMain()}
@@ -3835,7 +3835,7 @@ async function bs28SetGroupCount(value){
   v.audit['group-count-'+Date.now()]={action:'SET_GROUP_COUNT',groupCount:n,at:Date.now()};return v;
   },undefined,false);
   if(!tx.committed)throw Error('Group draw draft changed. Refresh and try again.');
-  if(tx.snapshot?.val)data=normalizeData(tx.snapshot.val);
+  if(tx.snapshot?.val)data=normalizeData({...data,groupDrawDraftV28:tx.snapshot.val()});
   bs28Show('Group count set to '+n+'. Select a different leader for every group.');
  }catch(e){$('bs28GroupCount').value=String(bs28Plan()?.setupGroupCount||2);bs28Show('Could not save group count: '+e.message,true)}
  finally{bs28GroupCountSaving=false;bs28LeaderSignature='';bs28RenderMain()}
