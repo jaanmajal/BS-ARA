@@ -39,7 +39,7 @@ function probe(){
       check(one('#raceOperations')===ops,'moved race controls');
       if(key==='planArea')check(visible('#raceOperations [data-mode=A]')&&visible('#raceOperations [data-mode=B]'),'plan buttons missing');
       if(key==='handoverArea')check(visible('#c3Backups')&&visible('#takeCommit'),'handover controls missing');
-      if(key==='mainDriverRegistration')check(visible('#roster'),'driver roster missing');
+      if(key==='mainDriverRegistration')check(visible('#rosterBar'),'driver roster controls missing');
       if(key==='lateDriverRegistrationPanel')check(visible('#bs28LateName')&&visible('#bs28LateGroup'),'late registration missing');
       if(key==='bs28Panel')check(visible('#bs28LiveGroups'),'group rotation controls missing');
       if(key==='marshalStageManagement')check(one('#marshalLink')?.closest('#marshalStageManagement'),'Marshal link misplaced');
