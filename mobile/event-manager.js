@@ -5,8 +5,8 @@ const by=id=>document.getElementById(id), panel=by('eventManager');
 const valid=id=>/^[a-zA-Z0-9-]{1,80}$/.test(id);
 const admin='cs3Papt9wmcoTCD92Vggf0xcvX02';
 const values=x=>Object.values(x||{}), storage='bsara-directory-v1:'+admin;
-const current=()=>online?dbRef?.key:null;
-const authorised=()=>auth?.currentUser?.uid===admin;
+const current=()=>window.online?window.dbRef?.key:null;
+const authorised=()=>window.auth?.currentUser?.uid===admin;
 const locked=x=>x?.planCFreeze484||x?.planCPrimary47?.active;
 const status=t=>by('eventNotice').textContent=t;
 let items=[],busy=false,last='',archive=false,source='';
@@ -20,17 +20,17 @@ function remember(id,flag){
 }
 function summary(id,x){
  return {id,name:x.eventName||id,date:String(x.eventDate||''),count:Object.keys(x.drivers||{}).length,
- stages:x.cutoffs?.length||0,format:BS28_SCORING.formatLabel(x.scoringFormat)||'Setup',
+ stages:x.cutoffs?.length||0,format:window.BS28_SCORING.formatLabel(x.scoringFormat)||'Setup',
  state:locked(x)?'Plan C · locked':x.marshalFinishedAt?'Finished':x.groupRotationV28?.enabled?'Racing':'Saved'}
 }
 function safeLocal(id){
- if(!navigator.onLine||!authorised()||online&&(!connectedToServer||!controlSessionOwner))throw Error('Reconnect as the organiser first.');
- if(running||pendingRun||savingResult||flushing||controlRunPendingSave||pending.length||localStorage.getItem(activeRunKey)||localStorage.getItem(pendingRunKey)||localStorage.getItem('bs28-test-control-run-pending:'+id))throw Error('Finish all timers, saves and pending sync first.');
+ if(!navigator.onLine||!authorised()||window.online&&(!window.connectedToServer||!window.controlSessionOwner))throw Error('Reconnect as the organiser first.');
+ if(window.running||window.pendingRun||window.savingResult||window.flushing||window.controlRunPendingSave||window.pending.length||localStorage.getItem(window.activeRunKey)||localStorage.getItem(window.pendingRunKey)||localStorage.getItem('bs28-test-control-run-pending:'+id))throw Error('Finish all timers, saves and pending sync first.');
 }
 async function inspect(id,remove=false){
  safeLocal(id);
  const paths=['events','controlSessions','stageLocks','marshalSessions','marshalSyncStatus','marshalRecoveryInbox','raceDesk','marshalStageReservations','raceOperations','marshalAccessControl'];
- const [race,ctrl,locks,phones,sync,inbox,desk,visits,ops,gate]=await Promise.all(paths.map(async p=>(await app.database().ref(p+'/'+id).get()).val()));
+ const [race,ctrl,locks,phones,sync,inbox,desk,visits,ops,gate]=await Promise.all(paths.map(async p=>(await window.app.database().ref(p+'/'+id).get()).val()));
  safeLocal(id);
  if(!race)throw Error('Event missing. Refresh My Events.');
  if(locked(race))throw Error(id+' is under Plan C control.');
@@ -43,47 +43,47 @@ async function inspect(id,remove=false){
 }
 async function open(id){
  if(!valid(id)||current()===id)return;
- const old=current(),from=loadedLocalEventId();
+ const old=current(),from=window.loadedLocalEventId();
  if(!old&&from!==id&&localStorage.getItem('bs28-test-prepared-event-id')===from)throw Error('Finish connecting the prepared local event before switching.');
  if(!confirm('Open '+id+'? Confirm all phones are idle and synced. Main will reload.'))return;
  const x=await inspect(id);
  if(old)await inspect(old);
  safeLocal(id);
- if(current()!==old||from!==loadedLocalEventId())throw Error('Event changed. Refresh first.');
+ if(current()!==old||from!==window.loadedLocalEventId())throw Error('Event changed. Refresh first.');
  if(!Array.isArray(x.cutoffs)||!x.cutoffs.length)throw Error('Incomplete event setup. Use manual connection.');
- if(by('keepMain').checked&&!MainDevice.supported)by('keepMain').checked=false;
- const view=JSON.stringify(normalizeData(clone(x)));
- const db=app.database();
+ if(by('keepMain').checked&&!window.MainDevice.supported)by('keepMain').checked=false;
+ const view=JSON.stringify(window.normalizeData(window.clone(x)));
+ const db=window.app.database();
  const claim=await db.ref('controlSessions/'+id).transaction(c=>{
-  if(c?.runActive||c?.takeoverRequest||running||pendingRun||pending.length)return;
-  return {...c,activeSessionId:controlSessionId,activeSince:Date.now(),runActive:false,runId:null}
+  if(c?.runActive||c?.takeoverRequest||window.running||window.pendingRun||window.pending.length)return;
+  return {...c,activeSessionId:window.controlSessionId,activeSince:Date.now(),runActive:false,runId:null}
  },undefined,false);
  if(!claim.committed)throw Error('Main is busy. Refresh and retry.');
  safeLocal(id);
  const latest=(await db.ref('events/'+id).get()).val();
- if(!latest||stableStringify(latest)!==stableStringify(x))throw Error('Race changed. Refresh and retry.');
+ if(!latest||window.stableStringify(latest)!==window.stableStringify(x))throw Error('Race changed. Refresh and retry.');
  safeLocal(id);
- if(current()!==old||from!==loadedLocalEventId())throw Error('Connection changed.');
- safetySnapshot('before switching from '+from+' to '+id);
- const prev=[key,dataEventKey,eventStorageKey].map(k=>[k,localStorage.getItem(k)]);
+ if(current()!==old||from!==window.loadedLocalEventId())throw Error('Connection changed.');
+ window.safetySnapshot('before switching from '+from+' to '+id);
+ const prev=[window.key,window.dataEventKey,window.eventStorageKey].map(k=>[k,localStorage.getItem(k)]);
  try{
-  localStorage.setItem(key,view);localStorage.setItem(dataEventKey,id);localStorage.setItem(eventStorageKey,id);
+  localStorage.setItem(window.key,view);localStorage.setItem(window.dataEventKey,id);localStorage.setItem(window.eventStorageKey,id);
  }catch(err){for(const [k,v] of prev)v===null?localStorage.removeItem(k):localStorage.setItem(k,v);throw err}
- detachMain();
+ window.detachMain();
  localStorage.setItem('bs28-stage','0');
- if(by('keepMain').checked&&MainDevice.supported)MainDevice.remember(true);
- rememberMain(id);
+ if(by('keepMain').checked&&window.MainDevice.supported)window.MainDevice.remember(true);
+ window.rememberMain(id);
  const url=new URL(location.href);url.searchParams.set('event',id);location.replace(url.href)
 }
 async function erase(id){
- if(!prefs()[id]?.archived||id===current()||id===loadedLocalEventId())throw Error('Open another event before deleting this one.');
+ if(!prefs()[id]?.archived||id===current()||id===window.loadedLocalEventId())throw Error('Open another event before deleting this one.');
  const original=await inspect(id,true);
- download(id+'-race-backup.json',JSON.stringify(original,null,2),'application/json');
+ window.download(id+'-race-backup.json',JSON.stringify(original,null,2),'application/json');
  if(prompt('Save and verify the backup. Permanently delete the Firebase race record only? Registration, access and audit records remain. Do not reuse the ID. Type '+id+' to confirm.')!==id)return;
  const again=await inspect(id,true);
- if(stableStringify(again)!==stableStringify(original))throw Error('Event changed. Download a fresh backup.');
- const tx=await app.database().ref('events/'+id).transaction(x=>{
-  if(x&&current()!==id&&loadedLocalEventId()!==id&&!locked(x)&&stableStringify(x)===stableStringify(original))return null;
+ if(window.stableStringify(again)!==window.stableStringify(original))throw Error('Event changed. Download a fresh backup.');
+ const tx=await window.app.database().ref('events/'+id).transaction(x=>{
+  if(x&&current()!==id&&window.loadedLocalEventId()!==id&&!locked(x)&&window.stableStringify(x)===window.stableStringify(original))return null;
  },undefined,false);
  if(!tx.committed)throw Error('Event changed. Nothing deleted.');
  remember(id,null);items=items.filter(x=>x.id!==id);renderList();status('Deleted the race record for '+id+'.')
@@ -105,7 +105,7 @@ function renderList(){
   if(!active&&!archive&&r.state!=='Plan C · locked')add(card,'button','Open',()=>open(id));
   const menu=add(card,'details','');add(menu,'summary','Manage');
   add(menu,'button','Copy Event ID',async()=>{await navigator.clipboard.writeText(id);status('Copied '+id)});
-  add(menu,'button','Download race backup',async()=>{const x=(await app.database().ref('events/'+id).get()).val();if(!x)throw Error('Event missing');download(id+'.json',JSON.stringify(x,null,2),'application/json')});
+  add(menu,'button','Download race backup',async()=>{const x=(await window.app.database().ref('events/'+id).get()).val();if(!x)throw Error('Event missing');window.download(id+'.json',JSON.stringify(x,null,2),'application/json')});
   if(!active)add(menu,'button',archive?'Restore':'Archive on this device',()=>{remember(id,!archive);renderList()});
   if(archive&&r.state!=='Plan C · locked')add(menu,'button','Delete race record',()=>erase(id)).className='emDanger'
  }
@@ -114,7 +114,7 @@ function renderList(){
 }
 async function refresh(){
  if(!authorised())throw Error('Sign in with your organiser account.');
- const db=app.database(),rows=[];
+ const db=window.app.database(),rows=[];
  if(current())remember(current());
  try{
   let cursor='';
@@ -130,19 +130,19 @@ async function refresh(){
  }catch(err){
   if(!/permission/i.test(err.message))throw err;
   rows.length=0;
-  const known=new Set([...Object.keys(prefs()),loadedLocalEventId(),activeEventId()]);
+  const known=new Set([...Object.keys(prefs()),window.loadedLocalEventId(),window.activeEventId()]);
   for(const k of Object.keys(localStorage))for(const prefix of ['bs28-test-marshal-token:','bs28-test-new-race-format:','bsara-mode:','bs28-before-clear-results:'])if(k.startsWith(prefix))known.add(k.slice(prefix.length));
   for(const id of known)if(valid(id)){
    const x=(await db.ref('events/'+id).get()).val();if(x?.cutoffs)rows.push(summary(id,x))
   }
   source='This device only · Firebase list permission required for other events.'
  }
- if(!authorised()||app?.database()!==db)return;
+ if(!authorised()||window.app?.database()!==db)return;
  items=rows;by('eventLibrary').hidden=false;renderList()
 }
 async function run(fn,label=''){
  if(busy){status('Another Event Manager action is still running. Please wait.');return}
- if(connectingMain){status('Main Control is still completing sign-in. Please try again shortly.');return}
+ if(window.connectingMain){status('Main Control is still completing sign-in. Please try again shortly.');return}
  busy=true;panel.setAttribute('aria-busy','true');
  const browse=label?by('eventBrowse'):null,previous=browse?.textContent;
  if(browse){browse.disabled=true;browse.textContent=label;status('Connecting to Firebase and checking organiser access…')}
@@ -155,22 +155,22 @@ async function run(fn,label=''){
 by('eventBrowse').onclick=()=>run(async()=>{
  status('Checking the current Main Control organiser session…');
  if(!authorised()){
-  if(auth?.currentUser){
-   const who=auth.currentUser.email||auth.currentUser.uid;
+  if(window.auth?.currentUser){
+   const who=window.auth.currentUser.email||window.auth.currentUser.uid;
    throw Error('Signed in as '+who+', but this account is not authorised to list My Events. Use Sign out, then connect with the organiser account configured in Firebase Rules.');
   }
-  if(online)throw Error('Main Control is connected, but its organiser session is unavailable. Use Sign out and reconnect, then try My Events again.');
+  if(window.online)throw Error('Main Control is connected, but its organiser session is unavailable. Use Sign out and reconnect, then try My Events again.');
   let ready;
   try{
-   ready=await Promise.race([MainDevice.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('Main device check timed out. Close duplicate Main Control tabs and reload.')),7000))]);
+   ready=await Promise.race([window.MainDevice.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('Main device check timed out. Close duplicate Main Control tabs and reload.')),7000))]);
   }catch(e){throw e}
   if(!ready)throw Error('Another Main Control tab is active, or this browser cannot obtain the Main device lock. Close duplicate Main Control tabs and reload.');
-  mainBusy(true);
+  window.mainBusy(true);
   try{
-   await authenticateOrganiser({...builtInConfig},by('email').value.trim(),by('password').value);
+   await window.authenticateOrganiser({...builtInConfig},by('email').value.trim(),by('password').value);
    by('password').value='';
-   if(!authorised()){await auth.signOut();throw Error('The signed-in account is not the organiser authorised for My Events.')}
-  }finally{mainBusy(false)}
+   if(!authorised()){await window.auth.signOut();throw Error('The signed-in account is not the organiser authorised for My Events.')}
+  }finally{window.mainBusy(false)}
  }
  status('Organiser verified. Loading events from Firebase…');
  await refresh()
@@ -182,7 +182,7 @@ function update(){
  const account=authorised(),id=current(),tag=account?(id||'signed'):'';
  by('eventBrowse').textContent=account?'Refresh My Events':'Sign in & show My Events';
  if(!account&&last){by('eventLibrary').hidden=true;items=[];by('eventCards').replaceChildren();by('findEvent').value='';archive=false;status('')}
- if(tag!==last&&!busy&&!connectingMain){last=tag;if(account)run(refresh)}
+ if(tag!==last&&!busy&&!window.connectingMain){last=tag;if(account)run(refresh)}
 }
 setInterval(update,1200);update();
 if(typeof window!=='undefined')window.BSARA_EVENT_MANAGER_READY='v4';

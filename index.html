@@ -4875,6 +4875,45 @@ function reset(){el('nwChannel').value='Manual';setRegistration();el('nwGate').v
  }};
 })();
 
+/* Read-only bridge for the separately loaded Event Manager.
+   Keep authoritative race/session state private inside Main Control. */
+Object.defineProperties(window,{
+ auth:{configurable:true,get:()=>auth},
+ online:{configurable:true,get:()=>online},
+ dbRef:{configurable:true,get:()=>dbRef},
+ connectedToServer:{configurable:true,get:()=>connectedToServer},
+ controlSessionOwner:{configurable:true,get:()=>controlSessionOwner},
+ running:{configurable:true,get:()=>running},
+ pendingRun:{configurable:true,get:()=>pendingRun},
+ savingResult:{configurable:true,get:()=>savingResult},
+ flushing:{configurable:true,get:()=>flushing},
+ controlRunPendingSave:{configurable:true,get:()=>controlRunPendingSave},
+ pending:{configurable:true,get:()=>pending},
+ activeRunKey:{configurable:true,get:()=>activeRunKey},
+ pendingRunKey:{configurable:true,get:()=>pendingRunKey},
+ app:{configurable:true,get:()=>app},
+ loadedLocalEventId:{configurable:true,get:()=>loadedLocalEventId},
+ activeEventId:{configurable:true,get:()=>activeEventId},
+ MainDevice:{configurable:true,get:()=>MainDevice},
+ BS28_SCORING:{configurable:true,get:()=>BS28_SCORING},
+ normalizeData:{configurable:true,get:()=>normalizeData},
+ clone:{configurable:true,get:()=>clone},
+ controlSessionId:{configurable:true,get:()=>controlSessionId},
+ stableStringify:{configurable:true,get:()=>stableStringify},
+ safetySnapshot:{configurable:true,get:()=>safetySnapshot},
+ key:{configurable:true,get:()=>key},
+ dataEventKey:{configurable:true,get:()=>dataEventKey},
+ eventStorageKey:{configurable:true,get:()=>eventStorageKey},
+ detachMain:{configurable:true,get:()=>detachMain},
+ rememberMain:{configurable:true,get:()=>rememberMain},
+ download:{configurable:true,get:()=>download},
+ connectingMain:{configurable:true,get:()=>connectingMain},
+ mainBusy:{configurable:true,get:()=>mainBusy},
+ authenticateOrganiser:{configurable:true,get:()=>authenticateOrganiser},
+ builtInConfig:{configurable:true,get:()=>builtInConfig}
+});
+
+
 
 })();
 /* System-wide uppercase for human-readable text fields, including dynamically rendered inputs. */
