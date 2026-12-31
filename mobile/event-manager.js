@@ -36,7 +36,7 @@ async function inspect(id,remove=false){
  if(locked(race))throw Error(id+' is under Plan C control.');
  if(ctrl?.runActive||ctrl?.takeoverRequest||values(locks).length||values(phones).some(x=>x?.activeLock)||
  [visits,desk?.registry].some(r=>Object.keys(r||{}).some(k=>/^SS\d+$/.test(k)))||
- values(sync).some(r=>r.window.pending||r.conflicts)||values(inbox).some(b=>values(b).some(r=>r.status==='pending'))||
+ values(sync).some(r=>r.pending||r.conflicts)||values(inbox).some(b=>values(b).some(r=>r.status==='pending'))||
  [...values(desk?.review),...values(ops?.review)].some(r=>r.status==='open'))throw Error(id+' has active assignments or unresolved work. Finish and sync first.');
  if(remove&&gate?.enabled)throw Error('Disable Marshal access for this event before deleting it.');
  return race
@@ -123,7 +123,7 @@ async function refresh(){
    if(cursor)query=query.startAt(cursor);
    const page=await query.limitToFirst(11).once('value');
    let count=0;
-   page.forEach(child=>{count++;if(child.window.key!==cursor&&valid(child.window.key)&&child.val()?.cutoffs)rows.push(summary(child.window.key,child.val()));cursor=child.window.key});
+   page.forEach(child=>{count++;if(child.key!==cursor&&valid(child.window.key)&&child.val()?.cutoffs)rows.push(summary(child.window.key,child.val()));cursor=child.window.key});
    if(count<11)break
   }while(authorised());
   source='My Events · Firebase';
