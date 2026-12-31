@@ -61,3 +61,4 @@ require('./marshal-release.cjs');
 require('./plan-c-marshal-release.cjs');
 console.log('PASS: server + client engines enforce one-way Plan B; repeats are idempotent; Firebase rule and Main/Marshal UI/cache are aligned.');
 require('./menu-browser.cjs');
+require('./event-manager.cjs');

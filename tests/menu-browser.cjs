@@ -17,6 +17,9 @@ function probe(){
   try{
    if(frame.dataset.role==='main'){
     check(visible('#araHome'),'Home missing');
+    tap('#araHome [data-target="eventSettingsPanel"]');
+    check(visible('#eventBrowse')&&!visible('#eventLibrary'),'event sign-in');
+    tab('Home');
     const ops=one('#raceOperations');
     check(ops&&ops.parentElement.id==='planArea','race plan missing');
     for(const [name,keys] of Object.entries({Drivers:['mainDriverRegistration','lateDriverRegistrationPanel'],Race:['bs28Panel','manualInputPanel','marshalStageManagement','stageGateSetup','penaltyPanel','orderCard'],Results:['mainLeaderboardPanel','eventRecoveryPanel','publishArea','a4Reports'],Control:['eventSettingsPanel','planArea','eventUtilitiesPanel','handoverArea','luckyDrawPanel']})){

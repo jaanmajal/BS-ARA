@@ -1,6 +1,7 @@
 {
   "rules": {
     "events": {
+      ".read": "auth != null && auth.uid == 'cs3Papt9wmcoTCD92Vggf0xcvX02' && query.orderByKey && query.limitToFirst != null && query.limitToFirst <= 11",
       "$eventId": {
         ".read": true,
         ".write": "!root.child('events').child($eventId).child('planCFreeze484').exists() && (auth != null && auth.uid == 'cs3Papt9wmcoTCD92Vggf0xcvX02' && root.child('events').child($eventId).child('planCPrimary47').child('active').val() != true)",
