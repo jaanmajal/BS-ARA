@@ -58,6 +58,7 @@ assert.ok(fs.readFileSync('marshal-sw.js','utf8').includes("CACHE_NAME=CACHE_PRE
 assert.ok(marshal.includes('MARSHAL v22.7'),'Marshal shows the refreshed shell version');
 require('./marshal-first-start.cjs');
 require('./marshal-release.cjs');
+// Includes Plan C timer recovery on unsaved stops.
 require('./plan-c-marshal-release.cjs');
 console.log('PASS: server + client engines enforce one-way Plan B; repeats are idempotent; Firebase rule and Main/Marshal UI/cache are aligned.');
 require('./menu-browser.cjs');

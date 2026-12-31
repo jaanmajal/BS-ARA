@@ -15,7 +15,19 @@ function probe(){
   const tap=s=>{check(visible(s),'not visible '+s);one(s).click()};
   const tab=name=>tap('[data-tab="'+name+'"]');
   try{
-   if(frame.dataset.role==='main'){
+   if(frame.dataset.role==='internet'){
+    const win=frame.contentWindow;
+    check(visible('#startReadyC'),'missing Internet timer '+one('#note').textContent);
+    tap('#startReadyC');win.dispatchEvent(new win.Event('offline'));
+    check(!one('[onclick="begin452()"]'),'transfer during timer');
+    tap('[onclick="stopRun()"]');tap('#resumeC');tap('[onclick="stopRun()"]');
+    tap('[onclick="finish()"]');
+    check(one('#baseStatus').textContent.includes('1 PENDING'),'pending result');
+    check(one('#driver').value==='102','next driver');
+    tap('[onclick="begin452()"]');
+    check(visible('#go452')&&!one('#startReadyC'),'transfer screen');
+    tap('[onclick="cancel452()"]');check(visible('#startReadyC'),'return to timing');
+   }else if(frame.dataset.role==='main'){
     check(visible('#araHome'),'Home missing');
     tap('#araHome [data-target="eventSettingsPanel"]');
     check(visible('#eventBrowse')&&!visible('#eventLibrary'),'event sign-in');
@@ -81,13 +93,21 @@ async function run(){
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'none'; connect-src 'none'");
   if(!file){
    res.setHeader('Content-Type','text/html');
-   return res.end('<!doctype html><body><script>window.addEventListener("message",e=>{if(e.origin===location.origin)new Image().src="/report?msg="+encodeURIComponent(e.data)})</script><iframe width="390" height="844" data-role="main" src="/index.html"></iframe><iframe width="1240" height="850" data-role="main" src="/index.html"></iframe><iframe width="390" height="844" data-role="marshal" src="/marshal.html"></iframe><iframe width="1240" height="844" data-role="marshal" src="/marshal.html"></iframe><script>window.onload=()=>setTimeout('+probe.toString()+',1500)</script>');
+   return res.end('<!doctype html><body><script>window.addEventListener("message",e=>{if(e.origin===location.origin)new Image().src="/report?msg="+encodeURIComponent(e.data)})</script><iframe width="390" height="844" data-role="main" src="/index.html"></iframe><iframe width="1240" height="850" data-role="main" src="/index.html"></iframe><iframe width="390" height="844" data-role="marshal" src="/marshal.html"></iframe><iframe width="1240" height="844" data-role="marshal" src="/marshal.html"></iframe><iframe width="390" height="844" data-role="internet" src="/plan-c-marshal-451.html"></iframe><script>window.onload=()=>setTimeout('+probe.toString()+',1500)</script>');
   }
   if(!/^(?:(?:mobile|v30)\/)?[\w.-]+\.(?:js|css|png|html)$/.test(file)||file==='firebase-config.js'||!fs.existsSync(file)){
    res.writeHead(404);return res.end();
   }
   const type={js:'text/javascript',html:'text/html',css:'text/css',png:'image/png'}[file.split('.').pop()];
   res.setHeader('Content-Type',type);
+  if(file==='plan-c-marshal-451.html'){
+   const setup=`let fakeNow=100000;Date.now=()=>fakeNow+=100;window.confirm=()=>true;
+    const v={token:'visit',phone:'test',marshal:'Test',group:'G1',id:'offline',drivers:['101','102'],s:0,status:'active'};
+    state={id:v.id,runs:[],jobs:[],event:{eventId:'demo',drivers:{101:{name:'A',num:'101'},102:{name:'B',num:'102'}},penaltyRules:[],gateTotals:[1],cutoffs:[300000],scoringFormat:'modified_bs'}};
+    e=state.event;store='test-c';lastSaved=null;book={v,phone:v.phone,marshal:v.marshal,group:v.group,runs:[],s:0};
+    save();paint();`;
+   return res.end(fs.readFileSync(file,'utf8').replace('try{boot451()}catch(err){root.textContent=err.message}',()=>setup));
+  }
   if(type==='text/html')return res.end(fs.readFileSync(file,'utf8').replace(/<head>/i,'<head><script>window.alert=()=>{};window.confirm=()=>false;window.prompt=()=>null;window.addEventListener("error",e=>parent.postMessage(location.pathname+" "+e.lineno+" "+e.message,location.origin));window.addEventListener("load",()=>parent.postMessage(location.pathname+" ready",location.origin));</script>').replace(/<script [^>]*src="(?:https:|firebase-config)[^"]*"[^>]*><\/script>/g,''));
   res.end(fs.readFileSync(file));
  });

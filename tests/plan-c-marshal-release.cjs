@@ -41,4 +41,15 @@ elements.driver.value='105';v.status='closed';context.refreshReadyC();assert.ok(
 v.status='active';book.park452=true;context.startCheckedC(false);assert.ok(!book.active);delete book.park452;
 context.startCheckedC(false);now+=1000;context.stopRun();now+=61000;context.changeDriverC();assert.equal(book.active.d,'105');
 assert.equal(book.runs.length,1);
+const stopped=book.active;
+stopped.counts=[3];context.save();
+assert.match(root.innerHTML,/RESUME RUN/);
+fail=true;context.resumeRunC();fail=false;assert.equal(book.active,stopped);
+context.resumeRunC();assert.equal(book.active.status,'');assert.equal(book.active.started,stopped.started);
+assert.equal(book.active.runId,stopped.runId);assert.equal(book.active.counts[0],3);
+now+=2000;context.stopRun();assert.equal(book.active.ms,64000);
+now=stopped.started+event.cutoffs[0];context.resumeRunC();assert.equal(book.active.status,'finish');
+for(const status of ['dnf','dns']){book.active.status=status;context.resumeRunC();assert.equal(book.active.status,status)}
+delete book.active;context.resumeRunC();assert.equal(book.runs.length,1);
+console.log('PASS original start, review time, penalties, cutoff, DNF/DNS and storage rollback');
 console.log('PASS Plan C '+(laptop?'laptop':'Internet QR')+' READY, switch, saved results, storage failure, stale tab, cancellation and expiry');
