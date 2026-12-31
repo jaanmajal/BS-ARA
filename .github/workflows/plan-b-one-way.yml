@@ -11,6 +11,8 @@ on:
       - firebase_rules_v28.json
       - firebase_rules_v28_copy_paste.txt
       - tests/operations.cjs
+      - tests/plan-b2-autonomous.cjs
+      - PLAN-B2-AUTONOMOUS.md
       - tests/one-way-mode.cjs
       - tests/one-way-mode-rules.cjs
       - .github/workflows/plan-b-one-way.yml
@@ -30,6 +32,7 @@ jobs:
       - name: Test Plan A to Plan B is one-way
         run: |
           node tests/operations.cjs
+          node tests/plan-b2-autonomous.cjs
           node tests/one-way-mode.cjs
           node tests/one-way-mode-rules.cjs
       - name: Validate Firebase Rules JSON
