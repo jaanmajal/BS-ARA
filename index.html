@@ -400,11 +400,10 @@ body > section.card{scroll-margin-top:82px}
 html{overflow-anchor:none}
 
 /* Numbered sections share one accordion on every screen size. */
-body>section.card>details[data-main-section]{margin:0}
-details[data-main-section]>summary{font-size:clamp(14px,1.5vw,19px);line-height:1.45;min-height:44px;padding:10px 2px;cursor:pointer;font-weight:850;text-transform:uppercase;overflow-wrap:anywhere}
-details[data-main-section][open]>summary{margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #35445c}
-details[data-main-section] h2,details[data-main-section] h3,details[data-main-section] details>summary{text-transform:uppercase}
-details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outline-offset:4px;border-radius:5px}
+body>section.card>.main-section-content{margin:0}
+.main-section-content{display:block;min-width:0}
+.main-section-title{font-size:clamp(16px,1.6vw,21px);line-height:1.35;margin:0 0 14px;padding:10px 2px 12px;border-bottom:1px solid #35445c;font-weight:850;text-transform:uppercase;overflow-wrap:anywhere}
+.main-section-content h2,.main-section-content h3,.main-section-content details>summary{text-transform:uppercase}
 .marshal-access-controls{margin:12px 0}
 #marshalAccessActions{align-items:stretch}
 #marshalAccessActions>*{flex:1;min-width:180px;margin:0}
@@ -539,20 +538,20 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
 
 
 
-<section class="card" id="manualInputPanel"><details data-main-section open><summary>MANUAL INPUT RACE CONTROL</summary><p class="muted" style="font-size:12px;line-height:1.5">Organiser-only result entry. Enter the official time or status and penalty tap counts without starting the stopwatch or using the Marshal page. Review before saving. Use Corrections for existing results.</p><p><strong>Marshal · ADMIN</strong></p><div class="row"><div><label for="manualStageSelect">Special Stage</label><select id="manualStageSelect"></select></div><div><label for="manualDriverSelect">Driver</label><select id="manualDriverSelect"></select></div></div><div class="row"><div><label for="manualStatus">Result status</label><select id="manualStatus"><option value="finish">FINISH</option><option value="dnf">DNF</option><option value="dns">DNS</option></select></div><div id="manualTimeField"><label for="manualTime">Finish time (hh:mm:ss)</label><input id="manualTime" type="text" placeholder="00:02:14" inputmode="text" autocomplete="off" enterkeyhint="done" aria-describedby="manualTimeHelp"><small id="manualTimeHelp" class="muted">Enter 00:02:14 or type 000214 for 2 minutes 14 seconds.</small></div></div><div id="manualDnfGateField" class="manual-dnf-gates" style="display:none"><label for="manualGatesCleared">Gates successfully cleared (DNF)</label><input id="manualGatesCleared" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="Enter gates cleared"><small class="muted">Required for DNF scoring, except SORRCA 2024 which uses its Progress rule.</small></div><div class="manual-penalty-wrap"><div class="flex"><strong>Penalty taps</strong><span class="pill" id="manualPenaltyTapTotal">0 taps</span></div><div id="manualPenaltyInputs" class="manual-penalty-grid"><div class="muted">Select a driver and stage.</div></div><div id="manualPenaltySummary" class="muted" style="margin-top:7px"></div></div><div class="row"><button id="manualSaveResult" class="primary save-result" type="button">REVIEW RESULT</button></div><div id="manualEntryFeedback" class="muted" role="status" aria-live="polite"></div><div id="manualStatusMessage" class="muted" aria-live="polite"></div><button id="prepareManual" type="button" class="hidden" aria-hidden="true" tabindex="-1">Legacy manual review</button></details></section>
-<section class="card" id="mainDriverRegistration"><details data-main-section=""><summary>1. DRIVER REGISTRATION</summary><button type="button" id="openCentre" hidden>Registration Centre <span id="reviewBadge" hidden style="background:#a62332;color:white;padding:3px 8px;border-radius:12px"></span></button><div id="regInfo" hidden><p id="regInfoText"></p><button type="button" class="primary" style="width:100%;margin-bottom:12px" id="resizeTeam">Change Registration Format</button></div><div class="rosterAdd"><strong>Manual entry</strong><small>Use Registration Centre for walk-ins and payment tracking.</small></div><div class="row"><input id="num" type="hidden"><input id="name" placeholder="Driver / Team Name" aria-label="Driver or team name" autocomplete="name"><button id="add" type="button">Register driver</button></div><div id="rosterBar"><strong>Race list</strong><span id="rosterTotal"></span><input type="search" placeholder="Search name or race number" aria-label="Search race list" id="rosterFind"></div><p id="rosterEmpty"></p><div class="scroll"><table><thead><tr><th>Race #</th><th>Driver / Team</th><th>Action</th></tr></thead><tbody id="roster"></tbody></table></div>
-</details></section>
-<section class="card" id="lateDriverRegistrationPanel"><details data-main-section=""><summary>2. LATE DRIVER REGISTRATION</summary>
+<section class="card" id="manualInputPanel"><div class="main-section-content"><h2 class="main-section-title">MANUAL INPUT RACE CONTROL</h2><p class="muted" style="font-size:12px;line-height:1.5">Organiser-only result entry. Enter the official time or status and penalty tap counts without starting the stopwatch or using the Marshal page. Review before saving. Use Corrections for existing results.</p><p><strong>Marshal · ADMIN</strong></p><div class="row"><div><label for="manualStageSelect">Special Stage</label><select id="manualStageSelect"></select></div><div><label for="manualDriverSelect">Driver</label><select id="manualDriverSelect"></select></div></div><div class="row"><div><label for="manualStatus">Result status</label><select id="manualStatus"><option value="finish">FINISH</option><option value="dnf">DNF</option><option value="dns">DNS</option></select></div><div id="manualTimeField"><label for="manualTime">Finish time (hh:mm:ss)</label><input id="manualTime" type="text" placeholder="00:02:14" inputmode="text" autocomplete="off" enterkeyhint="done" aria-describedby="manualTimeHelp"><small id="manualTimeHelp" class="muted">Enter 00:02:14 or type 000214 for 2 minutes 14 seconds.</small></div></div><div id="manualDnfGateField" class="manual-dnf-gates" style="display:none"><label for="manualGatesCleared">Gates successfully cleared (DNF)</label><input id="manualGatesCleared" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="Enter gates cleared"><small class="muted">Required for DNF scoring, except SORRCA 2024 which uses its Progress rule.</small></div><div class="manual-penalty-wrap"><div class="flex"><strong>Penalty taps</strong><span class="pill" id="manualPenaltyTapTotal">0 taps</span></div><div id="manualPenaltyInputs" class="manual-penalty-grid"><div class="muted">Select a driver and stage.</div></div><div id="manualPenaltySummary" class="muted" style="margin-top:7px"></div></div><div class="row"><button id="manualSaveResult" class="primary save-result" type="button">REVIEW RESULT</button></div><div id="manualEntryFeedback" class="muted" role="status" aria-live="polite"></div><div id="manualStatusMessage" class="muted" aria-live="polite"></div><button id="prepareManual" type="button" class="hidden" aria-hidden="true" tabindex="-1">Legacy manual review</button></div>/section>
+<section class="card" id="mainDriverRegistration"><div class="main-section-content"><h2 class="main-section-title">1. DRIVER REGISTRATION</h2><button type="button" id="openCentre" hidden>Registration Centre <span id="reviewBadge" hidden style="background:#a62332;color:white;padding:3px 8px;border-radius:12px"></span></button><div id="regInfo" hidden><p id="regInfoText"></p><button type="button" class="primary" style="width:100%;margin-bottom:12px" id="resizeTeam">Change Registration Format</button></div><div class="rosterAdd"><strong>Manual entry</strong><small>Use Registration Centre for walk-ins and payment tracking.</small></div><div class="row"><input id="num" type="hidden"><input id="name" placeholder="Driver / Team Name" aria-label="Driver or team name" autocomplete="name"><button id="add" type="button">Register driver</button></div><div id="rosterBar"><strong>Race list</strong><span id="rosterTotal"></span><input type="search" placeholder="Search name or race number" aria-label="Search race list" id="rosterFind"></div><p id="rosterEmpty"></p><div class="scroll"><table><thead><tr><th>Race #</th><th>Driver / Team</th><th>Action</th></tr></thead><tbody id="roster"></tbody></table></div>
+</div>/section>
+<section class="card" id="lateDriverRegistrationPanel"><div class="main-section-content"><h2 class="main-section-title">2. LATE DRIVER REGISTRATION</h2>
 <div id="bs28LatePanel">
  <p class="muted">Register a late arrival into an existing race group. Previous completed stages may require catch-up.</p>
  <div class="row"><div><label for="bs28LateName">Late driver name</label><input id="bs28LateName" type="text" name="bsara_late_driver_name" maxlength="60" placeholder="DRIVER NAME" autocomplete="new-password" autocorrect="off" autocapitalize="characters" spellcheck="false" data-form-type="other" data-lpignore="true"></div><div><label for="bs28LateGroup">Assign group</label><select id="bs28LateGroup"></select></div></div>
  <button type="button" data-v28-action="late">ADD LATE DRIVER</button>
-</div></details></section>
-<section class="card" id="penaltyPanel"><details data-main-section=""><summary>2. PENALTIES SETUP</summary><div class="flex"><span class="pill">All SS</span></div><p class="muted">Applies to all SS. Changes affect future taps only.</p><div id="pureTimeAttackDnfSettings" class="hidden" style="margin:10px 0;padding:10px;border:1px solid #425572;border-radius:10px;background:#101a2b"><label for="dnfUnclearedGateMinutes">Unfinished gate penalty (minutes per uncleared gate)</label><input id="dnfUnclearedGateMinutes" data-admin-control type="number" min="0" max="999" step="0.01" value="8"><small style="display:block;margin-top:5px">Global setting for all Special Stages. Applied only to DNF results in Pure Time Attack.</small></div><h3 style="font-size:15px;margin:14px 0 8px">SHARED PENALTY TYPES</h3><div class="row"><div><label>Penalty type name</label><input id="penaltyName" data-admin-control="" placeholder="e.g. Gate violation"></div><div><label>Point deduction per tap</label><input id="penaltyPoints" data-admin-control="" type="number" step="1" min="0" max="9999" value="5" inputmode="numeric"></div><button id="addPenaltyType" class="primary" data-admin-control="">+ Add penalty type</button><button id="applyFinalPenaltyPreset" type="button" data-admin-control="">Apply Format Preset</button></div><div class="scroll"><table><thead><tr><th>Penalty type</th><th>Points deducted each</th><th>Actions</th></tr></thead><tbody id="penaltyRulesBody"></tbody></table></div></details></section>
-<section class="card" id="stageGateSetup"><details data-main-section=""><summary>3. STAGE SETUP</summary><p class="muted stage-setup-note">Only unused stages can be removed.</p><div id="stageSetupRows" class="stage-setup-rows"></div><div class="stage-setup-actions"><button id="addStage" class="primary">+ Add SS</button><button id="removeStage" class="warn" aria-describedby="removeStageReason">− Remove last SS</button><button id="saveStageSetupAll" class="start" data-admin-control="">Save Changes</button></div><p id="removeStageReason" class="muted" role="status" aria-live="polite"></p></details></section>
+</div></div>/section>
+<section class="card" id="penaltyPanel"><div class="main-section-content"><h2 class="main-section-title">2. PENALTIES SETUP</h2><div class="flex"><span class="pill">All SS</span></div><p class="muted">Applies to all SS. Changes affect future taps only.</p><div id="pureTimeAttackDnfSettings" class="hidden" style="margin:10px 0;padding:10px;border:1px solid #425572;border-radius:10px;background:#101a2b"><label for="dnfUnclearedGateMinutes">Unfinished gate penalty (minutes per uncleared gate)</label><input id="dnfUnclearedGateMinutes" data-admin-control type="number" min="0" max="999" step="0.01" value="8"><small style="display:block;margin-top:5px">Global setting for all Special Stages. Applied only to DNF results in Pure Time Attack.</small></div><h3 style="font-size:15px;margin:14px 0 8px">SHARED PENALTY TYPES</h3><div class="row"><div><label>Penalty type name</label><input id="penaltyName" data-admin-control="" placeholder="e.g. Gate violation"></div><div><label>Point deduction per tap</label><input id="penaltyPoints" data-admin-control="" type="number" step="1" min="0" max="9999" value="5" inputmode="numeric"></div><button id="addPenaltyType" class="primary" data-admin-control="">+ Add penalty type</button><button id="applyFinalPenaltyPreset" type="button" data-admin-control="">Apply Format Preset</button></div><div class="scroll"><table><thead><tr><th>Penalty type</th><th>Points deducted each</th><th>Actions</th></tr></thead><tbody id="penaltyRulesBody"></tbody></table></div></div>/section>
+<section class="card" id="stageGateSetup"><div class="main-section-content"><h2 class="main-section-title">3. STAGE SETUP</h2><p class="muted stage-setup-note">Only unused stages can be removed.</p><div id="stageSetupRows" class="stage-setup-rows"></div><div class="stage-setup-actions"><button id="addStage" class="primary">+ Add SS</button><button id="removeStage" class="warn" aria-describedby="removeStageReason">− Remove last SS</button><button id="saveStageSetupAll" class="start" data-admin-control="">Save Changes</button></div><p id="removeStageReason" class="muted" role="status" aria-live="polite"></p></div>/section>
 <section class="card bs28-section" id="bs28Panel" aria-label="Group rotation control">
-  <details data-main-section="" id="bs28Details">
-    <summary>4. GROUP ROTATION &amp; STAGE STATUS <span class="bs28-summary-state" id="bs28SummaryState">NOT CONFIGURED</span></summary>
+  <div class="main-section-content">
+    <h2 class="main-section-title">4. GROUP ROTATION &amp; STAGE STATUS <span class="bs28-summary-state" id="bs28SummaryState">NOT CONFIGURED</span></h2>
   
   <div class="bs28-coordinator" id="bs28Coordinator" role="status">Coordinator awaits connection</div>
   
@@ -591,9 +590,8 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
   <h3>LIVE GROUPS &amp; ROTATION</h3>
   <div id="bs28LiveGroups" class="bs28-card-grid">No group rotation configured.</div>
   <button type="button" data-v28-action="pulse">CHECK ROTATION</button>
-  </details>
-</section>
-<section class="card" id="mainLeaderboardPanel"><details data-main-section=""><summary>5. LEADERBOARD</summary><div class="event-link-row" style="margin:12px 0"><strong>RESULTS LINK</strong><div class="results-link-stack"><div id="resultsQuickActions" class="event-link-actions"><a id="publicResultsLink" href="results.html?event=bs28-test" target="_blank" rel="noopener">Go to Results ↗</a><button type="button" id="copyResultsLink">Copy Results Link</button></div><div class="results-access-controls"><span id="resultsAccessStatus" class="muted" role="status" aria-live="polite">ACCESS UNVERIFIED</span><div id="resultsSharePanel"><button type="button" id="closeResultsLink">Hide Race Results</button></div><button type="button" id="showResultsLink" style="display:none">Show Race Results</button></div></div><div id="quickLinkFeedback" role="status" aria-live="polite"></div></div>
+  </div></section>
+<section class="card" id="mainLeaderboardPanel"><div class="main-section-content"><h2 class="main-section-title">5. LEADERBOARD</h2><div class="event-link-row" style="margin:12px 0"><strong>RESULTS LINK</strong><div class="results-link-stack"><div id="resultsQuickActions" class="event-link-actions"><a id="publicResultsLink" href="results.html?event=bs28-test" target="_blank" rel="noopener">Go to Results ↗</a><button type="button" id="copyResultsLink">Copy Results Link</button></div><div class="results-access-controls"><span id="resultsAccessStatus" class="muted" role="status" aria-live="polite">ACCESS UNVERIFIED</span><div id="resultsSharePanel"><button type="button" id="closeResultsLink">Hide Race Results</button></div><button type="button" id="showResultsLink" style="display:none">Show Race Results</button></div></div><div id="quickLinkFeedback" role="status" aria-live="polite"></div></div>
 <details id="pubPanel" style="background:#101e30;border:1px solid #40566e;border-radius:12px;padding:14px;margin:12px 0">
 <summary style="color:#ffd16b">Offline Results Publisher · Plan C / D</summary>
 <p><strong id="pubCurrent"></strong> · <a style="color:#8ccaff" id="pubLink" target="_blank" rel="noopener">Open Results ↗</a></p>
@@ -604,14 +602,14 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
 <div class="flex" style="flex-wrap:wrap;margin:12px 0"><label>Day <input type="number" id="pubDay" min="1" max="99" value="1" style="width:74px"></label>
 <button type="button" id="pubProvisional" disabled>Publish Provisional</button><button type="button" id="pubFinal" class="primary" disabled>Publish Final</button></div>
 <div class="flex" style="flex-wrap:wrap"><button type="button" id="pubRestore" disabled>Restore Previous</button><button type="button" id="pubLive" disabled>Return to Live A/B</button></div>
-</details><div class="flex"><span class="pill" id="count"></span></div><div class="scroll"><table><thead><tr><th>Rank</th><th>Driver</th><th id="stageHeaders" colspan="1">Stages</th><th>Total</th><th>Status</th></tr></thead><tbody id="board"></tbody></table></div><div id="raceProgress" class="muted" style="margin-top:10px;font-weight:600"></div></details></section>
-<section id="eventRecoveryPanel" class="card"><details data-main-section=""><summary>6. CORRECTIONS</summary><p>Race Director · Changes require a reason. Offline requests wait for verification. Only approved scores go live.</p>
+</details><div class="flex"><span class="pill" id="count"></span></div><div class="scroll"><table><thead><tr><th>Rank</th><th>Driver</th><th id="stageHeaders" colspan="1">Stages</th><th>Total</th><th>Status</th></tr></thead><tbody id="board"></tbody></table></div><div id="raceProgress" class="muted" style="margin-top:10px;font-weight:600"></div></div>/section>
+<section id="eventRecoveryPanel" class="card"><div class="main-section-content"><h2 class="main-section-title">6. CORRECTIONS</h2><p>Race Director · Changes require a reason. Offline requests wait for verification. Only approved scores go live.</p>
 <details><summary>Review marshal conflict</summary><p>Choose the marshal emergency JSON for this event. Compare official and incoming scores before deciding.</p><input type=file accept=".json" onchange="backup45(this)"><div id=reviewRows45></div></details>
-<details ontoggle="if(this.open)history45()"><summary>Main decision history · this device</summary><div id=decisions45></div></details><p class="muted">To change only the finish time, enter HH:MM:SS, HHMMSS or HH:MM:SS.mmm and tap Save Correction. Leave penalties unchanged. Enter 0 to remove a penalty count.</p><div class="row"><div><label for="correctionDriver">Driver to correct</label><select id="correctionDriver"></select></div><div><label for="correctionStage">Special Stage</label><select id="correctionStage"></select></div></div><div class="correction-compare-grid"><div class="correction-snapshot"><div class="correction-snapshot-title">Saved Result</div><div id="correctionBefore" class="correction-snapshot-body" aria-live="polite">Select a driver and SS.</div></div><div class="correction-snapshot after"><div class="correction-snapshot-title" id="correctionAfterTitle">Preview</div><div id="correctionAfter" class="correction-snapshot-body" aria-live="polite">Select a driver and SS.</div></div></div><div class="row"><div><label for="editStatus">New status (blank = keep current)</label><select id="editStatus" aria-label="Correction status"><option value="" selected>Keep current status</option><option value="finish">Finish</option><option value="dnf">DNF</option><option value="dns">DNS</option></select></div><div><label for="editTime">Finish time (HH:MM:SS)</label><input id="editTime" type="text" placeholder="HH:MM:SS" inputmode="text" autocomplete="off" aria-describedby="editTimeHelp"><small id="editTimeHelp">Enter 6 digits. 011500 = 01:15:00 (1 hour 15 minutes). Leave blank to keep the saved time.</small></div><div id="correctionGateCountField"><label for="editGatesCleared">Gates cleared (DNF)</label><input id="editGatesCleared" type="number" min="0" step="1" inputmode="numeric" placeholder="Blank = keep current" disabled></div></div><div class="penalty-quick-wrap correction-penalty-section"><div class="flex"><strong>Penalty Counts</strong><span class="pill" id="correctionPenaltyTapTotal">0 taps</span></div><div id="correctionPenaltyDriverLabel" class="muted penalty-note">Select a driver and SS above.</div><p class="muted">Preview changes, then save the correction.</p><div id="correctionPenaltyCounters" class="correction-penalty-list"><div class="muted">Select a driver and SS.</div></div><div id="correctionPenaltySummary" class="ok correction-penalty-summary">Total taps: 0 • Deduction: 0 pts</div></div><div id="correctionInfo" class="muted" aria-live="polite" style="margin-top:8px"></div><div class="correction-save-row"><button id="correct" class="primary">Save Correction</button></div></details></section>
-<section class="card" id="marshalStageManagement"><details data-main-section=""><summary>7. MARSHAL MANAGEMENT</summary><div class="event-link-row" style="margin:12px 0"><strong>MARSHAL LINK</strong><div id="marshalQuickActions" class="event-link-actions"><a id="marshalLink" href="marshal.html?event=bs28-test&marshal=1" target="_blank" rel="noopener">Go to Marshal ↗</a><button type="button" id="copyMarshalLink" class="copy-link-button">Copy Marshal Link</button></div></div><div class="marshal-access-controls"><div id="marshalAccessStatus" class="sync-health offline" role="status" aria-live="polite">OFFLINE · ACCESS UNVERIFIED</div><div id="finishNote" role="status"></div><button type="button" class="copy-link-button" id="finishEvent" disabled>Finish event · Close Marshal in 24h</button><div class="row" id="marshalAccessActions"><button type="button" id="showMarshalLink" class="copy-link-button">Open Marshal Access</button><div class="marshal-access-close" id="marshalSharePanel"><button type="button" id="closeMarshalLink" class="copy-link-button marshal-link-close" aria-label="Close marshal access">Close Marshal Access</button></div></div></div><div class="row"><div><label for="marshalLockStage">Stage lock to reset</label><select id="marshalLockStage"></select></div><button type="button" id="resetMarshalStageLock" class="warn">Reset SS Lock</button></div><div id="marshalLockAdminStatus" class="muted" role="status" aria-live="polite">Select a stage. The single-stage reset releases only that SS lock.</div><div id="emergencyAdminResetPanel" style="margin:14px 0 10px;padding:14px;border:2px solid #a83242;border-radius:13px;background:linear-gradient(160deg,#32151e,#1d121a)"><h3 style="margin:0 0 6px;color:#ffd9df">EMERGENCY RESET</h3><p class="muted" style="font-size:12px;line-height:1.5;margin:0 0 10px">Stop all racing first. Releases timer/session locks, revokes marshal links and discards unsaved timer runs. Unfinished groups keep their SS and driver queue. Saved results remain. Recover queued phone results before resetting; share the new marshal link afterward.</p><button type="button" id="emergencyAdminResetAllLocks" class="stop" style="width:100%;min-height:52px;font-weight:950">⚠ Reset All Locks</button><div id="emergencyAdminResetStatus" class="muted" role="status" aria-live="polite" style="font-size:12px;line-height:1.5;margin-top:9px">Requires the authorised organiser account and an active Firebase connection. A new marshal link is generated after reset.</div></div></details></section>
+<details ontoggle="if(this.open)history45()"><summary>Main decision history · this device</summary><div id=decisions45></div></details><p class="muted">To change only the finish time, enter HH:MM:SS, HHMMSS or HH:MM:SS.mmm and tap Save Correction. Leave penalties unchanged. Enter 0 to remove a penalty count.</p><div class="row"><div><label for="correctionDriver">Driver to correct</label><select id="correctionDriver"></select></div><div><label for="correctionStage">Special Stage</label><select id="correctionStage"></select></div></div><div class="correction-compare-grid"><div class="correction-snapshot"><div class="correction-snapshot-title">Saved Result</div><div id="correctionBefore" class="correction-snapshot-body" aria-live="polite">Select a driver and SS.</div></div><div class="correction-snapshot after"><div class="correction-snapshot-title" id="correctionAfterTitle">Preview</div><div id="correctionAfter" class="correction-snapshot-body" aria-live="polite">Select a driver and SS.</div></div></div><div class="row"><div><label for="editStatus">New status (blank = keep current)</label><select id="editStatus" aria-label="Correction status"><option value="" selected>Keep current status</option><option value="finish">Finish</option><option value="dnf">DNF</option><option value="dns">DNS</option></select></div><div><label for="editTime">Finish time (HH:MM:SS)</label><input id="editTime" type="text" placeholder="HH:MM:SS" inputmode="text" autocomplete="off" aria-describedby="editTimeHelp"><small id="editTimeHelp">Enter 6 digits. 011500 = 01:15:00 (1 hour 15 minutes). Leave blank to keep the saved time.</small></div><div id="correctionGateCountField"><label for="editGatesCleared">Gates cleared (DNF)</label><input id="editGatesCleared" type="number" min="0" step="1" inputmode="numeric" placeholder="Blank = keep current" disabled></div></div><div class="penalty-quick-wrap correction-penalty-section"><div class="flex"><strong>Penalty Counts</strong><span class="pill" id="correctionPenaltyTapTotal">0 taps</span></div><div id="correctionPenaltyDriverLabel" class="muted penalty-note">Select a driver and SS above.</div><p class="muted">Preview changes, then save the correction.</p><div id="correctionPenaltyCounters" class="correction-penalty-list"><div class="muted">Select a driver and SS.</div></div><div id="correctionPenaltySummary" class="ok correction-penalty-summary">Total taps: 0 • Deduction: 0 pts</div></div><div id="correctionInfo" class="muted" aria-live="polite" style="margin-top:8px"></div><div class="correction-save-row"><button id="correct" class="primary">Save Correction</button></div></div>/section>
+<section class="card" id="marshalStageManagement"><div class="main-section-content"><h2 class="main-section-title">7. MARSHAL MANAGEMENT</h2><div class="event-link-row" style="margin:12px 0"><strong>MARSHAL LINK</strong><div id="marshalQuickActions" class="event-link-actions"><a id="marshalLink" href="marshal.html?event=bs28-test&marshal=1" target="_blank" rel="noopener">Go to Marshal ↗</a><button type="button" id="copyMarshalLink" class="copy-link-button">Copy Marshal Link</button></div></div><div class="marshal-access-controls"><div id="marshalAccessStatus" class="sync-health offline" role="status" aria-live="polite">OFFLINE · ACCESS UNVERIFIED</div><div id="finishNote" role="status"></div><button type="button" class="copy-link-button" id="finishEvent" disabled>Finish event · Close Marshal in 24h</button><div class="row" id="marshalAccessActions"><button type="button" id="showMarshalLink" class="copy-link-button">Open Marshal Access</button><div class="marshal-access-close" id="marshalSharePanel"><button type="button" id="closeMarshalLink" class="copy-link-button marshal-link-close" aria-label="Close marshal access">Close Marshal Access</button></div></div></div><div class="row"><div><label for="marshalLockStage">Stage lock to reset</label><select id="marshalLockStage"></select></div><button type="button" id="resetMarshalStageLock" class="warn">Reset SS Lock</button></div><div id="marshalLockAdminStatus" class="muted" role="status" aria-live="polite">Select a stage. The single-stage reset releases only that SS lock.</div><div id="emergencyAdminResetPanel" style="margin:14px 0 10px;padding:14px;border:2px solid #a83242;border-radius:13px;background:linear-gradient(160deg,#32151e,#1d121a)"><h3 style="margin:0 0 6px;color:#ffd9df">EMERGENCY RESET</h3><p class="muted" style="font-size:12px;line-height:1.5;margin:0 0 10px">Stop all racing first. Releases timer/session locks, revokes marshal links and discards unsaved timer runs. Unfinished groups keep their SS and driver queue. Saved results remain. Recover queued phone results before resetting; share the new marshal link afterward.</p><button type="button" id="emergencyAdminResetAllLocks" class="stop" style="width:100%;min-height:52px;font-weight:950">⚠ Reset All Locks</button><div id="emergencyAdminResetStatus" class="muted" role="status" aria-live="polite" style="font-size:12px;line-height:1.5;margin-top:9px">Requires the authorised organiser account and an active Firebase connection. A new marshal link is generated after reset.</div></div></div>/section>
 <section class="card" id="eventSettingsPanel">
-  <details data-main-section="">
-    <summary>8. EVENT CONNECTION</summary>
+  <div class="main-section-content">
+    <h2 class="main-section-title">8. EVENT CONNECTION</h2>
     <p class="muted event-settings-note">Use the same Event ID on all devices.</p>
     <div class="event-settings-fields">
       <div><label for="eventId">Event ID</label><input id="eventId" value="bs28-test" maxlength="80" placeholder="e.g. bs28-test" autocapitalize="off" spellcheck="false" autocomplete="off"></div>
@@ -623,11 +621,10 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
     <div class="muted event-settings-help">Private devices only. This remembers Main and Registration Centre for this event. Use Disconnect to sign out and forget access.</div>
     
     <div id="syncMsg" class="muted" role="status" aria-live="polite"></div>
-  </details>
-</section>
+  </div></section>
 <section class="card" id="eventUtilitiesPanel">
-  <details data-main-section="">
-    <summary>9. EVENT UTILITIES &amp; RECOVERY</summary>
+  <div class="main-section-content">
+    <h2 class="main-section-title">9. EVENT UTILITIES &amp; RECOVERY</h2>
     
     <div id="localDataManagement" style="margin:12px 0;padding:13px;border:1px solid #6b4d4d;border-radius:12px;background:#201722">
       <h3 style="margin:0 0 6px">LOCAL DATA MANAGEMENT</h3>
@@ -700,11 +697,10 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
       <small class="muted">Do not clear an unfinished run until the marshal confirms it has ended.</small>
     </div>
     
-  <details name="utilities-subsections" id="eventBackupsPanel"><summary>9.1 BACKUPS &amp; IMPORT / EXPORT</summary><div class="row"><button id="export">Export JSON backup</button><button id="snapshotDownload">Download latest safety backup</button><button id="historyDownload">Export correction history</button><span id="safetyStatus" class="muted" role="status"></span><button id="csv">Export CSV leaderboard</button><label>Import JSON backup<input type="file" id="import" accept=".json,application/json"></label></div></details><details name="utilities-subsections" id="marshalRecoveryPanel"><summary>9.2 RECOVERY INBOX</summary><p class="muted">Review queued phone results before approving recovery.</p><div class="row"><button id="loadMarshalRecovery" type="button" class="primary">Load Recovery Results</button><span id="marshalRecoveryStatus" class="muted" role="status" aria-live="polite">Sign in to Firebase first.</span></div><div id="marshalRecoveryList" aria-live="polite" style="display:grid;gap:10px;margin-top:12px"></div></details><details name="utilities-subsections" class="event-advanced-details"><summary>9.3 ORGANISER DIAGNOSTICS</summary><button type="button" id="copyOrganiserUid">Copy signed-in organiser UID</button></details></details>
-</section>
+  <details name="utilities-subsections" id="eventBackupsPanel"><summary>9.1 BACKUPS &amp; IMPORT / EXPORT</summary><div class="row"><button id="export">Export JSON backup</button><button id="snapshotDownload">Download latest safety backup</button><button id="historyDownload">Export correction history</button><span id="safetyStatus" class="muted" role="status"></span><button id="csv">Export CSV leaderboard</button><label>Import JSON backup<input type="file" id="import" accept=".json,application/json"></label></div></details><details name="utilities-subsections" id="marshalRecoveryPanel"><summary>9.2 RECOVERY INBOX</summary><p class="muted">Review queued phone results before approving recovery.</p><div class="row"><button id="loadMarshalRecovery" type="button" class="primary">Load Recovery Results</button><span id="marshalRecoveryStatus" class="muted" role="status" aria-live="polite">Sign in to Firebase first.</span></div><div id="marshalRecoveryList" aria-live="polite" style="display:grid;gap:10px;margin-top:12px"></div></details><details name="utilities-subsections" class="event-advanced-details"><summary>9.3 ORGANISER DIAGNOSTICS</summary><button type="button" id="copyOrganiserUid">Copy signed-in organiser UID</button></details></div></section>
 <section class="card" id="luckyDrawPanel" aria-label="Lucky draw control">
-  <details data-main-section="">
-    <summary>10. LUCKY DRAW</summary>
+  <div class="main-section-content">
+    <h2 class="main-section-title">10. LUCKY DRAW</h2>
     <p class="ld-intro">End-of-event prize draw. Loads the current Event ID's driver roster, including late registrations. Lucky Draw is separate from race results, marshal sessions and stage draws.</p>
     <div id="ldConnectionStatus" class="sync-health offline" role="status" aria-live="polite">Connect to Firebase as the Main Control organiser to save lucky draw winners.</div>
     <div class="ld-box">
@@ -738,8 +734,7 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
       <div class="ld-toolbar"><button type="button" id="ldUndo" class="warn">↶ UNDO LAST WINNER</button><button type="button" id="ldCopy">COPY FOR WHATSAPP</button><button type="button" id="ldCsv">EXPORT WINNERS CSV</button></div>
       <details class="ld-advanced"><summary>ADVANCED: RESET LUCKY DRAW ONLY</summary><p class="ld-dim">For a test draw or an accidental full draw. Downloads a Lucky Draw backup, then clears only the winner positions and records a reset action. Race results, registered drivers and stage data are NOT changed. Requires organiser password 654321 and a typed confirmation.</p><button type="button" id="ldReset">RESET LUCKY DRAW WINNERS</button></details>
     </div>
-  </details>
-</section>
+  </div></section>
 <div id="ldShowcaseOverlay" role="dialog" aria-modal="true" aria-labelledby="ldShowcaseHeading" hidden>
   <div id="ldConfetti" class="ld-confetti" aria-hidden="true"></div>
   <div id="ldShowcaseContent" class="ld-showcase ld-spin">
@@ -4175,16 +4170,15 @@ async function bs28Pulse(){
  }finally{bs28PulseBusy=false}
 }
 function bs28CaptureSetupView(target){
- const active=target||document.activeElement,detail=$('bs28Details'),scroll=[];
+ const active=target||document.activeElement,scroll=[];
  for(let node=active;node&&node!==document.body;node=node.parentElement){
   if(node.scrollHeight>node.clientHeight+4&&getComputedStyle(node).overflowY!=='visible')scroll.push({node,top:node.scrollTop,left:node.scrollLeft});
  }
- return {x:window.scrollX,y:window.scrollY,detailOpen:!!detail?.open,focusId:active?.id||'',focusClass:active?.classList?.contains('bs28-leader-select')?'leader':active?.classList?.contains('bs28-initial')?'initial':'',group:active?.dataset?.group||'',scroll};
+ return {x:window.scrollX,y:window.scrollY,focusId:active?.id||'',focusClass:active?.classList?.contains('bs28-leader-select')?'leader':active?.classList?.contains('bs28-initial')?'initial':'',group:active?.dataset?.group||'',scroll};
 }
 function bs28RestoreSetupView(view){
  if(!view)return;
  const restore=()=>{
-  const detail=$('bs28Details');if(detail&&view.detailOpen)detail.open=true;
   for(const item of view.scroll)if(item.node?.isConnected){item.node.scrollTop=item.top;item.node.scrollLeft=item.left}
   let focus=view.focusId?$(view.focusId):null;
   if(!focus&&view.focusClass==='leader')focus=[...document.querySelectorAll('.bs28-leader-select')].find(el=>el.dataset.group===view.group);
@@ -4250,8 +4244,8 @@ const bs28LatePanelEl=$('bs28LatePanel');if(bs28LatePanelEl){
 installRegistration();
 (function setupLuckyDraw(){
  'use strict';
- const panel=$('luckyDrawPanel'),detail=panel?.querySelector('details[data-main-section]');
- if(!panel||!detail)return;
+ const panel=$('luckyDrawPanel'),detail=panel;
+ if(!panel)return;
  const el=id=>document.getElementById(id);
  const slot=pos=>'P'+String(pos).padStart(3,'0');
  const bool=v=>v===true;
@@ -4352,7 +4346,6 @@ installRegistration();
   s.disabled=busy||!connected()||!empty.length;
  }
  function renderPanel(force=false){
-  if(!detail.open&&!force)return;
   if(viewedEventId!==activeEventId())el('ldPool').value='team';
   el('ldPoolBox').hidden=!teamEvent(data);el('ldPool').disabled=busy;
   el('ldAllowRepeat').disabled=teamEvent(data)||busy;
@@ -4467,7 +4460,6 @@ installRegistration();
   }
   lines.push('','By TEC-ARTS CRAWLER');return lines.join('\n');
  }
- detail.addEventListener('toggle',()=>{if(detail.open)renderPanel(true);});
  el('ldSearch').addEventListener('input',()=>{lastViewSignature='';renderPanel(true);});
  el('ldDrawPosition').addEventListener('change',()=>{manualDrawPosition=true;});
  for(const id of ['ldIncludeLate','ldAllowRepeat','ldPositionCount']){
@@ -4640,7 +4632,7 @@ installRegistration();
  el('ldReset').onclick=resetWinners;
  // The Main Control event listener replaces its local event snapshot as Firebase changes.
  // Refresh only while Section 10 is open. No timers, stage locks or marshal code is touched.
- setInterval(()=>{if(detail.open)renderPanel(false);},1000);
+ setInterval(()=>{renderPanel(false);},1000);
  renderPanel(true);
 })();
 
@@ -4899,53 +4891,15 @@ function reset(){el('nwChannel').value='Manual';setRegistration();el('nwGate').v
   style.textContent='input[type="text"],input[type="search"],textarea{ text-transform:uppercase; } input#eventId,input#manualTime,input#editTime{ text-transform:none; }';
   document.head.appendChild(style);
 })();
-</script><script id="main-section-accordion">
+</script><script id="internal-advanced-accordions">
 (function(){
  'use strict';
- const sections=Array.from(document.querySelectorAll('details[data-main-section]'));
- const nav=document.getElementById('mainSectionShortcuts');
- const menu=document.getElementById('mainSectionShortcutsMenu');
- function closeChildren(detail){detail.querySelectorAll('details[open]').forEach(child=>{child.open=false;});}
- function collapseAll(){sections.forEach(detail=>{detail.open=false;closeChildren(detail);});if(menu)menu.open=false;}
- function openSection(detail){sections.forEach(other=>{if(other!==detail){other.open=false;closeChildren(other);}});detail.open=true;}
- function keepSummaryInPlace(summary,previousTop){
-  requestAnimationFrame(()=>{
-   const currentTop=summary.getBoundingClientRect().top;
-   const shift=currentTop-previousTop;
-   if(Math.abs(shift)>1)window.scrollBy(0,shift);
-  });
- }
- collapseAll();
- // Main sections are exclusive through this script, not the browser's details[name] grouping.
- // Keep the tapped heading at the same screen position when the previously open section closes.
- sections.forEach(detail=>{
-  const summary=detail.querySelector('summary');
-  if(!summary)return;
-  summary.addEventListener('click',event=>{
-   event.preventDefault();
-   const previousTop=summary.getBoundingClientRect().top;
-   if(detail.open){detail.open=false;closeChildren(detail);}
-   else openSection(detail);
-   keepSummaryInPlace(summary,previousTop);
-  });
- });
  document.querySelectorAll('details[name="utilities-subsections"]').forEach(detail=>{
   detail.addEventListener('toggle',()=>{
    if(!detail.open)return;
    document.querySelectorAll('details[name="utilities-subsections"]').forEach(other=>{if(other!==detail)other.open=false;});
   });
  });
- if(nav)nav.addEventListener('click',event=>{
-  const link=event.target.closest('a[href^="#"]');
-  if(!link||!nav.contains(link))return;
-  const target=document.getElementById(link.hash.slice(1));
-  const detail=target?.querySelector('details[data-main-section]');
-  if(!detail)return;
-  event.preventDefault();openSection(detail);if(menu)menu.open=false;
-  requestAnimationFrame(()=>{target.scrollIntoView({behavior:'instant',block:'start'});detail.querySelector('summary').focus({preventScroll:true});});
- });
- window.addEventListener('pageshow',event=>{if(event.persisted)collapseAll();});
-
 })();
 </script>
 <script>
