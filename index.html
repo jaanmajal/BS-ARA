@@ -4988,7 +4988,15 @@ function reset(){el('nwChannel').value='Manual';setRegistration();el('nwGate').v
 #eventManager .emDanger{color:#ffadad;border-color:#a55151}
 #eventManager[aria-busy=true] button{opacity:.55;pointer-events:none}
 </style>
-<script src="mobile/event-manager.js?v=3"></script>
+<script src="mobile/event-manager.js?v=4" onerror="(()=>{const n=document.getElementById('eventNotice');if(n)n.textContent='Event Manager file could not be downloaded. Check GitHub Pages deployment and mobile/event-manager.js path.'})()"></script>
+<script>
+(()=>{const b=document.getElementById('eventBrowse'),n=document.getElementById('eventNotice');if(!b||!n)return;
+ b.addEventListener('click',()=>{const state=window.BSARA_EVENT_MANAGER_READY;if(state!=='v4'){n.textContent='Button tap detected. Event Manager script state: '+(state||'not loaded')+'. Check the file request and browser JavaScript error.';return}
+ if(!n.textContent)n.textContent='Button tap received. Checking organiser connection…';
+ },true);
+ window.addEventListener('error',e=>{if(n&&e.filename&&e.filename.includes('event-manager.js'))n.textContent='Event Manager JavaScript error: '+e.message+' (line '+e.lineno+').'});
+})();
+</script></body></html>
 <script>
 (()=>{const b=document.getElementById('eventBrowse'),n=document.getElementById('eventNotice');if(!b||!n)return;
  b.addEventListener('click',()=>{if(window.BSARA_EVENT_MANAGER_READY!=='v3'){n.textContent='Button tap detected, but the Event Manager script did not finish loading. Reload this page and check the GitHub Pages deployment.';return}
