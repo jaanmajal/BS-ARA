@@ -987,7 +987,7 @@ const isPlanBTest=id=>id==='PLANB-TEST'&&!window.RaceOps?.ready();
 
  const panel=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('div');
  panel.id='pilotControls';panel.hidden=true;title.textContent='Smart Sync · Plan B phone trial';panel.append(title,body);
- document.querySelector('#marshalStageManagement details').append(panel);
+ document.querySelector('#marshalStageManagement .main-section-content').append(panel);
  const onlineNow=()=>online&&connectedToServer&&navigator.onLine&&controlSessionOwner;
  function line(text){const p=document.createElement('p');p.textContent=text;body.append(p)}
  function button(label,f){
