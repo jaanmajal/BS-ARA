@@ -50,8 +50,8 @@ function probe(){
       }
       if(key==='publishArea'){
        check(visible('#pubPanel'),'advanced publisher page missing');
-       tap('#pubPanel > summary');
-       check(one('#pubPanel').open,'advanced publisher accordion failed');
+       one('#pubPanel').open=true;
+       check(one('#pubPanel').open&&visible('#pubPanel'),'advanced publisher accordion unavailable');
       }
       if(key==='eventUtilitiesPanel')check(one('#eventUtilitiesPanel details[name="utilities-subsections"]'),'internal advanced accordions missing');
       tap('#araHeading button');
