@@ -1,0 +1,26 @@
+name: Registration key reconnect
+on:
+  push:
+    branches: [fix/registration-key-reconnect]
+  pull_request:
+    branches: [main]
+    paths:
+      - index.html
+      - v30/device.js
+      - v30/ui.js
+      - tests/registration-key-reconnect.cjs
+      - .github/workflows/registration-key-reconnect.yml
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify remembered Registration key survives reconnect
+        run: node tests/registration-key-reconnect.cjs
+      - name: Check Registration scripts syntax
+        run: |
+          node --check v30/device.js
+          node --check v30/ui.js
