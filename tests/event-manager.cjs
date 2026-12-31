@@ -2,6 +2,8 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 const uid='cs3Papt9wmcoTCD92Vggf0xcvX02',main=fs.readFileSync('index.html','utf8')
 const script=fs.readFileSync('mobile/event-manager.js','utf8')
+assert.match(main,/Object\\.defineProperties\\(window,/,'Main exposes a bridge to the separately loaded Event Manager');
+for(const name of ['auth','online','dbRef','app','MainDevice','authenticateOrganiser','loadedLocalEventId','activeEventId'])assert.match(main,new RegExp(name+':\\\\{configurable:true,get:'),'bridge exposes '+name);
 const nodes={},mem={},saved=[],db={},race={eventName:'Sample',drivers:{a:{}},cutoffs:[1000],scoringFormat:'modified_bs'};
 function node(){return {value:'',children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]},setAttribute(){},removeAttribute(){}}}
 function ref(path){let start='';
