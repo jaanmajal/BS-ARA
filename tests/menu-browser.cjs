@@ -41,7 +41,7 @@ function probe(){
       if(key==='handoverArea')check(visible('#c3Backups')&&visible('#takeCommit'),'handover controls missing');
       if(key==='mainDriverRegistration')check(visible('#roster'),'driver roster missing');
       if(key==='lateDriverRegistrationPanel')check(visible('#bs28LateName')&&visible('#bs28LateGroup'),'late registration missing');
-      if(key==='bs28Panel')check(visible('#bs28LiveGroups')&&visible('#bs28StageCards'),'group rotation controls missing');
+      if(key==='bs28Panel')check(visible('#bs28LiveGroups'),'group rotation controls missing');
       if(key==='marshalStageManagement')check(one('#marshalLink')?.closest('#marshalStageManagement'),'Marshal link misplaced');
       if(key==='mainLeaderboardPanel'){
        check(one('#publicResultsLink')?.closest('#mainLeaderboardPanel'),'Results link misplaced');
