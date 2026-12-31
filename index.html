@@ -4231,13 +4231,11 @@ const bs28PanelEl=$('bs28Panel');if(bs28PanelEl){
   }finally{bs28RestoreSetupView(view)}
  });
 }
-const bs28HomeCatchupEl=$('bs28HomeCatchup');if(bs28HomeCatchupEl){
- bs28HomeCatchupEl.addEventListener('click',async e=>{
-  const target=e.target.closest('[data-v28-action="catchup"]');if(!target)return;
-  try{await bs28ScheduleCatchup(target.dataset.driver,target.dataset.stage)}
-  catch(err){bs28Show('Catch-up scheduling failed: '+err.message,true)}
- });
-}
+document.addEventListener('click',async e=>{
+ const target=e.target.closest?.('#bs28HomeCatchup [data-v28-action="catchup"]');if(!target)return;
+ try{await bs28ScheduleCatchup(target.dataset.driver,target.dataset.stage)}
+ catch(err){bs28Show('Catch-up scheduling failed: '+err.message,true)}
+});
 const bs28LatePanelEl=$('bs28LatePanel');if(bs28LatePanelEl){
  bs28LatePanelEl.addEventListener('click',async e=>{
   const target=e.target.closest('[data-v28-action]');if(!target)return;
