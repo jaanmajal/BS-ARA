@@ -42,7 +42,7 @@ if(!marshal){
    ['eventRecoveryPanel','Corrections','Review results and conflicts'],
    ['publishArea','Publish results','Import results from the laptop'],
    ['a4Reports','Reports','Printable lists and results'],
-   ['eventQuickLinks','Display & links','Share Marshal and public results links']],
+   ],
   Control:[
    ['eventSettingsPanel','Event connection','Event ID and connection settings'],
    ['planArea','Race plan','Plan A online or Plan B smart sync'],
