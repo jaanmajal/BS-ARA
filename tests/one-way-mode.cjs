@@ -50,6 +50,8 @@ const ui=fs.readFileSync('mobile/race-operations.js','utf8');
 assert.match(ui,/Plan A · Locked/);
 assert.match(ui,/Plan B is permanent for this event/);
 assert.match(ui,/This change is permanent for this event and cannot be reversed/);
+assert.match(ui,/PLAN B2 · AUTONOMOUS/,'Marshal identifies autonomous Plan B2');
+assert.match(ui,/Main Control does not need to stay open/,'Marshal explains Main-independent operation');
 const main=fs.readFileSync('index.html','utf8');
 const marshal=fs.readFileSync('marshal.html','utf8');
 assert.match(main,/mobile\/spark-engine\.js\?v=director484/);
