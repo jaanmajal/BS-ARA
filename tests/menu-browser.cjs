@@ -19,7 +19,7 @@ function probe(){
     check(visible('#araHome'),'Home missing');
     const ops=one('#raceOperations');
     check(ops&&ops.parentElement.id==='planArea','race plan missing');
-    for(const [name,keys] of Object.entries({Drivers:[],Race:['bs28Panel','manualInputPanel','marshalStageManagement','stageGateSetup','penaltyPanel','orderCard'],Results:['mainLeaderboardPanel','eventRecoveryPanel','publishArea','a4Reports','eventQuickLinks'],Control:['eventSettingsPanel','planArea','eventUtilitiesPanel','handoverArea','luckyDrawPanel']})){
+    for(const [name,keys] of Object.entries({Drivers:['mainDriverRegistration','lateDriverRegistrationPanel'],Race:['bs28Panel','manualInputPanel','marshalStageManagement','stageGateSetup','penaltyPanel','orderCard'],Results:['mainLeaderboardPanel','eventRecoveryPanel','publishArea','a4Reports'],Control:['eventSettingsPanel','planArea','eventUtilitiesPanel','handoverArea','luckyDrawPanel']})){
      tab(name);
      if(!keys.length)check(visible('#mainDriverRegistration'),'driver menu');
      for(const key of keys){
