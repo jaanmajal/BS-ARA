@@ -1769,7 +1769,7 @@ function registrationUI(){
  overview.dataset.raceStages=String(data.cutoffs?.length||0);
  overview.dataset.raceUnit=teamEvent(data)?'Teams':'Drivers';
  const team=teamEvent(data),solo=data.registration?.mode==='solo';
- $('mainDriverRegistration').querySelector('summary').textContent=team?'1. TEAM REGISTRATION':'1. DRIVER REGISTRATION';
+ $('mainDriverRegistration').querySelector('.main-section-title').textContent=team?'1. TEAM REGISTRATION':'1. DRIVER REGISTRATION';
  $('name').placeholder=team?'Team name':solo?'Driver name':'Driver / Team Name';
  $('add').textContent=team?'Register team':'Register driver';
  $('regInfo').hidden=false;
