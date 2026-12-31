@@ -160,7 +160,11 @@ by('eventBrowse').onclick=()=>run(async()=>{
    throw Error('Signed in as '+who+', but this account is not authorised to list My Events. Use Sign out, then connect with the organiser account configured in Firebase Rules.');
   }
   if(online)throw Error('Main Control is connected, but its organiser session is unavailable. Use Sign out and reconnect, then try My Events again.');
-  if(!await MainDevice.ready)throw Error('Another Main Control tab is active. Close the other tab and reload this page before signing in.');
+  let ready;
+  try{
+   ready=await Promise.race([MainDevice.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('Main device check timed out. Close duplicate Main Control tabs and reload.')),7000))]);
+  }catch(e){throw e}
+  if(!ready)throw Error('Another Main Control tab is active, or this browser cannot obtain the Main device lock. Close duplicate Main Control tabs and reload.');
   mainBusy(true);
   try{
    await authenticateOrganiser({...builtInConfig},by('email').value.trim(),by('password').value);
@@ -180,5 +184,6 @@ function update(){
  if(!account&&last){by('eventLibrary').hidden=true;items=[];by('eventCards').replaceChildren();by('findEvent').value='';archive=false;status('')}
  if(tag!==last&&!busy&&!connectingMain){last=tag;if(account)run(refresh)}
 }
-setInterval(update,1200);update()
+setInterval(update,1200);update();
+window.BSARA_EVENT_MANAGER_READY='v3';
 })();
