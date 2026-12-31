@@ -47,6 +47,9 @@ function probe(){
        check(one('#publicResultsLink')?.closest('#mainLeaderboardPanel'),'Results link misplaced');
        check(one('#copyResultsLink')?.closest('#mainLeaderboardPanel'),'Copy Results missing');
        check(one('#pubPanel'),'advanced publisher missing');
+      }
+      if(key==='publishArea'){
+       check(visible('#pubPanel'),'advanced publisher page missing');
        tap('#pubPanel > summary');
        check(one('#pubPanel').open,'advanced publisher accordion failed');
       }
