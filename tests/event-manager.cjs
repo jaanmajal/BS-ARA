@@ -30,5 +30,12 @@ await assert.rejects(()=>t.erase('101'));await t.erase('102');assert(db['events/
 ctx.prompt=()=>'102';await t.erase('102');assert.equal(db['events/102'],null)
 db.deny=true;await t.refresh();assert.equal(nodes.eventCards.children.length,1)
 await t.open('103');assert.equal(mem.selected,'103');assert(ctx.location.target.endsWith('?event=103'))
+ctx.auth={currentUser:{uid:'wrong-user',email:'other@example.com'}};
+await nodes.eventBrowse.onclick();
+assert.match(nodes.eventNotice.textContent,/not authorised to list My Events/);
+ctx.auth={currentUser:{uid}};db.deny=false;
+await nodes.eventBrowse.onclick();
+assert.match(nodes.eventNotice.textContent,/My Events · Firebase/);
+console.log('PASS Event Manager click feedback, organiser identity and authenticated refresh');
 console.log('PASS event search, pagination, archive, typed delete, backup, offline guards and switching')
 })().catch(e=>{console.error(e);process.exitCode=1})

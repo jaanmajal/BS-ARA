@@ -140,23 +140,37 @@ async function refresh(){
  if(!authorised()||app?.database()!==db)return;
  items=rows;by('eventLibrary').hidden=false;renderList()
 }
-async function run(fn){
- if(busy||connectingMain)return;
+async function run(fn,label=''){
+ if(busy){status('Another Event Manager action is still running. Please wait.');return}
+ if(connectingMain){status('Main Control is still completing sign-in. Please try again shortly.');return}
  busy=true;panel.setAttribute('aria-busy','true');
- try{await fn()}catch(e){status(e.message)}finally{busy=false;panel.removeAttribute('aria-busy')}
+ const browse=label?by('eventBrowse'):null,previous=browse?.textContent;
+ if(browse){browse.disabled=true;browse.textContent=label;status('Connecting to Firebase and checking organiser access…')}
+ try{await fn()}catch(e){status(e?.message||'Event Manager could not complete the request.')}
+ finally{
+  busy=false;panel.removeAttribute('aria-busy');
+  if(browse){browse.disabled=false;browse.textContent=authorised()?'Refresh My Events':previous}
+ }
 }
 by('eventBrowse').onclick=()=>run(async()=>{
+ status('Checking the current Main Control organiser session…');
  if(!authorised()){
-  if(online||!await MainDevice.ready)throw Error('Check the active Main session.');
+  if(auth?.currentUser){
+   const who=auth.currentUser.email||auth.currentUser.uid;
+   throw Error('Signed in as '+who+', but this account is not authorised to list My Events. Use Sign out, then connect with the organiser account configured in Firebase Rules.');
+  }
+  if(online)throw Error('Main Control is connected, but its organiser session is unavailable. Use Sign out and reconnect, then try My Events again.');
+  if(!await MainDevice.ready)throw Error('Another Main Control tab is active. Close the other tab and reload this page before signing in.');
   mainBusy(true);
   try{
    await authenticateOrganiser({...builtInConfig},by('email').value.trim(),by('password').value);
    by('password').value='';
-   if(!authorised()){await auth.signOut();throw Error('Use the organiser account.')}
+   if(!authorised()){await auth.signOut();throw Error('The signed-in account is not the organiser authorised for My Events.')}
   }finally{mainBusy(false)}
  }
+ status('Organiser verified. Loading events from Firebase…');
  await refresh()
-});
+},'Loading My Events…');
 by('findEvent').oninput=renderList;
 by('eventArchive').onclick=()=>{archive=!archive;renderList()};
 by('eventCreate').onclick=()=>by('nwOpen').click();
