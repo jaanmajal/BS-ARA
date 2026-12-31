@@ -10884,7 +10884,7 @@ function statusCard(){
  const n=book.runs.filter(x=>!x.synced&&!x.conflict).length,c=book.runs.filter(x=>x.conflict).length
  $('baseStatus').style.color=c?'#ff8484':!connected?'#ffcc66':viaRemote?'#80caff':'#68efa4'
  $('baseStatus').innerHTML='<span>'+esc([book.marshal,book.group,book.v?'SS'+(book.s+1):''].filter(Boolean).join(' · '))+'</span>'+
- (connected?(viaRemote?'<b>● REMOTE CONNECTED</b>':'<b>● BASE CONNECTED</b>'+(remoteLink?(remoteReady?' · Remote ready':' · Remote unverified'):'')):'● OFFLINE')+(flight?' · SYNCING':'')+(n?' · '+n+' PENDING':'')+(c?' · <strong class=danger>'+c+' SYNC CONFLICT</strong>':'')
+ (connected?(viaRemote?'<b style="color:inherit">● REMOTE CONNECTED</b>':'<b style="color:inherit">● BASE CONNECTED</b>'+(remoteLink?(remoteReady?' · Remote ready':' · Remote unverified'):'')):'● OFFLINE')+(flight?' · SYNCING':'')+(n?' · '+n+' PENDING':'')+(c?' · <strong class=danger>'+c+' SYNC CONFLICT</strong>':'')
  showFlow()
 }
 function clockFace(){return '<div class=timerFace><small>RACE TIME</small><div id=clock>00:00:00</div></div>'}
@@ -11461,8 +11461,14 @@ function send452(){
 window.addEventListener('message',ev=>{
  if(!win452||ev.source!==win452||ev.origin!==origin452||!book?.park452||book.transferred452||localStorage.getItem(store)!==lastSaved)return
  const msg=ev.data,v=book.v
- if(msg?.kind==='ready452'&&msg.nonce===nonce452&&lockTransfer452()){
-  win452.postMessage({kind:'stage452',nonce:nonce452,payload:{id,phone:book.phone,v,park452:true,sent452:true,runs:book.runs.filter(r=>r.reservationId===v.token)}},origin452)
+ if(msg?.kind==='ready452'&&msg.nonce===nonce452){
+  const rows=book.runs.filter(r=>r.reservationId===v.token)
+  if(rows.length<v.drivers.length&&!msg.partialR5){
+   $('msg452').textContent='Laptop needs R5. Cancel before transfer, finish this SS here and sync the full group.'
+   return
+  }
+  if(!lockTransfer452())return
+  win452.postMessage({kind:'stage452',nonce:nonce452,payload:{id,phone:book.phone,v,park452:true,sent452:true,runs:rows}},origin452)
  }
  if(msg?.kind==='verified452'&&msg.token===v.token&&Array.isArray(msg.ids)){
   const rows=book.runs.filter(r=>r.reservationId===v.token)
