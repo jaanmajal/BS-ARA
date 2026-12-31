@@ -8,6 +8,7 @@ const read=f=>fs.readFileSync(path.join(local,f),'utf8');
 const code=laptop?read('race.html').replace('/*PHONE*/',()=>read('phone.js')):fs.readFileSync(path.join(__dirname,'../plan-c-marshal-451.html'),'utf8');
 const slice=(a,b)=>{const i=code.indexOf(a),j=code.indexOf(b,i+1);assert(i>=0&&j>i,a);return code.slice(i,j)+'\n'};
 const source=slice('function save(){try{',laptop?'async function holdVisit':'\nconst uid=')+
+ slice('function manualTimePanelC','function startRun(dns)')+
  slice('function phoneGateC','statusCard();if(r&&')+'}\n'+slice('function startRun(dns)','function tap(')+
  slice('function elapsed(r)','function dnf()')+slice('function finish()','\n}');
 const elements={driver:{value:'105'}},root={scrollTop:0},store=new Map();
