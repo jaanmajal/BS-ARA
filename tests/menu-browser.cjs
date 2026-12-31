@@ -17,23 +17,46 @@ function probe(){
   try{
    if(frame.dataset.role==='main'){
     check(visible('#araHome'),'Home missing');
+    check(!one('[data-main-section]'),'main accordion wrapper remains');
+    check(!one('#main-section-accordion'),'old accordion controller remains');
     const ops=one('#raceOperations');
     check(ops&&ops.parentElement.id==='planArea','race plan missing');
-    for(const [name,keys] of Object.entries({Drivers:[],Race:['bs28Panel','manualInputPanel','marshalStageManagement','stageGateSetup','penaltyPanel','orderCard'],Results:['mainLeaderboardPanel','eventRecoveryPanel','publishArea','a4Reports','eventQuickLinks'],Control:['eventSettingsPanel','planArea','eventUtilitiesPanel','handoverArea','luckyDrawPanel']})){
+    const menus={
+     Drivers:['mainDriverRegistration','lateDriverRegistrationPanel'],
+     Race:['bs28Panel','manualInputPanel','marshalStageManagement','stageGateSetup','penaltyPanel','orderCard'],
+     Results:['mainLeaderboardPanel','eventRecoveryPanel','publishArea','a4Reports'],
+     Control:['eventSettingsPanel','planArea','eventUtilitiesPanel','handoverArea','luckyDrawPanel']
+    };
+    for(const [name,keys] of Object.entries(menus)){
      tab(name);
-     if(!keys.length)check(visible('#mainDriverRegistration'),'driver menu');
      for(const key of keys){
       const button=one('[data-panel="'+key+'"]');
       check(button?.offsetWidth>=Math.min(285,frame.clientWidth-60),key+' narrow menu');
       tap('[data-panel="'+key+'"]');
-      check(visible('#'+key),key+' hidden or collapsed');
-      check(one('#raceOperations')===ops,'moved controls');
-      if(key==='handoverArea')check(visible('#c3Backups')&&visible('#takeCommit'),'transfer missing');
-      if(key==='planArea')check(visible('#raceOperations [data-mode=A]')&&visible('#raceOperations [data-mode=B]'),'plan buttons');
+      check(visible('#'+key),key+' hidden');
+      check(visible('#'+key+' .main-section-content'),key+' page content missing');
+      check(!one('#'+key+' details[data-main-section]'),key+' still collapsible');
+      check(one('#raceOperations')===ops,'moved race controls');
+      if(key==='planArea')check(visible('#raceOperations [data-mode=A]')&&visible('#raceOperations [data-mode=B]'),'plan buttons missing');
+      if(key==='handoverArea')check(visible('#c3Backups')&&visible('#takeCommit'),'handover controls missing');
+      if(key==='mainDriverRegistration')check(visible('#roster'),'driver roster missing');
+      if(key==='lateDriverRegistrationPanel')check(visible('#bs28LateName')&&visible('#bs28LateGroup'),'late registration missing');
+      if(key==='bs28Panel')check(visible('#bs28LiveGroups')&&visible('#bs28StageCards'),'group rotation controls missing');
+      if(key==='marshalStageManagement')check(one('#marshalLink')?.closest('#marshalStageManagement'),'Marshal link misplaced');
+      if(key==='mainLeaderboardPanel'){
+       check(one('#publicResultsLink')?.closest('#mainLeaderboardPanel'),'Results link misplaced');
+       check(one('#copyResultsLink')?.closest('#mainLeaderboardPanel'),'Copy Results missing');
+       check(one('#pubPanel'),'advanced publisher missing');
+       tap('#pubPanel > summary');
+       check(one('#pubPanel').open,'advanced publisher accordion failed');
+      }
+      if(key==='eventUtilitiesPanel')check(one('#eventUtilitiesPanel details[name="utilities-subsections"]'),'internal advanced accordions missing');
       tap('#araHeading button');
      }
     }
-    tab('Home');check(!visible('#takeCommit')&&!visible('#raceOperations'),'controls leaked');
+    tab('Home');
+    check(!visible('#takeCommit')&&!visible('#raceOperations'),'controls leaked onto Home');
+    check(one('#bs28HomeCatchup')?.hidden===true,'empty catch-up panel should be hidden');
    }else if(frame.clientWidth>800){
     check(visible('#refreshMarshal'),'desktop refresh missing');
     check(!visible('#planCSwitch'),'desktop handover exposed');
