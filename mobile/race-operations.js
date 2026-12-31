@@ -10,7 +10,8 @@ const el=(tag,text,parent)=>{const n=document.createElement(tag);n.textContent=t
 const panel=el('section','');panel.id='raceOperations';panel.className='card';
 panel.setAttribute('aria-label','Race operation mode');
 const title=el('strong','RACE OPERATION MODE',panel),msg=el('p','Connect to Firebase to verify mode.',panel);
-const controls=el('div','',panel),info=el('p','',panel),details=el('div','',panel);
+const controls=el('div','',panel),info=el('p','',panel),autonomyNote=el('p','',panel),details=el('div','',panel);
+autonomyNote.hidden=true;autonomyNote.setAttribute('role','note');
 info.setAttribute('role','status');
 let busy=false,releases;
 function button(parent,label,fn){
@@ -34,6 +35,8 @@ async function request(action,body={}){
 const blocked=()=>!!(host.data?.planCPrimary47?.active||host.data?.planCFreeze484||localStorage.getItem('planC-primary:'+host.activeEventId()));
 const modeB=()=>ready()&&event===host.activeEventId()&&state.mode==='B';
 function paint(){
+ autonomyNote.hidden=!(phone&&modeB());
+ if(phone&&modeB())autonomyNote.textContent='AUTONOMOUS MARSHAL MODE · Main Control does not need to stay open. Firebase internet is still needed to reserve a NEW SS and synchronise results. A previously approved SS can be completed offline.';
  if(blocked()){
   panel.hidden=false;title.textContent='PLAN C  /  ONLINE SCORING PAUSED';
   msg.textContent='Keep every backup. Export phone data before switching to the laptop.';
@@ -364,7 +367,7 @@ window.addEventListener('load',()=>{
  const badge=$('araPlanBadge');
  const displayMode=()=>{
   const label=blocked()?'PLAN C · SCORING PAUSED':pilot()?'PLAN B · TRIAL':!event?'SELECT EVENT':
-   modeB()?'PLAN B · SMART SYNC':ready()&&!loaded?'CHECKING PLAN':host.connectedToServer&&navigator.onLine?'PLAN A · ONLINE':'PLAN A · OFFLINE';
+   modeB()?(phone?'PLAN B2 · AUTONOMOUS':'PLAN B · SMART SYNC'):ready()&&!loaded?'CHECKING PLAN':host.connectedToServer&&navigator.onLine?'PLAN A · ONLINE':'PLAN A · OFFLINE';
   if(badge&&badge.textContent!==label)badge.textContent=label;
   if(document.body.dataset.plan!==label)document.body.dataset.plan=label;
  };
