@@ -11,12 +11,12 @@ return {key:path.split('/').pop(),orderByKey(){return this},startAt(id){start=id
 once:async()=>{if(db.deny)throw Error('Permission denied');return {forEach:f=>Object.keys(db).filter(k=>k.startsWith('events/')).sort().filter(k=>k>='events/'+start).slice(0,11).forEach(k=>f({key:k.slice(7),val:()=>db[k]}))}},
 get:async()=>({val:()=>db[path]}),transaction:async fn=>{const x=fn(db[path]);if(x===undefined)return {committed:false};db[path]=x;return {committed:true}}}}
 for(let n=101;n<=123;n++)db['events/'+n]={...race,eventName:'Trial '+n}
-const ctx={document:{getElementById:id=>nodes[id]??=node(),createElement:node},setInterval(){},URL,auth:null,
+const ctx={window:null,document:{getElementById:id=>nodes[id]??=node(),createElement:node},setInterval(){},URL,auth:null,
 BS28_SCORING:{formatLabel:String},navigator:{onLine:true},app:{database:()=>db},online:true,connectedToServer:true,dbRef:ref('events/101'),
 localStorage:{getItem:k=>mem[k],setItem:(k,v)=>mem[k]=v},controlSessionOwner:true,activeEventId:()=>'101',loadedLocalEventId:()=>'101',
 activeRunKey:'active',pendingRunKey:'waiting',key:'cache',eventStorageKey:'selected',dataEventKey:'stored',running:null,pendingRun:null,savingResult:false,flushing:false,controlRunPendingSave:false,pending:[],connectingMain:false,
 download:n=>saved.push(n),confirm:()=>true,prompt:()=>'',normalizeData:x=>x,clone:structuredClone,stableStringify:JSON.stringify,controlSessionId:'test',safetySnapshot(){},detachMain(){},rememberMain(){},location:{href:'https://example.org/',replace(x){this.target=x}}}
-db.ref=ref;vm.runInNewContext(script.replace(/\}\)\(\);\s*$/, 'globalThis.test={refresh,remember,open,erase};})();'),ctx)
+ctx.window=ctx;db.ref=ref;vm.runInNewContext(script.replace(/\}\)\(\);\s*$/, 'globalThis.test={refresh,remember,open,erase};})();'),ctx)
 ;(async()=>{
 const t=ctx.test;await assert.rejects(t.refresh,/Sign in/);ctx.auth={currentUser:{uid}}
 await t.refresh();assert.equal(nodes.eventCards.children.length,23)
