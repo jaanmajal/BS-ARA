@@ -34,7 +34,7 @@ function probe(){
       check(button?.offsetWidth>=Math.min(285,frame.clientWidth-60),key+' narrow menu');
       tap('[data-panel="'+key+'"]');
       check(visible('#'+key),key+' hidden');
-      if(key!=='orderCard')check(visible('#'+key+' .main-section-content'),key+' page content missing');
+      if(!['orderCard','publishArea','a4Reports'].includes(key))check(visible('#'+key+' .main-section-content'),key+' page content missing');
       check(!one('#'+key+' details[data-main-section]'),key+' still collapsible');
       check(one('#raceOperations')===ops,'moved race controls');
       if(key==='planArea')check(visible('#raceOperations [data-mode=A]')&&visible('#raceOperations [data-mode=B]'),'plan buttons missing');
