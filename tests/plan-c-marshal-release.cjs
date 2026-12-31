@@ -26,6 +26,7 @@ const noop=()=>{},context=vm.createContext({
 vm.runInContext(source+'\n}',context);
 context.save();context.paint();
 assert.match(root.innerHTML,/startCheckedC\(false\)/);
+assert.match(root.innerHTML,/manualTimeC/,'Plan C Timer shows manual time entry');
 assert.equal(elements.startReadyC.textContent,'START · READY');
 context.startCheckedC(false);now+=500;context.stopRun();
 assert.match(root.innerHTML,/False start\?/);assert.match(root.innerHTML,/Release lock/);book.active.counts=[2];context.save();
