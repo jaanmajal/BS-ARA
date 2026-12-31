@@ -10994,10 +10994,10 @@ function paint(){
     if(live)h+=btn('STOP','stopRun()','stop')+'<details class=raceMenu><summary>Driver options · DNF</summary>'+btn('DNF · Did not finish','dnf()')+'</details>'
     else{
      h+='<h2 class=gold>'+r.status.toUpperCase()+(r.pointOut?' · POINT-OUT':'')+'</h2>'
-     if(r.status==='finish'&&!r.pointOut&&elapsed(r)<e.cutoffs[r.s])h+='<button class="go" id="resumeC" onclick="resumeRunC()">↩ RESUME RUN</button><small>Original clock continues during review</small>'
+     if(r.status==='finish'&&!r.pointOut&&!r.manuallyAdjusted&&elapsed(r)<e.cutoffs[r.s])h+='<button class="go" id="resumeC" onclick="resumeRunC()">↩ RESUME RUN</button><small>Original clock continues during review</small>'
      h+=btn('SAVE ON PHONE','finish()','go saveRun')
      if(r.status!=='dns'&&!r.pointOut)h+=btn(r.status==='dnf'?'Set gates cleared · '+r.gates:'Change to DNF','dnf()')
-     if(r.status==='finish'&&r.ms<=60000&&Date.now()-r.started-r.ms<=60000){
+     if(r.status==='finish'&&!r.manuallyAdjusted&&r.ms<=60000&&Date.now()-r.started-r.ms<=60000){
       h+='<details id=falseStartC class="raceMenu alertMenu"><summary>False start? · 60s window</summary>'+
        btn('Retry same driver','resetAttempt()')+btn('Change driver · Release lock','changeDriverC()')+
        '<p>Discard this attempt and its penalty taps. Your group keeps this SS.</p></details>'
@@ -11005,8 +11005,9 @@ function paint(){
      }
     }
     if(r.status!=='dns')h+=btn('Penalties · '+tapsLabel(r),"switchPage('Penalties')")
+    h+=manualTimePanelC()
    }else if(left.length){
-    h+='<label>DRIVER · OFFICIAL ORDER<select id=driver onchange="chosen=this.value;refreshReadyC()">'+left.map(d=>opt(d,'#'+e.drivers[d].num+' '+e.drivers[d].name)).join('')+'</select></label>'+clockFace()+'<button id=startReadyC disabled onclick="startCheckedC(false)">CHECKING…</button><details class=raceMenu><summary>Driver options · DNS</summary><button id=dnsReadyC disabled onclick="startCheckedC(true)">DNS · Did not start</button></details>'
+    h+='<label>DRIVER · OFFICIAL ORDER<select id=driver onchange="chosen=this.value;refreshReadyC()">'+left.map(d=>opt(d,'#'+e.drivers[d].num+' '+e.drivers[d].name)).join('')+'</select></label>'+clockFace()+'<button id=startReadyC disabled onclick="startCheckedC(false)">CHECKING…</button><details class=raceMenu><summary>Driver options · DNS</summary><button id=dnsReadyC disabled onclick="startCheckedC(true)">DNS · Did not start</button></details>'+manualTimePanelC()
    }else h+='<section><h2>Group complete</h2>Keep this tab open for auto release. Check with Main if held.'+syncButton+'</section>'
   }
  }else if(tab==='Penalties'){
@@ -11120,6 +11121,54 @@ async function exchange(job=null){
 }
 function identity(){if(book.v||!$('who'))return;book.group=$('group').value.trim();book.marshal=$('who').value.trim()}
 function stageChange(){identity();book.s=+$('stage').value;save();paint()}
+function manualTimePanelC(){
+ const current=book.active,live=!!(current&&!current.status);
+ const title=current?'UPDATE TIME':'SAVE TIME';
+ return '<section class="manual-time-panel"><h3>MANUAL TIME INPUT</h3>'+
+  '<label for="manualTimeC">Time (HH:MM:SS)</label>'+
+  '<input id="manualTimeC" type="text" inputmode="text" autocomplete="off" enterkeyhint="done" placeholder="HH:MM:SS" aria-describedby="manualTimeHelpC" onblur="formatManualTimeC()">'+
+  '<small id="manualTimeHelpC">Enter 011500 for 01:15:00. Milliseconds are optional, e.g. 00:01:15.250.</small>'+
+  '<p>'+(live?'Stop the timer before entering or changing the result.':current?'This updates the stopped result. Existing penalty counts are kept.':'Use this if the stopwatch was not started.')+'</p>'+
+  btn(title,'prepareManualTimeC()','go')+
+  '</section>';
+}
+function formatManualTimeC(){
+ const field=$('manualTimeC');if(!field)return;
+ const ms=S.parseManualDuration(field.value);
+ if(ms!==null)field.value=S.formatManualDuration(ms);
+}
+function prepareManualTimeC(){
+ const field=$('manualTimeC');
+ const ms=S.parseManualDuration(field?.value);
+ if(ms===null||ms<=0)return say('Enter HH:MM:SS, HHMMSS or HH:MM:SS.mmm. Minutes and seconds must be 00–59.');
+ const current=book.active;
+ if(current&&!current.status)return say('Stop the timer first, then enter the manual time.');
+ const targetStage=current?current.s:book.s;
+ if(!Number.isInteger(targetStage)||targetStage<0||!Number.isFinite(e.cutoffs[targetStage]))return say('Check the current stage before entering a time.');
+ if(ms>=e.cutoffs[targetStage])return say('A finish time must be below the SS cutoff. Use DNF if the driver did not finish before cutoff.');
+ if(current){
+  const reason=phoneGateC(current.d);
+  if(reason)return say(reason+' · Check with Main before changing this result.');
+  if(current.eventId!==state.id||current.reservationId!==book.v?.token||current.s!==book.s||!book.v?.drivers.includes(current.d))return say('Check the current driver assignment.');
+  const updated={...current,counts:[...(current.counts||[])],status:'finish',ms,gates:e.gateTotals[targetStage],
+   source:(!current.source||current.source==='timer'||current.source==='manual-override')?'manual-override':'manual',
+   manuallyAdjusted:true,adjustedAt:Date.now()};
+  delete updated.pointOut;
+  book.active=updated;
+  try{save()}catch(err){book.active=current;return say(err.message)}
+  field.value='';paint();say('Manual time updated. Review penalties, then SAVE ON PHONE.');return;
+ }
+ const d=$('driver')?.value;
+ const reason=phoneGateC(d);
+ if(reason)return say(reason+' · Check with Main before entering a result.');
+ if(!d||!book.v?.drivers.includes(d))return say('Select an assigned driver first.');
+ const manual={eventId:state.id,reservationId:book.v.token,runId:uid(),s:book.s,d,group:book.group,marshal:book.marshal,
+  started:Date.now(),gates:e.gateTotals[book.s],counts:e.penaltyRules.map(()=>0),ms,status:'finish',
+  source:'manual',manuallyAdjusted:true,adjustedAt:Date.now()};
+ book.active=manual;
+ try{save()}catch(err){delete book.active;return say(err.message)}
+ chosen=d;field.value='';tab='Timer';paint();say('Manual time prepared. Review penalties, then SAVE ON PHONE.');
+}
 function startRun(dns){
  if(book.active||book.v?.status!=='active')return
  identity();const d=$('driver').value
@@ -11127,7 +11176,7 @@ function startRun(dns){
  if(dns&&!confirm('DNS for '+e.drivers[d].name+'?'))return
  say('')
  if(book.v?.status!=='active'||book.v.s!==book.s||!book.v.drivers.includes(d)||book.runs.some(x=>x.d===d&&x.s===book.s))return say('Approval needed')
- book.active={eventId:state.id,reservationId:book.v.token,runId:uid(),s:book.s,d,group:book.group,marshal:book.marshal,started:Date.now(),gates:0,counts:e.penaltyRules.map(()=>0),ms:0,status:dns?'dns':''}
+ book.active={eventId:state.id,reservationId:book.v.token,runId:uid(),s:book.s,d,group:book.group,marshal:book.marshal,started:Date.now(),gates:0,counts:e.penaltyRules.map(()=>0),ms:0,status:dns?'dns':'',source:'timer'}
  save();paint();tick()
 }
 function tap(i,n){const r=book.active;if(r.status==='dns')return;r.counts[i]=Math.max(0,Math.min(999,r.counts[i]+n))
@@ -11145,7 +11194,7 @@ function tap(i,n){const r=book.active;if(r.status==='dns')return;r.counts[i]=Mat
 function elapsed(r){return Math.max(0,Math.floor((Date.now()-r.started)/10)*10)}
 function resumeRunC(){
  const r=book.active
- if(!r||r.status!=='finish'||r.pointOut||r.reservationId!==book.v?.token||phoneGateC(r.d))return say('Check the current driver and assignment.')
+ if(!r||r.status!=='finish'||r.pointOut||r.manuallyAdjusted||r.reservationId!==book.v?.token||phoneGateC(r.d))return say('Check the current driver and assignment.')
  if(elapsed(r)>=e.cutoffs[r.s])return say('Cutoff reached. Review the recorded stop.')
  // Keep the original start, identity and penalties. Never subtract review time.
  book.active={...r,status:'',ms:0,gates:0}
