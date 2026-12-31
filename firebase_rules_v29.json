@@ -1,5 +1,4 @@
 {
-  "$schema": "https://firebase.google.com/docs/reference/security/database",
   "rules": {
     "events": {
       ".read": "auth != null && auth.uid == 'cs3Papt9wmcoTCD92Vggf0xcvX02' && query.orderByKey && query.limitToFirst != null && query.limitToFirst <= 11",
