@@ -622,6 +622,10 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
     <div id="eventManager">
       <button type="button" class="primary" id="eventBrowse">Sign in &amp; show My Events</button>
       <p role="status" class="muted" id="eventNotice"></p>
+      <div class="event-settings-buttons event-manager-actions">
+        <button id="connect" class="primary" type="button">Connect by ID</button>
+        <button id="disconnect" type="button">Sign out</button>
+      </div>
       <div id="eventLibrary" hidden>
         <input type="search" id="findEvent" placeholder="Search name, date or Event ID" aria-label="Find an event">
         <div id="eventCards"></div>
@@ -629,7 +633,6 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
         <button type="button" id="eventArchive">Archived on this device</button>
       </div>
     </div>
-    <div class="event-settings-buttons"><button id="connect" class="primary" type="button">Connect by ID</button><button id="disconnect" type="button">Sign out</button></div>
     <div class="muted event-settings-help">Private devices only. This remembers Main and Registration Centre for this event. Use Sign out to forget access.</div>
     
     <div id="syncMsg" class="muted" role="status" aria-live="polite"></div>
@@ -5024,6 +5027,21 @@ Object.defineProperties(window,{
 #eventManager summary{cursor:pointer;padding:12px 0;color:#ffc966}
 #eventManager .emDanger{color:#ffadad;border-color:#a55151}
 #eventManager[aria-busy=true] button{opacity:.55;pointer-events:none}
+
+/* Event Manager: keep manual connection controls above the event directory.
+   The directory scrolls internally so Connect by ID never gets pushed off-screen. */
+#eventManager .event-manager-actions{position:relative;margin:12px 0 14px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(130px,.65fr);gap:10px}
+#eventManager .event-manager-actions button{min-width:0;min-height:48px;margin:0}
+#eventLibrary{display:flex;flex-direction:column;gap:8px;max-height:min(54vh,560px);min-height:0;overflow:hidden}
+#eventLibrary[hidden]{display:none!important}
+#eventLibrary #findEvent{position:sticky;top:0;z-index:2;flex:none;background:#0c1729}
+#eventCards{min-height:0;max-height:38vh;overflow-y:auto;overscroll-behavior:contain;padding-right:5px}
+#eventLibrary>#eventCreate,#eventLibrary>#eventArchive{flex:none;margin:3px 0}
+@media(max-width:750px){
+ #eventManager .event-manager-actions{grid-template-columns:minmax(0,1fr) minmax(0,.72fr)}
+ #eventLibrary{max-height:48vh}
+ #eventCards{max-height:33vh}
+}
 </style>
 <script id="bsaraEventManagerScript" src="mobile/event-manager.js?v=6"></script>
 <script>
