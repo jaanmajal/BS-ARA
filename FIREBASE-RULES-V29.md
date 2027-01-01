@@ -3,7 +3,7 @@
 ## Scope
 
 - Keep Plan A's existing Main scoring and one-write Marshal result flow.
-- Restrict Marshal result and penalty writes to the active, exact run and prevent Marshal overwrites.
+- Restrict Marshal result and penalty writes to the active, exact run and prevent Marshal overwrites. Validate Marshal result status, source, identity, timestamp, cutoff, DNF/DNS and optional gate-count fields.
 - Keep organiser corrections available.
 - Prevent a Marshal from re-enabling a disabled session or changing its token/session identity.
 - Require an active reservation for Plan B stage locks; keep Plan A's unreserved lock path.
