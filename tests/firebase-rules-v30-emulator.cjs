@@ -270,21 +270,25 @@ async function main() {
     },previewDraw.order,{},Date.now());
     assert.ok(preview,'Shared Plan A rotation engine should produce a reservation for the available SS1');
     assert.equal(preview.stageOwners.SS1,'G1');
-    const reserveForMain=(groupId,requestId)=>runTransaction(collisionRef,current=>{
-      const plan=current?.groupRotationV28,group=plan?.groups?.[groupId];
+    // Main's production coordinator transacts the Group Rotation node itself,
+    // not the whole event record. This mirrors the real single-writer path and
+    // makes both concurrent requests contend on the same atomic plan.
+    const collisionPlanRef=ref(organiserDb,'events/'+collisionEvent+'/groupRotationV28');
+    const reserveForMain=(groupId,requestId)=>runTransaction(collisionPlanRef,plan=>{
+      const group=plan?.groups?.[groupId];
       if(!plan||!group)return;
-      const draw=BS28.nextStartingOrder(plan,groupId,current,null);
-      const next=BS28.reserveForRequest(plan,{
+      const draw=BS28.nextStartingOrder(plan,groupId,collisionSnapshot,null);
+      if(!Array.isArray(draw?.order)||!draw.order.length)return;
+      return BS28.reserveForRequest(plan,{
         requestId,groupId,destination:'SS1',visitIndex:group.visitIndex
-      },draw.order,{},Date.now());
-      return next?{...current,groupRotationV28:next}:undefined;
+      },draw.order,{},Date.now())||undefined;
     });
     const competing=await Promise.all([
       reserveForMain('G1','collision-req-a'),
       reserveForMain('G2','collision-req-b')
     ]);
     assert.equal(competing.filter(x=>x.committed).length,1,'Only one Main transaction may reserve SS1');
-    const collisionPlan=(await get(ref(organiserDb,'events/'+collisionEvent+'/groupRotationV28'))).val();
+    const collisionPlan=(await get(collisionPlanRef)).val();
     const winner=collisionPlan.stageOwners.SS1,loser=winner==='G1'?'G2':'G1';
     assert.ok(winner==='G1'||winner==='G2');
     assert.equal(Object.keys(collisionPlan.stageOwners).length,1);
