@@ -13,21 +13,38 @@ on:
       - tests/operations.cjs
       - tests/one-way-mode.cjs
       - tests/one-way-mode-rules.cjs
+      - tests/menu-browser.cjs
       - .github/workflows/plan-b-one-way.yml
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright Chromium
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Resolve Chromium executable
+        id: chromium
+        run: |
+          echo "path=$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" >> "$GITHUB_OUTPUT"
       - name: Check JavaScript syntax
         run: |
+          node --check tests/menu-browser.cjs
           node --check mobile/spark-engine.js
           node --check operations/engine.cjs
           node --check mobile/race-operations.js
       - name: Test Plan A to Plan B is one-way
+        env:
+          CHROME: ${{ steps.chromium.outputs.path }}
         run: |
           node tests/operations.cjs
           node tests/one-way-mode.cjs
