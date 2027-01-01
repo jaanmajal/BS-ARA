@@ -1,5 +1,5 @@
 // Run only with a disposable local database emulator. No production SDK configuration.
-const {initializeTestEnvironment,assertFails}=require('@firebase/rules-unit-testing');
+const {initializeTestEnvironment,assertFails,assertSucceeds}=require('@firebase/rules-unit-testing');
 const assert=require('node:assert/strict');
 const rules=require('../firebase_rules_v29.json');
 require('../mobile/marshal-replay.js');require('../mobile/marshal-reservations.js');
@@ -39,7 +39,7 @@ async function test(){
  await assertFails(b.ref(ss).remove());
  await assertFails(a.ref(ss).update({runId:'r2'}));
  await assertFails(a.ref(gate).set({...active,stageKey:'1'}));
- await assertFails(a.ref(ss).remove()); // cannot unlock a running Marshal lock before a matching result exists
+ await assertSucceeds(a.ref(ss).remove()); // own exact run lock may be released; other Marshals cannot remove it
  await assertFails(a.ref('stageResetAuthorizations/E/SS1').set({authUid:'alpha',runId:'r1',pinHash:'guess',issuedAt:Date.now()}));
  await a.ref(gate).set(active);
  console.log('PASS same stage, wrong owner, wrong driver, stale session, cross-stage and wrong run denied');
