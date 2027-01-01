@@ -18,6 +18,7 @@ const planBStageLockWrite=rules.stageLocks.$eventId.$stage['.write'];
 assert.match(planBStageLockWrite,/rotationRequests/);
 assert.match(planBStageLockWrite,/child\('drivers'\)/);
 assert.match(planBStageLockWrite,/child\('authUid'\)\.val\(\)==auth\.uid/);
+assert.match(newResultWrite,/newData\.child\('runId'\)\.val\(\)==root\.child\('marshalSessions'\).*child\('activeLock'\).*child\('runId'\)/);
 const oldResultWrite=oldRules.events.$eventId.results.$driverId.$stage['.write'];
 const newResultWrite=rules.events.$eventId.results.$driverId.$stage['.write'];
 const resultPlanBGuard="&& (!(root.child('raceModes').child($eventId).child('mode').val() == 'B')";
