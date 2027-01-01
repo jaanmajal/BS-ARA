@@ -4086,8 +4086,13 @@ async function bs28Pulse(){
     if(!reason&&(!g||g.status!=='CHOOSING'||g.currentStage||Number(g.visitIndex)!==Number(req.visitIndex)))reason='Group not yet released by Main Control';
     const liveLocks=planBMode?(await db.ref('stageLocks/'+eid).get()).val()||{}:{};
     if(!reason&&planBMode){
-      const current=(await db.ref('marshalSessions/'+eid+'/'+req.authUid).get()).val();
-      if(!req.sessionId||current?.marshalSessionId!==req.sessionId||String(snapshot.raceResetId??'')!==String(req.epoch??''))reason='Session or event changed';
+      const [current,access]=await Promise.all([
+       db.ref('marshalSessions/'+eid+'/'+req.authUid).get().then(x=>x.val()),
+       db.ref('marshalAccessControl/'+eid).get().then(x=>x.val())
+      ]);
+      if(!req.sessionId||!current?.enabled||current.marshalSessionId!==req.sessionId||
+         access?.enabled!==true||current.token!==access.token||
+         String(snapshot.raceResetId??'')!==String(req.epoch??''))reason='Session or event changed';
       else if(await blocked(destination)||(await registry.child('_users/'+req.authUid).get()).exists())reason='Reservation still active';
     }
     if(!reason&&!bs28Core.canChoose(p,groupId,destination,liveLocks))reason='SS closed, occupied or already completed';
