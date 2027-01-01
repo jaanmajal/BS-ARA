@@ -3,7 +3,7 @@
  'use strict';
  const pathFor=(event,s)=>'marshalStageReservations/'+event+'/SS'+(Number(s)+1);
  function valid(row,event,s,uid,session,d,v){
-  return !!(row&&row.status==='active'&&row.reservationId&&row.eventId===event&&row.stageIndex===s&&row.authUid===uid&&row.sessionId===session&&row.drivers?.[d]===true&&root.BSARA_REPLAY.sameVisit({...row,driverId:d},v));
+  return !!(row&&row.status==='active'&&row.reservationId&&row.eventId===event&&row.stageIndex===s&&row.authUid===uid&&row.sessionId===session&&row.drivers?.[d]===true&&(!!row.groupId||v?.drawLocks?.[s]===true)&&root.BSARA_REPLAY.sameVisit({...row,driverId:d},v));
  }
  async function refresh({db,eventId,stageIndex,authUid,sessionId,driverId}){
   const store=root.BSARA_OFFLINE_STORE,local=await store.getReservation(eventId,stageIndex);
@@ -40,12 +40,14 @@
   const key='SS'+(row.stageIndex+1),saved=registry?.[key];
   if(!saved||saved.reservationId!==row.reservationId||saved.authUid!==row.authUid||
      saved.sessionId!==row.sessionId||registry._users?.[saved.authUid]!==key)return;
-  const next={...registry,_users:{...registry._users},_drivers:{...registry._drivers}};
+  const users={...(registry._users||{})},drivers={...(registry._drivers||{})},next={...registry};
   for(const d of Object.keys(saved.drivers)){
-   if(next._drivers[d]!==key)return;
-   delete next._drivers[d];
+   if(drivers[d]!==key)return;
+   delete drivers[d];
   }
-  delete next._users[saved.authUid]; delete next[key];
+  delete users[saved.authUid]; delete next[key];
+  if(Object.keys(users).length)next._users=users;else delete next._users;
+  if(Object.keys(drivers).length)next._drivers=drivers;else delete next._drivers;
   return next;
  }
  function firstState(event,row,audit){

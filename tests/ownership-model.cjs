@@ -1,6 +1,6 @@
 // Disposable RTDB emulator only. No credentials, file writes or deployment.
 module.exports=function model(template){
- const rules=structuredClone(template.rules),owner="(auth != null && auth.uid == 'REPLACE_WITH_ORGANIZER_UID')";
+ const rules=JSON.parse(JSON.stringify(template.rules).replaceAll('cs3Papt9wmcoTCD92Vggf0xcvX02','REPLACE_WITH_ORGANIZER_UID')),owner="(auth != null && auth.uid == 'REPLACE_WITH_ORGANIZER_UID')";
  const locks=rules.stageLocks.$eventId,stage=locks.$stage;
  const at=name=>"root.child('"+name+"').child($eventId)";
  const visits=at('marshalStageReservations'),visit=visits+'.child($stage)',session=at('marshalSessions')+'.child(auth.uid)',active=session+".child('activeLock')";
