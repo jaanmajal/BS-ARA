@@ -12,7 +12,7 @@ async function test(){
  const main=organizer(),other=organizer(),a=client('alpha'),b=client('beta');
  const ref='marshalStageReservations/E',sess='marshalSessions/E/',ss='stageLocks/E/SS1',path='events/E';
  const identity=u=>({enabled:true,token:'training',marshalSessionId:'session-'+u});
- await main.ref(path).set({drivers:{d:true,e:true,f:true},drawOrders:[['d','e'],['d','f']],raceResetId:'one'});
+ await main.ref(path).set({drivers:{d:true,e:true,f:true},drawOrders:[['d','e'],['d','f']],raceResetId:'one',cutoffs:[60000,60000],gateTotals:[10,10]});
  await main.ref('marshalAccessControl/E').set({enabled:true,token:'training'});
  for(const [db,u] of [[a,'alpha'],[b,'beta']])await db.ref(sess+u).set(identity(u));
  const visit=(u,n,drivers)=>({eventId:'E',status:'active',stageIndex:n,groupId:'',drawId:'',order:drivers,drivers:Object.fromEntries(drivers.map(d=>[d,true])),epoch:'one',sessionId:'session-'+u,authUid:u,reservationId:'visit-'+u});
@@ -46,7 +46,7 @@ async function test(){
  await a.ref(ss).set(lock);
  await a.ref(gate).set(active);
  console.log('PASS same stage, wrong owner, wrong driver, stale session, cross-stage and wrong run denied');
- const record={...row,driverId:'d',schema:3,runId:'r1',groupId:'',drawId:'',result:{status:'finish',ms:1200,at:24,runId:'r1'},penalties:[{name:'marker',count:1}]};
+ const record={...row,driverId:'d',schema:3,runId:'r1',groupId:'',drawId:'',result:{status:'finish',ms:1200,at:24,runId:'r1',source:'timer',marshalName:'Marshal Alpha'},penalties:[{name:'marker',count:1}]};
  const read=async()=> (await a.ref(path).get()).val();
  const resultPath=path+'/results/d/0',penaltyPath=path+'/penalties/d/0';
  await assertFails(a.ref(resultPath).set({...record.result,runId:'wrong'}));
@@ -70,7 +70,7 @@ async function test(){
  console.log('PASS atomic timing + penalties, lost receipt, reconnect, duplicate, conflict, SS remains reserved');
  await a.ref(ss).set({...lock,driverId:'e',runId:'r2'});
  await a.ref(gate).set({...active,driverId:'e',runId:'r2'});
- const dns={status:'dns',ms:0,at:62,runId:'r2'};
+ const dns={status:'dns',ms:0,at:62,runId:'r2',source:'dns',marshalName:'Marshal Alpha'};
  await main.ref(path+'/raceResetId').set('replacement');
  await assertFails(a.ref(path+'/results/e/0').set(dns));
  await main.ref(path+'/raceResetId').set('one');
