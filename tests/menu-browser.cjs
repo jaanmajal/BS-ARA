@@ -3,7 +3,7 @@
 // Firebase config or SDK. No event links, live data, timing writes or credentials.
 const fs=require('node:fs'),http=require('node:http'),os=require('node:os'),path=require('node:path');
 const {spawn}=require('node:child_process');
-const chrome=['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(f=>fs.existsSync(f)&&(!f.endsWith('/chromium')||fs.existsSync('/usr/lib/chromium/chromium')));
+const chrome=process.env.CHROME||['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(f=>fs.existsSync(f)&&(!f.endsWith('/chromium')||fs.existsSync('/usr/lib/chromium/chromium')));
 function probe(){
  const errors=[];
  const report=s=>{new Image().src='/report?msg='+encodeURIComponent(s)};
