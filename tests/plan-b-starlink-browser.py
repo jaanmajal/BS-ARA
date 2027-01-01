@@ -146,7 +146,7 @@ with sync_playwright() as w:
  print('Plan B first official order',order1)
  start(order1[0]);save(order1[0])
  start(order1[1]);link(p,False);save(order1[1],offline=True)
- assert p.evaluate("snapshot('events/CAMP-77/results').then(x=>!x?.b?.[0])"),'offline result reached Firebase before reconnection'
+ assert p.evaluate("d=>snapshot('events/CAMP-77/results').then(x=>!x?.[d]?.[0])",order1[1]),'offline result reached Firebase before reconnection'
  link(p,True);p.evaluate('flush()')
  until(lambda:p.evaluate("store().then(rows=>rows.some(r=>r.driverId===%s&&r.stageIndex===0&&r.status==='synced'))"%json.dumps(order1[1])),'offline result automatically synced')
  until(lambda:m.evaluate("snapshot('events/CAMP-77/results').then(x=>!!x?.a?.[0]&&!!x?.b?.[0])"),'both official results')
