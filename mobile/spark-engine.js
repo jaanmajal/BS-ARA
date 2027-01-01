@@ -78,7 +78,9 @@ function apply(root,auth,p,now=Date.now()){
   if(p.mode===state.mode)return {state,unchanged:true};
   check(state.mode==='A'&&p.mode==='B','Only the one-way Plan A to Plan B transition is allowed.');
   const activeRotation=plan?.enabled===true&&plan.phase==='RACING';
+  const assignedStage=Object.keys(plan?.stageOwners||{}).length>0||Object.values(plan?.groups||{}).some(g=>!!g?.currentStage);
   check(activeRotation,'Start Group Rotation before switching to Plan B.');
+  check(!assignedStage,'Complete or reset the current SS assignment before switching to Plan B.');
   check(!ctl.runActive,'Main timer is active. Finish and save the run first.');
   check(!Object.keys(locks).length,'Stage locked: '+Object.keys(locks).join(', ')+'. Check Emergency Marshal Recovery.');
   check(!list().length,'SS reserved: '+list().map(([ss])=>ss).join(', ')+'. Sync all assigned drivers first.');
