@@ -1,14 +1,14 @@
 // Run only with a disposable local database emulator. No production SDK configuration.
 const {initializeTestEnvironment,assertFails}=require('@firebase/rules-unit-testing');
 const assert=require('node:assert/strict');
-const rules=require('./ownership-model.cjs')(require('../firebase_rules_v28.json'));
+const rules=require('../firebase_rules_v29.json');
 require('../mobile/marshal-replay.js');require('../mobile/marshal-reservations.js');
 const R=BSARA_MARSHAL_RESERVATIONS;
 async function test(){
- const env=await initializeTestEnvironment({projectId:'demo-bsara',database:{host:'127.0.0.1',port:9902,rules:JSON.stringify(rules)}});
+ const env=await initializeTestEnvironment({projectId:'demo-bsara',database:{host:'127.0.0.1',port:9000,rules:JSON.stringify(rules)}});
  try{
  const client=(uid,provider='anonymous')=>env.authenticatedContext(uid,{firebase:{sign_in_provider:provider}}).database();
- const organizer=()=>client('REPLACE_WITH_ORGANIZER_UID','password');
+ const organizer=()=>client('cs3Papt9wmcoTCD92Vggf0xcvX02','password');
  const main=organizer(),other=organizer(),a=client('alpha'),b=client('beta');
  const ref='marshalStageReservations/E',sess='marshalSessions/E/',ss='stageLocks/E/SS1',path='events/E';
  const identity=u=>({enabled:true,token:'training',marshalSessionId:'session-'+u});
@@ -39,6 +39,8 @@ async function test(){
  await assertFails(b.ref(ss).remove());
  await assertFails(a.ref(ss).update({runId:'r2'}));
  await assertFails(a.ref(gate).set({...active,stageKey:'1'}));
+ await assertFails(a.ref(ss).remove()); // cannot unlock a running Marshal lock before a matching result exists
+ await assertFails(a.ref('stageResetAuthorizations/E/SS1').set({authUid:'alpha',runId:'r1',pinHash:'guess',issuedAt:Date.now()}));
  await a.ref(gate).set(active);
  console.log('PASS same stage, wrong owner, wrong driver, stale session, cross-stage and wrong run denied');
  const record={...row,driverId:'d',schema:3,runId:'r1',groupId:'',drawId:'',result:{status:'finish',ms:1200,at:24,runId:'r1'},penalties:[{name:'marker',count:1}]};
