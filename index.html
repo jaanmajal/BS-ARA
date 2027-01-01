@@ -999,7 +999,7 @@ async function flushOne(owner,bound){try{if(!await checkRaceRestartBeforeSync())
 // Firebase organiser authentication, active-run guards and separate destructive
 // reset/prepare passwords remain unchanged.
 function isUnlocked(){return true}
-const isPlanBTest=id=>id===activeEventId()&&!!window.RaceOps?.modeB();
+const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.RaceOps?.pilot());
 // Limit the phone trial to the event covered by the matching rules.
 (function(){
 
