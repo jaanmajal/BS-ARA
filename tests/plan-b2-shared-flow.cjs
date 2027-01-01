@@ -13,14 +13,14 @@ const config=JSON.parse(fs.readFileSync('firebase.json','utf8'));
 assert.equal(config.database.rules,'firebase_rules_v30.json');
 assert.match(main,/async function bs28Pulse\(\)\{\s*\/\/ Plan B uses the same Plan A coordinator/);
 assert.doesNotMatch(main,/async function bs28Pulse\(\)\{\s*if\(window\.RaceOps\?\.modeB\(\)\)return;/);
-assert.match(main,/rotationRequests\/\+eid/);
+assert.ok(main.includes("rotationRequests/'+eid"),'Main watches the shared Marshal rotation request path');
 assert.match(main,/bs28Core\.nextStartingOrder\(p,groupId,snapshot,BS28_SCORING\)/);
 assert.match(main,/bs28Core\.reserveForRequest\(old,/);
 assert.match(main,/raceMode==='B'.*req\.sessionId/);
 assert.match(main,/const liveLocks=\(await db\.ref\('stageLocks\/\'\+eid\)\.get\(\)\)\.val\(\)\|\|\{\}/);
 assert.match(main,/event\.planCFreeze484\|\|event\.planCPrimary47\?\.active/);
 
-assert.match(marshal,/rotationRequests\/\'\+eid\+\'\/\'\+groupId/);
+assert.ok(marshal.includes("rotationRequests/'+eid+'/'+groupId"),'Marshal submits the selected SS to the Main request queue');
 assert.match(marshal,/sessionId,epoch,status:'pending',requestedAt:now/);
 assert.doesNotMatch(marshal,/RaceOps\.rotate\(groupId,dest\)/);
 assert.match(marshal,/WAITING FOR MAIN CONTROL TO SAVE THE OFFICIAL DRAW/);
