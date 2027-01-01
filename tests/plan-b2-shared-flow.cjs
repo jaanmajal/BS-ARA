@@ -42,7 +42,7 @@ const sharedPlan={
  enabled:true,phase:'RACING',stageOwners:{SS1:'G1'},
  stages:{SS1:{included:true,open:true,cancelled:false}},
  groups:{G1:{members:['D1','D2'],currentStage:'SS1',status:'READY',visitIndex:2}},
- orders:{G1:{SS1:{drawId:'G1:SS1:2',order:['D2','D1']}}},
+ orders:{G1:{SS1:{drawId:'G1:SS1:2',order:['D2','D1'],drivers:{D1:true,D2:true}}}},
  processedRequests:{REQ1:{status:'accepted',groupId:'G1',stage:'SS1'}}
 };
 const acceptedRequest={requestId:'REQ1',groupId:'G1',destination:'SS1',visitIndex:2,
@@ -64,6 +64,8 @@ assert.equal(replay.sharedVisit(sharedPlan,'EVENT1',0,{...acceptedRequest,epoch:
  'marshal-uid','marshal-session','reset-7'),null,'old race epoch is rejected');
 assert.equal(replay.sharedVisit(sharedPlan,'EVENT1',0,{...acceptedRequest,destination:'SS2'},
  'marshal-uid','marshal-session','reset-7'),null,'wrong SS is rejected');
+assert.equal(replay.sharedVisit({...sharedPlan,orders:{G1:{SS1:{drawId:'G1:SS1:2',order:['D2','D1'],drivers:{D1:true}}}}},
+ 'EVENT1',0,acceptedRequest,'marshal-uid','marshal-session','reset-7'),null,'draw allowlist must include every official driver');
 assert.match(marshal,/MARSHAL v23\.0/);
 assert.match(marshal,/planb-shared-20270101/);
 
