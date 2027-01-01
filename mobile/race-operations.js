@@ -231,7 +231,7 @@ async function listReleases(box){
  if(id!==host.activeEventId())return;
  box.replaceChildren();
  const mode=out.state.mode,items=mode==='B'?[...out.visits.map(v=>[v.ss,v]),...Object.entries(out.locks).filter(([ss])=>!out.visits.some(v=>v.ss===ss))]:Object.entries(out.locks);
- if(!items.length)el('p',mode==='A'?'Plan A · No run locked. Marshals can switch freely.':'Plan B · No active reservations.',box);
+ if(!items.length)el('p',mode==='A'?'Plan A · No run locked. Marshals can switch freely.':'Plan B · No active Marshal runs.',box);
  for(const [ss,v] of items){
   const card=el('div','',box),notice=el('p','',card);
   const check=()=>{if(id!==host.activeEventId()||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave||!host.connectedToServer)throw Error('Check event and connection first.')};
