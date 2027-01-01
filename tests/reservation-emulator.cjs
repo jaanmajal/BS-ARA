@@ -5,7 +5,7 @@ const rules=require('./ownership-model.cjs')(require('../firebase_rules_v28.json
 require('../mobile/marshal-replay.js');require('../mobile/marshal-reservations.js');
 const R=BSARA_MARSHAL_RESERVATIONS;
 async function test(){
- const env=await initializeTestEnvironment({projectId:'demo-bsara',database:{host:'127.0.0.1',port:9902,rules:JSON.stringify(rules)}});
+ const env=await initializeTestEnvironment({projectId:'demo-bsara',database:{host:'127.0.0.1',port:9000,rules:JSON.stringify(rules)}});
  try{
  const client=(uid,provider='anonymous')=>env.authenticatedContext(uid,{firebase:{sign_in_provider:provider}}).database();
  const organizer=()=>client('REPLACE_WITH_ORGANIZER_UID','password');
