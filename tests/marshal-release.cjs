@@ -107,7 +107,7 @@ const tap=id=>$(id).onclick(),state=()=>{c.updateMarshalStart();return $('start'
   listReservations:async()=>[v],getReservation:async()=>v,listAll:async()=>rows,getMeta:async()=>audit,
   setMeta:async(k,val)=>{if(failAudit)throw Error('storage unavailable');audit=val}
  };
- assert.equal(state(),'ready');assert.equal($('start').textContent,'START · READY');
+ assert.equal(state(),'ready','Plan B start gate: '+$('start').textContent);assert.equal($('start').textContent,'START · READY');
  v.status='closed';assert.equal(state(),'waiting');v.status='active';
  v.drawId='old';assert.equal(state(),'waiting');v.drawId='d';
  c.checkedAudit={status:'conflict'};assert.equal(state(),'waiting');c.checkedAudit=null;
