@@ -206,6 +206,8 @@ async function main() {
       'Another Marshal cannot write a result under the assigned Marshal stage lock');
     await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/results/D2/0'),{...planBResult,runId:'WRONG-DRIVER-RUN'}),
       'The active session cannot write a result for a driver outside its lock');
+    await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/results/D1/0'),{...planBResult,runId:'WRONG-LOCK-RUN'}),
+      'A Plan B result runId must match the active Firebase stage lock');
     await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/penalties/D2/0'),[{name:'Wrong driver',count:1}]),
       'The active session cannot write penalties for a driver outside its lock');
     await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/penalties/D1/0'),[{name:'Plan B penalty',count:1}]));
