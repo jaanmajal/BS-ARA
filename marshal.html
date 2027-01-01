@@ -4153,7 +4153,26 @@ async function bs28SelectSS(){
  if(!groupId||!dest||!bs28GroupDestinations(bs28Plan(),groupId,bs28RotationEvent()).includes(dest))return alert('Choose a group that has completed its stage and an OPEN/AVAILABLE SS.');
  if(!await verifyMarshalSessionOnline())return alert('Marshal session invalid or closed. Reopen the authorised marshal link.');
  if(window.RaceOps?.modeB()){
-  try{await RaceOps.rotate(groupId,dest)}catch(e){alert(e.message)}return;
+  const eid=activeEventId(),uid=String(auth?.currentUser?.uid||''),sessionId=String(marshalSessionId||''),epoch=String(data.raceResetId||'');
+  const group=bs28Plan()?.groups?.[groupId];
+  if(!uid||!sessionId||!group)return alert('The authorised Marshal session is not ready. Reconnect and retry.');
+  const reqRef=app.database().ref('rotationRequests/'+eid+'/'+groupId);
+  const existing=(await reqRef.get()).val();
+  if(existing?.status==='pending')return alert('Main Control is already processing a request for this group. Wait for its official response.');
+  const displayMode=bs28Plan()?.startOrderMode==='performance'?'BEST PREVIOUS SS RANK FIRST':'FAIR RANDOM DRAW';
+  if(!confirm('MOVE '+bs28GroupName(groupId)+' to '+dest+'?\\n\\n'+displayMode+'\\nMain Control will validate the request and publish the official driver order. Keep this phone connected until the order is confirmed.'))return;
+  const requestId='marshal'+Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+  bs28Submitting=true;
+  $('bs28SwitchStatus').textContent='SENDING REQUEST TO MAIN CONTROL...';
+  bs28RenderMarshal();
+  try{
+   await reqRef.set({requestId,groupId,destination:dest,visitIndex:Number(group.visitIndex||0),authUid:uid,sessionId,epoch,status:'pending',requestedAt:Date.now()});
+   localStorage.setItem(bs28RequestKey(),JSON.stringify({requestId,groupId,destination:dest,savedAt:Date.now(),sessionId,epoch}));
+   bs28NextSSChoice='';
+   $('bs28SwitchStatus').textContent='REQUEST SENT · WAITING FOR MAIN CONTROL';
+  }catch(e){alert('Could not submit the SS request: '+(e.message||e));}
+  finally{bs28Submitting=false;bs28RenderMarshal();}
+  return;
  }
  const displayMode=bs28Plan()?.startOrderMode==='performance'?
    'BEST PREVIOUS SS RANK FIRST':
