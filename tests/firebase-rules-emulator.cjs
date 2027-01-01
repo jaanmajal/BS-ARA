@@ -7,6 +7,9 @@ const { ref, set, update, get } = require('firebase/database');
 const PROJECT_ID = 'demo-bsara-plan-c';
 const ORGANISER_UID = 'cs3Papt9wmcoTCD92Vggf0xcvX02';
 const RULES = fs.readFileSync('firebase_rules_v29.json', 'utf8');
+globalThis.BS28=require('../bs28-core.js');
+require('../mobile/marshal-reservations.js');
+require('../mobile/marshal-replay.js');
 
 async function main() {
   const env = await initializeTestEnvironment({
@@ -155,16 +158,28 @@ async function main() {
     // Main books the whole reservation registry atomically; only the assigned Marshal can read its SS.
     require('../mobile/marshal-reservations.js');
     const reservations=globalThis.BSARA_MARSHAL_RESERVATIONS;
-    const manualVisit={status:'active',eventId:'BOOK-TEST',stageIndex:0,reservationId:'manual-visit-1',authUid:'marshal-1',sessionId:'marshal-session-1',drivers:{D1:true},order:['D1'],groupId:'',drawId:'manual-draw-1',epoch:'one'};
+    const manualVisit={status:'active',eventId:'BOOK-TEST',stageIndex:0,reservationId:'manual-visit-1',authUid:'marshal-1',sessionId:'marshal-session-1',drivers:{D1:true},order:['D1'],groupId:'',drawId:'',epoch:'one'};
     const bookRef=organiserDb.ref('marshalStageReservations/BOOK-TEST');
     const booked=await bookRef.transaction(current=>reservations.book(current,manualVisit),undefined,false);
     assert.equal(booked.committed,true);
     await assertSucceeds(get(ref(assignedMarshalDb,'marshalStageReservations/BOOK-TEST/SS1')));
     await assertFails(get(ref(unassignedMarshalDb,'marshalStageReservations/BOOK-TEST/SS1')));
     await assertFails(set(ref(assignedMarshalDb,'marshalStageReservations/BOOK-TEST/SS2'),manualVisit));
-    const syncSummary={at:1000,sessionId:'marshal-session-1',reservationId:manualVisit.reservationId,pending:0,conflicts:0,proofs:{D1:'proof'},runs:{D1:'RUN-1'}};
+    // Assigned Marshal creates the exact reserved stage lock, writes penalties/result once, then releases it.
+    const bookLock={status:'running',eventId:'BOOK-TEST',stage:'SS1',authUid:'marshal-1',marshalSessionId:'marshal-session-1',driverId:'D1',runId:'BOOK-RUN',reservationId:manualVisit.reservationId};
+    await assertSucceeds(set(ref(assignedMarshalDb,'stageLocks/BOOK-TEST/SS1'),bookLock));
+    await assertSucceeds(set(ref(assignedMarshalDb,'marshalSessions/BOOK-TEST/marshal-1/activeLock'),{authUid:'marshal-1',driverId:'D1',stageKey:'0',stageName:'SS1',runId:'BOOK-RUN',marshalSessionId:'marshal-session-1',stageReservationId:manualVisit.reservationId}));
+    const bookPenalty=[{ruleId:'manual-test',name:'Manual test',points:1,count:1,at:1000}];
+    const bookResult={runId:'BOOK-RUN',status:'finish',source:'timer',marshalName:'Test Marshal',at:1000,ms:1234};
+    await assertSucceeds(set(ref(assignedMarshalDb,'events/BOOK-TEST/penalties/D1/0'),bookPenalty));
+    await assertSucceeds(set(ref(assignedMarshalDb,'events/BOOK-TEST/results/D1/0'),bookResult));
+    await assertSucceeds(set(ref(assignedMarshalDb,'stageLocks/BOOK-TEST/SS1'),null));
+    await assertSucceeds(set(ref(assignedMarshalDb,'marshalSessions/BOOK-TEST/marshal-1/activeLock'),null));
+    const bookEvent=(await get(ref(organiserDb,'events/BOOK-TEST'))).val();
+    const syncSummary={at:1000,sessionId:'marshal-session-1',reservationId:manualVisit.reservationId,pending:0,conflicts:0,proofs:{D1:reservations.proof(bookResult,bookPenalty)},runs:{D1:'BOOK-RUN'}};
     await assertSucceeds(set(ref(assignedMarshalDb,'marshalSyncStatus/BOOK-TEST/marshal-1'),syncSummary));
     await assertSucceeds(get(ref(organiserDb,'marshalSyncStatus/BOOK-TEST/marshal-1')));
+    assert.equal(reservations.complete(bookEvent,manualVisit,syncSummary),true);
     await assertFails(set(ref(assignedMarshalDb,'marshalStageReservations/BOOK-A-TEST/SS1'),{...manualVisit,eventId:'BOOK-A-TEST'}));
     const released=await bookRef.transaction(current=>reservations.release(current,manualVisit),undefined,false);
     assert.equal(released.committed,true);
