@@ -114,9 +114,10 @@ async function run(){
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'bsara-menu-'));
  try{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  const flags=['--headless','--disable-gpu','--disable-background-networking','--no-first-run','--user-data-dir='+profile];
+  const flags=['--headless','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--no-zygote','--disable-features=UseDBus','--user-data-dir='+profile];
   if(process.env.GITHUB_ACTIONS==='true')flags.push('--no-sandbox');
-  const child=spawn(chrome,[...flags,'http://127.0.0.1:'+server.address().port+'/'],{timeout:30000});
+  const childEnv={...process.env};delete childEnv.DBUS_SESSION_BUS_ADDRESS;
+  const child=spawn(chrome,[...flags,'http://127.0.0.1:'+server.address().port+'/'],{timeout:30000,env:childEnv});
   let err='';
   child.stdout.resume();child.stderr.on('data',b=>err+=b);
   const exit=new Promise((resolve,reject)=>{child.on('exit',resolve);child.on('error',reject)});
