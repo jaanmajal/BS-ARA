@@ -72,6 +72,7 @@ function apply(root,auth,p,now=Date.now()){
    devices:Object.entries(sessions).filter(([u,s])=>valid(u,s.marshalSessionId)&&!reg._users?.[u]&&!sessionBusy(u)).map(([uid,s])=>({uid,name:s.marshalName||uid,session:s.marshalSessionId})),
    review:Object.entries(queue).filter(([,x])=>x.status==='open').map(([key,x])=>({key,...x}))};
  }
+ if(state.mode==='B'&&p.action!=='mode')check(false,'Limited Spark Plan B uses Main-assigned reservations and direct rules-checked result replay. Autonomous operations are disabled.');
  if(p.action==='mode'){
   check(admin&&['A','B'].includes(p.mode)&&p.version===state.version,'Refresh Main before changing mode');
   check(!(state.mode==='B'&&p.mode==='A'),'Plan B is permanent for this event. Create a new event to use Plan A.');
