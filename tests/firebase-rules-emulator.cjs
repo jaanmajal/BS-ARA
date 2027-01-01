@@ -148,9 +148,9 @@ async function main() {
     await assert.rejects(unsupported('rotate'),/Autonomous operations are disabled/);
     await assert.rejects(unsupported('sync'),/Autonomous operations are disabled/);
     const groupMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-GROUP',session:'main',mode:'B',version:0},()=>true);
-    await assert.rejects(groupMode(),/Group Rotation/);
+    assert.equal((await groupMode()).state.mode,'B','Plan B mode accepts an event with Group Rotation enabled');
     const noDrawMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-NODRAW',session:'main',mode:'B',version:0},()=>true);
-    await assert.rejects(noDrawMode(),/Lock at least one manual SS driver draw/);
+    assert.equal((await noDrawMode()).state.mode,'B','Plan B mode does not require a separate manual SS assignment');
     await assertFails(get(ref(accountantDb,'raceDesk/APP-MODE')));
     await assertFails(set(ref(assignedMarshalDb,'raceDesk/APP-MODE/seq'),2));
     await assertFails(set(ref(organiserDb,'raceDesk/FREEZE-TEST/seq'),1));
