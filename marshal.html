@@ -2283,6 +2283,7 @@ async function processVisit(){
  if(!a.order.includes(String(selected()))||(!a.groupId&&!data.drawLocks?.[stage]))return;
  if(t.order&&t.order!==JSON.stringify(a)){t.error='Order changed. Select SS again.';showVisit();return}
  t.order=JSON.stringify(a);
+ const current=()=>visitTarget===t&&visitKey()===t.key&&JSON.stringify(visitAssignment())===t.order;
  verifyingVisit=true;showVisit();
  try{
   if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED){
