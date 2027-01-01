@@ -111,6 +111,10 @@ async function downloadVisit(current=()=>true){
  if(!modeB()||!loaded||!d||host.running||host.savingResult||host.pendingRun||!await host.verifyMarshalSessionOnline())throw Error('Select the SS and driver assigned by Main while connected.');
  const rows=await store.listAll(id);
  if(rows.some(x=>x.status==='conflict'||x.status==='pending'&&x.stageIndex!==s))throw Error('Finish syncing or review conflicts first.');
+ for(const old of await store.listReservations(id)){
+  const live=(await host.app.database().ref(BSARA_MARSHAL_RESERVATIONS.pathFor(id,old.stageIndex)).get()).val();
+  if(live?.reservationId!==old.reservationId)await store.clearReservation(id,old.stageIndex,old.reservationId,true);
+ }
  const a=BSARA_REPLAY.assignment({...host.data,groupRotationV28:host.bs28Plan()},s);
  if(!current()||!modeB()||host.running||host.pendingRun||host.savingResult||String(host.selected())!==d||!a.order.includes(d))throw Error('Selection changed. Select SS again.');
  const visit=await BSARA_MARSHAL_RESERVATIONS.refresh({db:host.app.database(),eventId:id,stageIndex:s,authUid:host.auth.currentUser.uid,sessionId:host.marshalSessionId,driverId:d});
