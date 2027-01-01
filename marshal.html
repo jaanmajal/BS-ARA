@@ -2319,7 +2319,7 @@ async function outboxStatus(){
  checkedVisit=v;checkedAudit=audit;updateMarshalStart();
  if((prior?.reservationId!==v?.reservationId)&&!running&&!pendingRun)render();
  showVisit();
- BSARA_FLOW.render($('araStatus'),{plan:window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'B':'A',stage:si,group:v?.groupId||bs28Plan()?.stageOwners?.['SS'+(si+1)]||'',online:!!(navigator.onLine&&online&&connectedToServer&&marshalSessionVerified&&!marshalAccessRevoked),current:running||pendingRun,reserved:!!v,roster:v?Object.keys(v.drivers):pendingStageDriverIds(si),flight:shown.find(x=>x.id===replaying)?.runId,rows:shown.map(x=>({...x,verified:!!x.receipt?.verified}))});
+ BSARA_FLOW.render($('araStatus'),{plan:window.RaceOps?.modeB()?'B':'A',stage:si,group:v?.groupId||bs28Plan()?.stageOwners?.['SS'+(si+1)]||'',online:!!(navigator.onLine&&online&&connectedToServer&&marshalSessionVerified&&!marshalAccessRevoked),current:running||pendingRun,reserved:!!v,roster:v?Object.keys(v.drivers):pendingStageDriverIds(si),flight:shown.find(x=>x.id===replaying)?.runId,rows:shown.map(x=>({...x,verified:!!x.receipt?.verified}))});
  if(eid!==activeEventId())return;
  let bar=$('durableStatus');
  if(!bar){
@@ -2419,24 +2419,6 @@ async function reconcileRuns(owner,bound){
  }
 }
 window.addEventListener('load',()=>{if(!marshalLinkMode)return;
- if(marshalRequestedEvent==='PLANB-TEST'){
-
-  const b=document.createElement('button');b.textContent='Plan B • confirm Main assignment';
-  b.id='pilotVerify';$('retrySync').after(b);
-  b.onclick=async()=>{
-   try{
-    if(running||pendingRun||savingResult||!connectedToServer||!await verifyMarshalSessionOnline())throw Error('Connect at base before verifying.');
-    const si=Number(stage),id=String(selected()),eid=activeEventId();
-    const previous=await BSARA_OFFLINE_STORE.listReservations(eid);
-    if(previous.some(x=>x.stageIndex!==si))throw Error('Verify release of the previous SS before downloading a new assignment.');
-    const gate=await ensureMarshalStageReservation(id,si);
-    if(!gate.ok||!gate.reservation||activeEventId()!==eid||Number(stage)!==si)throw Error(gate.error||'Select an approved driver and SS.');
-    if(bs28IsActive())data.groupRotationV28=clone(bs28Plan());
-    persist();
-    setMsg('SS'+(si+1)+' approved • '+Object.keys(gate.reservation.drivers).length+' drivers • '+gate.reservation.reservationId);
-   }catch(e){setMsg(e.message,true)}
-  };
- }
  outboxStatus().catch(e=>setMsg(e.message,true));
  let last='';
  setInterval(()=>{const signature=[activeEventId(),stage,selected(),window.RaceOps?.modeB(),connectedToServer,navigator.onLine,marshalSessionVerified,!!running,!!pendingRun,flushing].join('|');if(last!==signature){last=signature;outboxStatus().catch(console.warn)}},800);
@@ -3236,7 +3218,7 @@ function bs28RenderLiveStageBoard(plan,selectedGroupId,availableSS){
  }
  hint.textContent=!connected?'This is a cached view only. Connect this Marshal to Firebase to see and draw live stages.':
    !onlineState?'Stage verification is in progress. Wait for Firebase confirmation; do not draw from cached data.':
-   selectedGroupId?`For ${bs28GroupName(selectedGroupId)}, tap an OPEN/AVAILABLE SS. FINISH marks stages this group has completed and cannot be selected. Main Control may be offline.`:
+   selectedGroupId?(window.RaceOps?.modeB()?`For ${bs28GroupName(selectedGroupId)}, tap an OPEN/AVAILABLE SS. Main Control validates the request and publishes the official driver order.`:`For ${bs28GroupName(selectedGroupId)}, tap an OPEN/AVAILABLE SS. FINISH marks stages this group has completed and cannot be selected. Main Control may be offline.`):
    `Select a READY group above, then tap an OPEN/AVAILABLE SS. FINISH will mark stages already completed by that group.`;
 }
 
@@ -4349,7 +4331,7 @@ function directStatus(){
  updateMarshalStart();
  const info=$('directStatus'),retry=$('directRetry');
  const problem=directProblem();
- const msg=window.RaceOps?.modeB()&&planBReady()&&problem&&(!navigator.onLine||!connectedToServer)?'SS verified. Continue offline and reconnect to sync.':directChecking?'Checking Firebase…':directHint||problem||'Connected to Firebase • Main Control may be offline.';
+ const msg=window.RaceOps?.modeB()&&planBReady()&&problem&&(!navigator.onLine||!connectedToServer)?'Run data is queued locally. Reconnect to sync; a new SS needs Firebase. If all devices are offline, use Plan C.':directChecking?'Checking Firebase…':directHint||problem||'Connected to Firebase • Main Control may be offline.';
  if(info.textContent!==msg)info.textContent=msg;
  info.style.color=directHint||problem?'#ffcf88':'#86efbc';
  retry.disabled=!!(directChecking||connecting||!marshalLinkMode||!marshalLinkToken||marshalAccessRevoked||navigator.onLine===false||savingResult);
