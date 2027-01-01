@@ -55,6 +55,7 @@ function prepare(s,{id,stage,current,uid,session,switchToken,takeover,phone,nonc
  }
  const put=(key,value)=>{patch[key]=value};
  const path=k=>k+'/'+id;
+ if(phone&&mode?.mode==='B')put(path('pinAssignments')+'/'+uid,{state:'open',source:stage,id:nonce});
  for(const ss of stages){
   const gid=p?.stageOwners?.[ss],lock=locks?.[ss],prior=marks?.[ss];
   put(path('ssResets')+'/'+ss,{id:nonce,uid,at,previous:prior?.id||'',run:lock?.runId||'',
