@@ -52,6 +52,8 @@ main=setup+"""
 }"""
 phone=setup+"""
  stage=0;marshalName=uid;localStorage.setItem(marshalNameKey,uid);$('marshalNameInput').value=uid;
+ // Exercise the same explicit identity-save action required on a real Marshal phone.
+ $('saveMarshalName').click();
  marshalGateRef=db.ref('marshalSessions/CAMP-77/'+uid);
  await marshalGateRef.set({marshalName:uid,token:'training',enabled:true,marshalSessionId});
  if(!await bounded(verifyMarshalSessionOnline(),'Marshal session verification'))throw new Error('Marshal session verification failed');
@@ -66,7 +68,10 @@ phone=setup+"""
    liveLocks:bs28Locks,localStageLock,activeLock:startSession?.activeLock||null,
    localResult:data.results?.[selected()]?.[stage]||null,liveResult:bs28LiveResults?.[selected()]?.[stage]||null,
   drivers:Object.keys(data.drivers||{}),draw:drawOrderState(stage),marshalReady:window.BS28_MARSHAL_READY,
-  selected:$('driver').value,options:Array.from($('driver').options).map(o=>({value:o.value,text:o.text})),sync:$('syncMsg').textContent});
+  selected:$('driver').value,options:Array.from($('driver').options).map(o=>({value:o.value,text:o.text})),
+  marshalName,marshalLinkMode,marshalSessionVerified,bs28Starting,flushing,replaying,releasing,
+  localStageLock,activeLock:startSession?.activeLock||null,stageLockStored:localStorage.getItem(stageLockLocalKey('CAMP-77')),
+  sync:$('syncMsg').textContent});
  window.flush=flushPending;window.store=()=>Promise.race([BSARA_OFFLINE_STORE.listAll('CAMP-77'),new Promise((_,reject)=>setTimeout(()=>reject(new Error('offline store timed out')),5000))]);
 }"""
 errors=[]
@@ -157,6 +162,8 @@ with sync_playwright() as w:
   press(p,'.race-modal-confirm');press(p,'.race-modal-ok')
   p.wait_for_function('!phone().saving')
   p.wait_for_function('d=>store().then(rows=>rows.some(r=>r.driverId===d&&r.stageIndex===phone().stage))',arg=driver)
+  if not offline:
+   p.wait_for_function("async()=>{const locks=await snapshot('stageLocks/CAMP-77');const session=await snapshot('marshalSessions/CAMP-77/marshal-1');return !locks?.SS1&&!session?.activeLock}",timeout=10000)
   if offline:
    row=p.evaluate('d=>store().then(rows=>rows.find(r=>r.driverId===d&&r.stageIndex===phone().stage))',driver)
    assert row['status']!='synced',row
