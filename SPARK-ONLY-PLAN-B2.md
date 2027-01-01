@@ -19,7 +19,7 @@ This branch is isolated from `main`. Do not merge or deploy it until the Spark i
 
 Firebase Realtime Database client transactions and Security Rules are the only permitted shared-state coordination and authorization mechanisms for Plan B2.
 
-A client-side transaction is not a trusted server. Never place an organiser secret, reusable PIN, service-account credential, Admin SDK credential, or privileged signing key in browser code or public database data.
+A client-side transaction is not a trusted server. Never place an organiser secret, reusable PIN, service-account credential, Admin SDK credential, or privileged signing key in browser code or public database data. **Password/PIN decision: retain the existing stage-unlock password unchanged for now. Do not rotate, reset, replace, expose, or hard-code it as part of this work. Keep the current production password-verification path untouched. Its Spark-only replacement is deferred until a security-equivalent design is proven; do not claim that the password check is Spark-compatible if it relies on a trusted server.**
 
 Realtime Database Security Rules cannot run arbitrary application code and do not provide an Admin SDK. The design must therefore express every permission and invariant in rules and must not assume that a client can securely perform privileged organiser actions.
 
@@ -33,7 +33,7 @@ Avoid a multi-path workflow that can leave official results, reservation ownersh
 4. Preserve Plan A writes exactly; do not add broad Marshal write access at `events/$eventId` or another ancestor that would silently widen Plan A permissions.
 5. Ensure Plan B results are authoritative and visible to existing public result pages without an unsafe, non-atomic mirror.
 6. Ensure Plan C freeze/primary checks block every online Plan B2 write path.
-7. Replace server-only recovery/PIN features with an explicitly documented Spark-compatible organiser recovery design. Do not claim equivalent protection if it cannot be achieved without a trusted server.
+7. Preserve the existing stage-unlock password and its current production verification path unchanged for now. Defer any password/recovery redesign. Before a future Spark-only migration, document exactly how verification and rate limiting remain secure without exposing the password or weakening rules. Do not silently substitute a client-side password check.
 8. Add emulator tests for allowed and denied transitions, simultaneous reservation contention, duplicate/replayed submissions, disconnect/retry, stale session, disabled Marshal, one-way mode switch, result integrity and Plan C freeze.
 9. Keep a rollback path that does not restore stale event data over newer official results.
 
