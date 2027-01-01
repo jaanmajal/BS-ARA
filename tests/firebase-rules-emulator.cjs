@@ -24,6 +24,8 @@ async function main() {
       const seedEvent = async (eventId, planCActive) => {
         await set(ref(db, 'events/' + eventId), {
           drivers: { D1: { name: 'Test driver' } },
+          cutoffs: [60000],
+          gateTotals: [10],
           results: {},
           penalties: {},
           ...(planCActive ? { planCPrimary47: { active: true, eventId } } : {})
@@ -97,10 +99,16 @@ async function main() {
     }).database();
     await assertFails(set(ref(disabledMarshalDb,'marshalSessions/PLAN-B-TEST/marshal-disabled/enabled'),true));
 
-    // A Marshal cannot unlock an active run before its matching official result exists.
-    await assertFails(set(ref(assignedMarshalDb,'stageLocks/PLAN-B-TEST/SS1'),null));
+    // A Marshal cannot unlock another Marshal's stage lock.
+    await env.withSecurityRulesDisabled(async context => {
+      await set(ref(context.database(),'stageLocks/PLAN-B-TEST/SS2'), {
+        status:'running',eventId:'PLAN-B-TEST',stage:'SS2',authUid:'marshal-other',
+        marshalSessionId:'other-session',driverId:'D1',runId:'OTHER-RUN'
+      });
+    });
+    await assertFails(set(ref(assignedMarshalDb,'stageLocks/PLAN-B-TEST/SS2'),null));
     await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-TEST/results/D1/0'),{
-      runId:'WRONG-RUN',status:'finish',source:'marshal',at:1000,ms:1234
+      runId:'WRONG-RUN',status:'finish',source:'timer',marshalName:'Test Marshal',at:1000,ms:1234
     }));
     await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-TEST/dnfRosterCount'),2));
     await assertFails(set(ref(assignedMarshalDb,'stageResetAuthorizations/PLAN-B-TEST/SS1'),{
@@ -123,7 +131,8 @@ async function main() {
     await assertSucceeds(set(ref(assignedMarshalDb, 'events/PLAN-B-TEST/results/D1/0'), {
       runId: 'RUN-1',
       status: 'finish',
-      source: 'marshal',
+      source: 'timer',
+      marshalName: 'Test Marshal',
       at: 1000,
       ms: 1234
     }));
