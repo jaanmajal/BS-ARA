@@ -59,7 +59,9 @@ phone=setup+"""
  window.phone=()=>({stage,driver:selected(),ready:!$('start').disabled,running:!!running,
   pending:!!pendingRun,saving:savingResult,order:bs28Plan()?.orders?.G1?.[bs28Core.ss(stage)]?.order||[],
   group:bs28Plan()?.groups?.G1?.status,currentStage:bs28Plan()?.groups?.G1?.currentStage,live:bs28IsFirebaseLive(),
-  visitIndex:bs28Plan()?.groups?.G1?.visitIndex,msg:$('bs28SwitchStatus').textContent});
+  visitIndex:bs28Plan()?.groups?.G1?.visitIndex,msg:$('bs28SwitchStatus').textContent,
+  drivers:Object.keys(data.drivers||{}),draw:drawOrderState(stage),marshalReady:window.BS28_MARSHAL_READY,
+  selected:$('driver').value,options:Array.from($('driver').options).map(o=>({value:o.value,text:o.text})),sync:$('syncMsg').textContent});
  window.flush=flushPending;window.store=()=>Promise.race([BSARA_OFFLINE_STORE.listAll('CAMP-77'),new Promise((_,reject)=>setTimeout(()=>reject(new Error('offline store timed out')),5000))]);
 }"""
 errors=[]
@@ -131,7 +133,7 @@ with sync_playwright() as w:
   try:
    p.wait_for_function('d=>phone().driver===d&&phone().ready',arg=driver)
   except Exception:
-   print('START DEBUG',p.evaluate("""()=>({phone:phone(),drivers:Object.keys(data.drivers||{}),draw:drawOrderState(stage),marshalReady:window.BS28_MARSHAL_READY,plan:bs28Plan(),selected:$('driver').value,options:Array.from($('driver').options).map(o=>({value:o.value,text:o.text})),sync:$('syncMsg').textContent})"""))
+   print('START DEBUG',p.evaluate('phone()'))
    raise
   press(p,'#start')
   p.wait_for_function('phone().running',timeout=5000)
