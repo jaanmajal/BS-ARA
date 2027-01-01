@@ -219,11 +219,18 @@ async function main() {
     // only actor that writes the authoritative groupRotationV28 plan/order.
     await assertSucceeds(set(ref(assignedMarshalDb,'rotationRequests/GROUP-BLOCK-TEST/G1'),{
       status:'pending',authUid:'marshal-1',sessionId:'marshal-session-1',epoch:'epoch-1',
-      groupId:'G1',destination:'SS1',visitIndex:0,requestId:'req-valid',at:Date.now()
+      groupId:'G1',destination:'SS1',visitIndex:0,requestId:'req-valid-a',at:Date.now()
     }));
-    await assertFails(set(ref(assignedMarshalDb,'rotationRequests/GROUP-BLOCK-TEST/G2'),{
+    await assertSucceeds(set(ref(organiserDb,'rotationRequests/GROUP-BLOCK-TEST/G1/status'),'accepted'));
+    await assertSucceeds(set(ref(organiserDb,'raceModes/GROUP-BLOCK-TEST'),{mode:'B',version:1}));
+    // Plan B requires the exact live Marshal session and race-reset epoch on every request.
+    await assertSucceeds(set(ref(assignedMarshalDb,'rotationRequests/GROUP-BLOCK-TEST/G2'),{
+      status:'pending',authUid:'marshal-1',sessionId:'marshal-session-1',epoch:'epoch-1',
+      groupId:'G2',destination:'SS2',visitIndex:0,requestId:'req-valid-b',at:Date.now()
+    }));
+    await assertFails(set(ref(assignedMarshalDb,'rotationRequests/GROUP-BLOCK-TEST/G1'),{
       status:'pending',authUid:'marshal-1',sessionId:'wrong-session',epoch:'epoch-1',
-      groupId:'G2',destination:'SS2',visitIndex:0,requestId:'req-wrong-session',at:Date.now()
+      groupId:'G1',destination:'SS2',visitIndex:0,requestId:'req-wrong-session',at:Date.now()
     }));
 
     // Plan A -> Plan B is permitted for the organiser.
