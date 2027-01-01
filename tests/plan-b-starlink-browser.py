@@ -135,6 +135,7 @@ with sync_playwright() as w:
   t.evaluate('v=>v?db.goOnline():db.goOffline()',on)
   t.wait_for_function('v=>connected()===v',arg=on)
  def start(driver):
+  p.eval_on_selector('#driver',"(el,d)=>{el.value=d;el.dispatchEvent(new Event('change',{bubbles:true}))}",driver)
   try:
    p.wait_for_function('d=>phone().driver===d&&phone().ready',arg=driver)
   except Exception:
