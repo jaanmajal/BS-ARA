@@ -84,7 +84,7 @@ jobs:
       - name: Run Plan B Starlink browser integration
         env:
           NODE_PATH: ${{ github.workspace }}/operations/node_modules
-        run: operations/node_modules/.bin/firebase emulators:exec --only database --project demo-bsara-plan-b "python tests/plan-b-starlink-browser.py"
+        run: operations/node_modules/.bin/firebase emulators:exec --only database --project demo-bsara "python tests/plan-b-starlink-browser.py"
       - name: Test reservation contention and offline replay model
         env:
           NODE_PATH: ${{ github.workspace }}/operations/node_modules
