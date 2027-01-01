@@ -1000,7 +1000,7 @@ async function flushOne(owner,bound){try{if(!await checkRaceRestartBeforeSync())
 // reset/prepare passwords remain unchanged.
 function isUnlocked(){return true}
 const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.RaceOps?.pilot());
-// Limit the phone trial to the event covered by the matching rules.
+// Show manual assignment controls only for an event in the verified Plan B mode.
 (function(){
 
  const panel=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('div');
