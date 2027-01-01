@@ -257,7 +257,7 @@ async function main() {
 
     // Plan A/B Marshal scoring remains available before Plan C takes primary control.
     await assertSucceeds(set(ref(assignedMarshalDb, 'events/PLAN-B-TEST/penalties/D1/0'), [{name:'Penalty',count:1}]));
-    await assertFails(set(ref(assignedMarshalDb, 'events/PLAN-B-TEST/penalties/D1/0'), [{name:'Penalty',count:2}]));
+    await assertSucceeds(set(ref(assignedMarshalDb, 'events/PLAN-B-TEST/penalties/D1/0'), [{name:'Penalty',count:2}])); // same editable penalty workflow as Plan A
     await assertSucceeds(set(ref(assignedMarshalDb, 'events/PLAN-B-TEST/results/D1/0'), {
       runId: 'RUN-1', status: 'finish', source: 'timer', marshalName: 'Test Marshal', at: 1000, ms: 1234
     }));
