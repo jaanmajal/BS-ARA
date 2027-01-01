@@ -3891,7 +3891,7 @@ function bs28RenderMarshal(){
  let confirmed=ownReq?.requestId?ownReq:null;
  const receipt=plan.processedRequests?.[confirmed?.requestId];
  const direct=confirmed?.direct===true&&receipt?.status==='accepted'&&receipt.groupId===confirmed.groupId&&receipt.stage===confirmed.destination&&confirmed.sessionId===marshalSessionId&&confirmed.epoch===String(data.raceResetId||'');
- if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&confirmed&&!direct&&
+ if((window.RaceOps?.modeB()||window.BSARA_MARSHAL_RESERVATIONS_ENABLED)&&confirmed&&!direct&&
     (remoteRequest?.status!=='accepted'||remoteRequest.requestId!==confirmed.requestId||remoteRequest.authUid!==auth?.currentUser?.uid||remoteRequest.sessionId!==marshalSessionId||remoteRequest.epoch!==String(data.raceResetId||'')))confirmed=null;
  const applied=localStorage.getItem(bs28AppliedRequestKey())||'';
  if(!confirmed&&auth?.currentUser?.uid){
