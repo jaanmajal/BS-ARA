@@ -336,17 +336,8 @@ if(phone){
    if(!loaded||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave||host.hasPendingForEvent(event)||host.flushing)throw Error('Finish all timers, saves and sync first.');
    if(state.mode==='B'&&mode==='A')throw Error('Plan B is permanent for this event. Create a new event to use Plan A.');
    if(state.mode===mode)return;
-   if(!confirm('Switch '+event+' to Plan '+mode+' for all marshals?'+(mode==='B'?' This change is permanent for this event and cannot be reversed.':'')))return;
-   const id=event,version=state.version;
-   let out=await request('mode',{mode});
-   if(out.needsCheck){
-    if(id!==host.activeEventId()||version!==state.version)throw Error('Event changed. Refresh Main.');
-    if(!confirm(out.stages.join(', ')+' · Old marshal session marker, no server stage lock. Check the phone first. Is the timer stopped with NO unsynced results? OK switches to Plan '+mode+' and keeps existing records. Cancel if unsure.'))return;
-    if(id!==host.activeEventId()||version!==state.version||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave||host.hasPendingForEvent(id)||host.flushing)throw Error('Race state changed. Check Main before retrying.');
-    out=await request('mode',{mode,checkedMarkers:out.token});
-    if(out.needsCheck)throw Error('Marshal session changed. Check the phone again.');
-   }
-   state=out.state;paint();await inspect();
+   const next=await host.switchToB();
+   if(next){state=next;paint();info.textContent='Plan B active. Share the new link from Marshal Management.'}
   }).dataset.mode=mode;
  }
  releases=el('div','',panel);

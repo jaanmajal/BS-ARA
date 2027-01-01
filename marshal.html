@@ -1393,7 +1393,9 @@ body.marshal-view #raceControlPanel #faultReleaseButton{background:#ffca69;color
 <div id="dnfProgressPanel" class="dnf-progress hidden"><strong>DNF RESULT DETAILS</strong><span class="pill" id="dnfProgressTotal">Total gates: 10</span><div class="row" id="dnfGateInputRow"><div><label for="dnfGatesCleared">Gates cleared</label><input id="dnfGatesCleared" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="Gates cleared"></div></div><div id="dnfProgressInfo" class="dnf-progress-info" aria-live="polite">Enter the number of gates cleared before saving DNF.</div></div>
 <div class="row buttons"><button class="primary save-result" id="saveResult" disabled>SAVE RESULT</button><span id="pendingStatus" class="muted">After STOP, check the finish time and penalties with the driver. Confirm the finish time, then select SAVE RESULT.</span></div>
 <div id="paperTimer" hidden></div>
-<div class="row timer-selectors ss-only"><div class="ss-field"><label for="stageSelect">SS</label><select id="stageSelect"></select></div></div>
+<div class="row timer-selectors ss-only"><div class="ss-field"><label for="stageSelect">SS</label><select id="stageSelect"></select>
+<button type="button" id="resetPhoneSS" style="width:100%;min-height:42px;margin-top:6px;background:#662734;color:white">Reset SS with organiser PIN</button>
+<button type="button" hidden id="exportResetRun">Export interrupted run for review</button></div></div>
 <div class="marshal-identity" id="marshalIdentityPanel">
   <div class="marshal-identity-head">
     <div class="marshal-identity-icon"><span aria-hidden="true">♙</span></div>
@@ -1526,8 +1528,9 @@ body.marshal-view #raceControlPanel #faultReleaseButton{background:#ffca69;color
   if(syncMsg)host.appendChild(syncMsg);
 })();
 </script>
-<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/plan-b-handover.js?v=1"></script><script src="mobile/race-operations.js?v=planb-shared-20270101"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=director484"></script><script src="mobile/marshal-reservations.js?v=planb-shared-20270101"></script><script src="mobile/spark-engine.js?v=planb-shared-20270101"></script><script src="mobile/spark-db.js?v=484"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
+<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/plan-b-handover.js?v=1"></script><script src="mobile/ss-reset.js?v=1"></script><script src="mobile/race-operations.js?v=reset1"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=reset1"></script><script src="mobile/marshal-reservations.js?v=planb-shared-20270101"></script><script src="mobile/spark-engine.js?v=planb-shared-20270101"></script><script src="mobile/spark-db.js?v=484"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
 (()=>{'use strict';
+let resetFeed=null,resetListener=null,resetSeen={},selectAfterReset=false;
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
 function hideConnectionToast(){if(connectionToastTimer){clearTimeout(connectionToastTimer);connectionToastTimer=null}if(connectionToastNode){connectionToastNode.classList.remove('visible');const old=connectionToastNode;setTimeout(()=>old.remove(),220);connectionToastNode=null}}
 function showConnectionToast(type,title,message,duration=0){hideConnectionToast();let host=document.getElementById('connectionToastHost');if(!host){host=document.createElement('div');host.id='connectionToastHost';host.className='connection-toast-host';host.setAttribute('aria-live','polite');host.setAttribute('aria-atomic','true');document.body.appendChild(host)}const icon=type==='success'?'✓':type==='error'?'×':type==='loading'?'◌':type==='offline'?'↔':'•';const node=document.createElement('div');node.className='connection-toast '+type;node.style.setProperty('--toast-duration',(duration/1000)+'s');const iconEl=document.createElement('div');iconEl.className='connection-toast-icon';iconEl.textContent=icon;const copy=document.createElement('div');copy.className='connection-toast-copy';const heading=document.createElement('div');heading.className='connection-toast-title';heading.textContent=title;const detail=document.createElement('div');detail.className='connection-toast-message';detail.textContent=message;copy.append(heading,detail);const close=document.createElement('button');close.type='button';close.className='connection-toast-close';close.setAttribute('aria-label','Dismiss notification');close.textContent='×';close.onclick=hideConnectionToast;const progress=document.createElement('div');progress.className='connection-toast-progress';const bar=document.createElement('span');progress.appendChild(bar);node.append(iconEl,copy,close,progress);host.appendChild(node);connectionToastNode=node;requestAnimationFrame(()=>node.classList.add('visible'));if(duration>0)connectionToastTimer=setTimeout(hideConnectionToast,duration);return node}
@@ -1592,13 +1595,13 @@ function showStageLockConflictModal(stageName,lock,driverId,driver){
   const logo=el('img','');logo.src='logo.png';logo.alt='RC CRAWLER competition logo by TEC-ARTS CRAWLER';logo.style.cssText='display:block;width:78px;height:72px;object-fit:contain;margin:0 auto 4px;background:transparent';logo.onerror=()=>logo.remove();logoWrap.append(logo);modal.append(logoWrap);
   const top=el('div','race-modal-top');top.append(el('div','race-modal-icon','🔒'));
   const heading=el('div','race-modal-heading');heading.append(el('div','race-modal-kicker','STAGE LOCK · v27.7.8'));
-  const title=el('h2','race-modal-title','Stage already in use');title.id='stageLockConflictTitle';heading.append(title);
-  heading.append(el('p','race-modal-subtitle',stageName+' is currently reserved by another marshal.'));top.append(heading);
+  const title=el('h2','race-modal-title',lock?.runId?'Stage already in use':'Reset '+stageName);title.id='stageLockConflictTitle';heading.append(title);
+  heading.append(el('p','race-modal-subtitle',stageName+' · Check the course before releasing this stage.'));top.append(heading);
   const closeX=el('button','race-modal-close','×');closeX.type='button';closeX.setAttribute('aria-label','Close stage lock notice');top.append(closeX);modal.append(top);
   const body=el('div','race-modal-body');const card=el('div','race-modal-driver');card.append(el('div','race-modal-number',driver.num?'#'+driver.num:'DRIVER'));
   const driverInfo=el('div','');driverInfo.append(el('div','race-modal-driver-name',driver.name||driver.label));driverInfo.append(el('div','race-modal-meta','LOCKED STAGE · '+stageName));card.append(driverInfo);body.append(card);
   const owner=String(lock?.marshalName||'another marshal').trim()||'another marshal';
-  body.append(el('div','race-modal-info','👤  Marshal '+owner+' currently holds this stage lock.'));
+  if(lock?.runId)body.append(el('div','race-modal-info','👤  Marshal '+owner+' currently holds this stage lock.'));
   if(driver.detail)body.append(el('div','race-modal-empty',driver.detail));
   body.append(el('div','race-modal-notice','Wait for SAVE RESULT before retrying. The organiser can release a stuck stage here using the six-digit admin PIN after confirming that nobody is racing. Unlocking does NOT start the timer: select the driver and press START again to begin at 00:00:00. This is disabled when Main Control closes marshal access.'));
 
@@ -1617,18 +1620,6 @@ function showStageLockConflictModal(stageName,lock,driverId,driver){
   backdrop.append(modal);backdrop.addEventListener('click',e=>{if(e.target===backdrop&&!busy)finish(false)});
   document.body.append(backdrop);document.addEventListener('keydown',onKey);
   pin.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();unlock.click()}});
-  // v27.7.5: anonymous marshals cannot use Main Control organiser permissions.
-  // A short-lived, run-bound Firebase Rules v7 proof authorizes deleting only
-  // the approved run. Avoid a local transaction cache abort for run-ID locks.
-  // A legacy lock without runId uses a guarded transaction instead.
-  const describeError=(step,e)=>{
-    const code=String(e?.code||e?.name||'ERROR').toUpperCase();
-    const detail=String(e?.message||e||'unknown error');
-    if(/PERMISSION_DENIED|PERMISSION DENIED/.test(code+' '+detail)){
-      return step+' — PERMISSION_DENIED. The marshal Firebase account is not authorized for this operation. Confirm Firebase Realtime Database Rules v7 is published (not Firestore Rules), and Main Control has the marshal link OPEN.';
-    }
-    return step+' — '+code+': '+detail;
-  };
   unlock.onclick=async()=>{
     if(busy)return;
     const entered=pin.value;
@@ -1648,142 +1639,19 @@ function showStageLockConflictModal(stageName,lock,driverId,driver){
       feedback.textContent='INCORRECT PIN. Stage remains locked.';pin.focus();return;
     }
     busy=true;unlock.disabled=true;retry.disabled=true;close.disabled=true;closeX.disabled=true;
-    let proofRef=null,proofWritten=false;
-    const eventId=activeEventId();
-    const show=(step,extra='')=>{feedback.textContent=step+(extra?' — '+extra:'');};
+    const id=activeEventId(),uid=auth?.currentUser?.uid,session=marshalSessionId;
+    const valid=()=>activeEventId()===id&&uid&&uid===auth?.currentUser?.uid&&session===marshalSessionId&&
+      marshalSessionVerified&&!marshalAccessRevoked&&connectedToServer&&navigator.onLine&&!savingResult&&!bs28Starting;
     try{
-      show('1/5 Verifying marshal access');
-      let sessionOK=false;
-      try{sessionOK=await verifyMarshalSessionOnline()}
-      catch(e){throw Error(describeError('SESSION CHECK',e))}
-      if(!sessionOK)throw Error('MARSHAL LINK CLOSED or session invalid. Ask Main Control to open the marshal access link.');
-      let enabled;
-      try{enabled=(await app.database().ref('marshalAccessControl/'+eventId+'/enabled').once('value')).val()}
-      catch(e){throw Error(describeError('MARSHAL ACCESS CHECK',e))}
-      if(enabled!==true){
-        showMarshalAccessBlocked('Main Control closed marshal access. PIN cannot override the closed link.');
-        throw Error('MARSHAL LINK CLOSED. PIN cannot override this.');
-      }
-      show('2/5 Reading Firebase stage lock');
-      const lockRef=app.database().ref('stageLocks/'+eventId+'/'+stageName);
-      let exactLock;
-      try{exactLock=(await lockRef.once('value')).val()}
-      catch(e){throw Error(describeError('STAGE LOCK READ',e))}
-      if(!exactLock){
-        setMsg(stageName+' is already unlocked. Timer remains stopped. Press START to begin the new run.',false);
-        finish('unlocked');return;
-      }
-      // The displayed lock may be stale after other devices update the run.
-      // Re-read immediately and display the CURRENT occupant before resetting.
-      const changed=stableStringify(exactLock)!==stableStringify(lock);
-      const lockedDriverId=String(exactLock.driverId||exactLock.driver||exactLock.id||'');
-      const stageIndex=Number(stageName.replace('SS',''))-1;
-      let resultConfirmed=false;
-      if(lockedDriverId&&Number.isInteger(stageIndex)&&stageIndex>=0){
-        try{
-          const saved=(await app.database().ref('events/'+eventId+'/results/'+lockedDriverId+'/'+stageIndex).once('value')).val();
-          resultConfirmed=!!(saved&&['finish','dnf','dns'].includes(String(saved.status||'').toLowerCase()));
-        }catch(e){throw Error(describeError('SAVED RESULT CHECK',e))}
-      }
-      const runIsActive=String(exactLock.status||'').toLowerCase()==='running';
-      let message='Reset stage '+eventId+' / '+stageName+'?\n\n'+
-        'Current driver: '+(exactLock.driverName||lockedDriverId||'Unknown')+'\n'+
-        'Current marshal: '+(exactLock.marshalName||'Unknown');
-      if(changed)message+='\n\nNOTICE: This lock changed since the popup opened. The CURRENT lock shown above will be reset.';
-      if(runIsActive&&!resultConfirmed)message+='\n\nWARNING: Firebase has NOT confirmed a saved result for this run. Check that nobody is racing and save/export any pending results.';
-      else if(resultConfirmed)message+='\n\nA matching saved result exists. Saved results will NOT be deleted.';
-      else message+='\n\nNo matching saved result was found. Verify the current marshal is finished.';
-      if(!confirm(message)){show('Cancelled. Lock unchanged.');return;}
-      if(runIsActive&&!resultConfirmed&&!confirm('FINAL CHECK: No vehicle is running '+stageName+'. Release this lock even though the result may be unsaved?')){
-        show('Cancelled. Lock unchanged.');return;
-      }
-      // Rules v7 require a short-lived PIN proof. We must not attempt the
-      // privileged reset directly with an anonymous Firebase session.
-      show('3/5 Authorizing admin PIN with Firebase');
-      proofRef=app.database().ref('stageResetAuthorizations/'+eventId+'/'+stageName);
-      const runId=exactLock.runId===null||exactLock.runId===undefined?'__LEGACY__':exactLock.runId;
-      const proof={authUid:String(auth?.currentUser?.uid||''),runId,pinHash:digest,issuedAt:firebase.database.ServerValue.TIMESTAMP};
-      if(!proof.authUid)throw Error('FIREBASE SIGN-IN MISSING: Reconnect the marshal session.');
-      try{await proofRef.set(proof);proofWritten=true;}
-      catch(e){throw Error(describeError('PIN AUTHORIZATION WRITE',e))}
-      // Verify that the PIN proof was actually stored on the server and matches
-      // our current anonymous session before trying the protected deletion.
-      let storedProof;
-      try{storedProof=(await proofRef.once('value')).val()}
-      catch(e){throw Error(describeError('PIN AUTHORIZATION READ',e))}
-      if(!storedProof||storedProof.authUid!==proof.authUid||storedProof.pinHash!==digest||String(storedProof.runId)!==String(runId)){
-        throw Error('PIN PROOF NOT CONFIRMED. The lock was NOT reset. Retry after checking Firebase synchronization.');
-      }
-      show('4/5 Checking that this is still the approved run');
-      let currentLock;
-      try{currentLock=(await lockRef.once('value')).val()}
-      catch(e){throw Error(describeError('LATEST STAGE LOCK READ',e))}
-      if(currentLock){
-        // A runId is unique per attempt. The Firebase Rules v7 delete permission
-        // ALSO checks proof.runId against the CURRENT server data.runId, so a new
-        // run cannot be deleted even if it starts after this final read.
-        const approvedRunId=exactLock.runId==null?'':String(exactLock.runId);
-        const currentRunId=currentLock.runId==null?'':String(currentLock.runId);
-        if(approvedRunId && currentRunId!==approvedRunId){
-          throw Error('STAGE WAS TAKEN OVER BEFORE UNLOCK: Another run now owns '+stageName+'. Nothing was deleted. Close this popup and retry.');
-        }
-        if(!approvedRunId && stableStringify(currentLock)!==stableStringify(exactLock)){
-          throw Error('LEGACY STAGE LOCK CHANGED: The existing lock has no run ID and its contents changed. Nothing was deleted. Inspect the current driver and try again.');
-        }
-        if(approvedRunId){
-          // IMPORTANT: Do not use transaction(current => current === null ?
-          // undefined : ...) here. The Realtime Database SDK can first invoke
-          // a transaction with an empty LOCAL cache, aborting it even though a
-          // matching lock exists on the server. Rules v7 provides an atomic,
-          // run-ID-bound delete guard, so remove() is both safer and reliable.
-          show('4/5 Force unlocking the approved run in Firebase');
-          try{await lockRef.remove()}
-          catch(e){throw Error(describeError('SERVER-PROTECTED STAGE LOCK REMOVE',e))}
-        }else{
-          // Older locks without a run ID have no unique server-side identity.
-          // Preserve Main Control's exact-lock transaction safety for these.
-          // On a missing initial local cache, return null (not undefined) so
-          // Firebase can do a server compare-and-set / retry with server data.
-          show('4/5 Resetting legacy lock with an exact-match transaction');
-          let tx;
-          try{
-            tx=await lockRef.transaction(current=>{
-              if(current===null)return null;
-              if(stableStringify(current)!==stableStringify(exactLock))return;
-              return null;
-            },undefined,false);
-          }catch(e){throw Error(describeError('LEGACY STAGE LOCK RESET',e))}
-          if(!tx.committed){
-            throw Error('LEGACY STAGE LOCK CHANGED during the reset. No different run was deleted. Use Main Control to clear a lock that keeps changing.');
-          }
-        }
-      }
-      show('5/5 Confirming stage is unlocked');
-      let remaining;
-      try{remaining=(await lockRef.once('value')).val()}
-      catch(e){throw Error(describeError('STAGE LOCK VERIFY',e))}
-      if(remaining){
-        const approvedId=exactLock.runId==null?'':String(exactLock.runId);
-        const remainingId=remaining.runId==null?'':String(remaining.runId);
-        if(approvedId && remainingId && remainingId!==approvedId){
-          throw Error('STAGE WAS RELEASED BUT ANOTHER MARSHAL ALREADY CLAIMED IT. Results were not deleted. Close the popup to see the current owner.');
-        }
-        throw Error('RESET NOT CONFIRMED: Firebase still shows a stage lock. Check that Rules v7 is published and the link is open.');
-      }
-      if(localStageLock&&localStageLock.eventId===eventId&&localStageLock.stage===stageName&&String(localStageLock.runId||'')===String(exactLock.runId||'')){
-        localStageLock=null;try{localStorage.removeItem(stageLockLocalKey(eventId))}catch(e){}
-      }
-      setMsg('ADMIN FORCE UNLOCK SUCCESS: '+eventId+' / '+stageName+'. Timer remains STOPPED. Press START for a new 00:00:00 run. Saved results were not deleted.',false);
-      finish('unlocked');
+     feedback.textContent='Checking current SS ownership…';
+     if(!await verifyMarshalSessionOnline()||!valid())throw Error('Reconnect with the current Marshal link.');
+     const after=await SSReset.reset({db:app.database(),id,stage:stageName,phone:true,uid,session,digest,valid});
+     if(!after){feedback.textContent='Cancelled. Re-enter PIN to try again.';return}
+     setMsg(stageName+' released. Select SS to continue with the original order.',false);
+     finish('unlocked');
     }catch(e){
-      const message=String(e?.message||e);
-      show('UNLOCK FAILED',message);
-      setMsg('Stage '+stageName+' unlock failed: '+message,true);
+     feedback.textContent='Reset unverified. Check live assignment and PIN. '+e.message;
     }finally{
-      if(proofWritten&&proofRef){
-        try{await proofRef.remove()}
-        catch(e){console.warn('Could not remove expiring stage reset proof:',e?.code||e?.message||e)}
-      }
       busy=false;unlock.disabled=false;retry.disabled=false;close.disabled=false;closeX.disabled=false;
     }
   };
@@ -1794,6 +1662,8 @@ async function releaseStageLockIfResultAlreadySaved(lock,eventId,stageIndex){if(
 // v27.7.6: Unlocking a stage must never carry the original START click through to timer creation.
 // The newly assigned marshal must explicitly press START after the lock has been cleared.
 function markStageReadyAfterUnlock(stageName,detail){
+  if(window.RaceOps?.modeB()){setMsg(detail+' Select '+stageName+' again to resume the saved order.',false);return}
+
   if(running||pendingRun)return; // Do not interfere with any unfinished local attempt.
   try{localStorage.setItem(lastClockKey,'0')}catch(e){}
   $('clock').textContent='00:00:00';
@@ -1828,7 +1698,7 @@ async function ensureMarshalStageReservation(driverId,stageIndex){
  if(online&&connectedToServer&&navigator.onLine&&app)return {ok:true,reservation:null};
  return {ok:false,error:'No verified SS reservation is stored on this phone. Reconnect at base while online and start the assigned SS once to cache its driver roster.'};
 }
-async function acquireFirebaseStageLock(driverId,stageIndex,replayId="",reservationId=""){const background=window.BSARA_MARSHAL_RESERVATIONS_ENABLED?!!replayId:!!reservationId;if(expiredMarshal()){checkExpiry();return false}if(!marshalLinkMode)return true;if(!background&&!(window.RaceOps?.modeB()&&!window.BSARA_MARSHAL_RESERVATIONS_ENABLED)&&window.BS28_MARSHAL_READY&&bs28Plan()?.enabled&&bs28Plan().assignmentMode==='manual'&&!running&&!pendingRun){
+async function acquireFirebaseStageLock(driverId,stageIndex,replayId="",reservationId="",replayReset=""){const background=window.BSARA_MARSHAL_RESERVATIONS_ENABLED?!!replayId:!!reservationId;if(expiredMarshal()){checkExpiry();return false}if(!marshalLinkMode)return true;if(!background&&!(window.RaceOps?.modeB()&&!window.BSARA_MARSHAL_RESERVATIONS_ENABLED)&&window.BS28_MARSHAL_READY&&bs28Plan()?.enabled&&bs28Plan().assignmentMode==='manual'&&!running&&!pendingRun){
  if(!await bs28ValidateStart(String(driverId),stageIndex))return false;
  try{if((await dbRef.child('results/'+driverId+'/'+stageIndex).get()).exists()){alert('This driver already has a result for this stage. Choose a pending group member.');return false}}
  catch(err){alert('Could not verify the driver result: '+err.message);return false}
@@ -1838,11 +1708,13 @@ if(!replayId&&draw.exists&&!hasLockedRoster){
  alert('The saved SS driver order is incomplete or this driver is not in the order. No timer started.');return false;
 }
 try{
+ const resetId=(await app.database().ref('ssResets/'+eventId+'/'+stageName+'/id').get()).val()||'';
+ if((replayId&&resetId!==replayReset)||(localStageLock?.runId===runId&&(localStageLock.resetId||'')!==resetId))return false;
  await ref.get();
  const tx=await ref.transaction(current=>{
  if(current)return (current.reservationId||'')===reservationId&&current.status==='running'&&current.runId===runId&&current.authUid===authUid&&current.marshalSessionId===marshalSessionId&&current.driverId===String(driverId)?current:undefined;
  const selectedDriver=data.drivers?.[String(driverId)]||{};
- return {status:'running',eventId,stage:stageName,...(reservationId?{reservationId}:{}),marshalSessionId,authUid,marshalName:savedName,driverId:String(driverId),driverName:String(selectedDriver.name||''),driverNum:String(selectedDriver.num||''),runId,startedAt:Date.now()};
+ return {status:'running',eventId,stage:stageName,...(resetId?{resetId}:{}),...(reservationId?{reservationId}:{}),marshalSessionId,authUid,marshalName:savedName,driverId:String(driverId),driverName:String(selectedDriver.name||''),driverNum:String(selectedDriver.num||''),runId,startedAt:Date.now()};
 },undefined,false);if(!tx.committed||!tx.snapshot.val()||tx.snapshot.val().marshalSessionId!==marshalSessionId||tx.snapshot.val().driverId!==String(driverId)||tx.snapshot.val().authUid!==authUid){if(replayId)return false;const lock=tx.snapshot?.val();if(lock&&lock.status==='running'&&await releaseStageLockIfResultAlreadySaved(lock,eventId,stageIndex)){
   markStageReadyAfterUnlock(stageName,'Previous result was already saved and its lock was released.');
   return false;
@@ -1866,7 +1738,7 @@ if(action==='check'){
   }
   return false;
 }
-return false}const confirmedLock=tx.snapshot.val();if(!background)localStageLock={eventId,stage:stageName,driverId:String(driverId),runId:confirmedLock.runId,marshalSessionId,authUid,reservationId:confirmedLock.reservationId||null};try{const activeLock={driverId:String(driverId),stageKey:String(stageIndex),stageName,runId:confirmedLock.runId,marshalSessionId,authUid,stageReservationId:confirmedLock.reservationId||null,updatedAt:Date.now()};const activeRef=marshalGateRef.child('activeLock');
+return false}const confirmedLock=tx.snapshot.val();if(!background)localStageLock={eventId,resetId:confirmedLock.resetId||"",stage:stageName,driverId:String(driverId),runId:confirmedLock.runId,marshalSessionId,authUid,reservationId:confirmedLock.reservationId||null};try{const activeLock={driverId:String(driverId),stageKey:String(stageIndex),stageName,runId:confirmedLock.runId,marshalSessionId,authUid,stageReservationId:confirmedLock.reservationId||null,updatedAt:Date.now()};const activeRef=marshalGateRef.child('activeLock');
  const priorActive=(await activeRef.get()).val();
  if(priorActive&&!(priorActive.runId===activeLock.runId&&priorActive.marshalSessionId===marshalSessionId&&priorActive.authUid===authUid&&priorActive.driverId===String(driverId))){
   // Recover only a stale pointer from this same phone/session. Never clear a
@@ -1937,6 +1809,7 @@ async function recoverOldFalseStart(lock,visit,d,s){
 }
 async function acquireStageLock(driverId,stageIndex,fromStart=false){
  if(window.RaceOps?.blocked?.())return false;
+ if(selectAfterReset){setMsg('Select an SS first.',true);return false}
  if(releasing){setMsg('Release in progress. Wait for Main.',true);return false}
  if(marshalLinkMode){
   let approved;
@@ -2090,6 +1963,13 @@ function setFinishTime(at){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkExpiry()});
 window.araSwitchBlocked=()=>!!(running||pendingRun||savingResult||flushing||pending.length||localStageLock?.runId);
 function showMarshalAccessBlocked(message){
+ try{
+  archiveInterrupted(activeEventId());
+  if(localStageLock?.eventId===activeEventId()){
+   localStorage.removeItem(stageLockLocalKey(activeEventId()));localStageLock=null;
+   localStorage.removeItem(pendingRunKey);pendingRun=null;
+  }
+ }catch(e){console.warn('Keep local timer backup',e)}
  marshalAccessRevoked=true;
  marshalSessionVerified=false;
  try{localStorage.removeItem(marshalSessionVerifiedKey(activeEventId()))}catch(e){}
@@ -2101,7 +1981,7 @@ function showMarshalAccessBlocked(message){
  let overlay=document.getElementById('marshalAccessBlocked');
  if(!overlay){
   overlay=document.createElement('div');overlay.id='marshalAccessBlocked';overlay.className='race-modal-backdrop';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','marshalAccessBlockedTitle');
-  overlay.innerHTML='<section class="race-modal marshal-closed-modal"><div style="text-align:center;padding:18px 20px 4px"><img src="logo.png" alt="RC CRAWLER logo by TEC-ARTS CRAWLER" style="display:block;width:76px;height:76px;object-fit:contain;margin:0 auto 12px;border-radius:12px" onerror="this.remove()"></div><div class="race-modal-top"><div class="race-modal-icon" style="background:linear-gradient(145deg,#b45309,#7f1d1d);box-shadow:0 8px 24px rgba(180,83,9,.25)">🔒</div><div class="race-modal-heading"><div class="race-modal-kicker" style="color:#ffc56b">ACCESS CONTROL</div><h2 class="race-modal-title" id="marshalAccessBlockedTitle">Marshal access closed</h2><p class="race-modal-subtitle">This event-specific marshal link is currently unavailable.</p></div></div><div class="race-modal-success"><div class="race-modal-success-subtitle" id="marshalAccessBlockedMessage" style="font-size:15px;line-height:1.6;color:#d5e3f8">Marshal link is closed for now. Contact organiser for clarification.</div></div><div class="race-modal-actions"><button id="marshalRetryAccess" class="race-modal-ok" type="button">↻ RETRY</button></div><div style="text-align:center;padding:0 16px 18px;color:#aab9ce;font-size:11px;letter-spacing:.04em">© TEC-ARTS CRAWLER • RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · ALL RIGHTS RESERVED</div></section>';
+  overlay.innerHTML='<section class="race-modal marshal-closed-modal"><div style="text-align:center;padding:18px 20px 4px"><img src="logo.png" alt="RC CRAWLER logo by TEC-ARTS CRAWLER" style="display:block;width:76px;height:76px;object-fit:contain;margin:0 auto 12px;border-radius:12px" onerror="this.remove()"></div><div class="race-modal-top"><div class="race-modal-icon" style="background:linear-gradient(145deg,#b45309,#7f1d1d);box-shadow:0 8px 24px rgba(180,83,9,.25)">🔒</div><div class="race-modal-heading"><div class="race-modal-kicker" style="color:#ffc56b">ACCESS CONTROL</div><h2 class="race-modal-title" id="marshalAccessBlockedTitle">Marshal access closed</h2><p class="race-modal-subtitle">This event-specific marshal link is currently unavailable.</p></div></div><div class="race-modal-success"><div class="race-modal-success-subtitle" id="marshalAccessBlockedMessage" style="font-size:15px;line-height:1.6;color:#d5e3f8">Link closed or replaced. After a plan change, use the NEW link from Main Control. Contact organiser for clarification.</div></div><div class="race-modal-actions"><button id="marshalRetryAccess" class="race-modal-ok" type="button">↻ RETRY</button></div><div style="text-align:center;padding:0 16px 18px;color:#aab9ce;font-size:11px;letter-spacing:.04em">© TEC-ARTS CRAWLER • RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · ALL RIGHTS RESERVED</div></section>';
   document.body.appendChild(overlay);
   const retry=overlay.querySelector('#marshalRetryAccess');
   if(retry)retry.addEventListener('click',()=>{retry.disabled=true;retry.textContent='REFRESHING...';window.location.reload()});
@@ -2109,7 +1989,7 @@ function showMarshalAccessBlocked(message){
  overlay.style.display='flex';
  window.dispatchEvent(new Event('ara-access-closed'));
  const msg=document.getElementById('marshalAccessBlockedMessage');
- if(msg)msg.textContent=expiredMarshal()?'Marshal access expired 24 hours after event finish.':'Marshal link is closed for now. Contact organiser for clarification.';
+ if(msg)msg.textContent=expiredMarshal()?'Marshal access expired 24 hours after event finish.':'Link closed or replaced. After a plan change, use the NEW link from Main Control. Contact organiser for clarification.';
  const retry=document.getElementById('marshalRetryAccess');if(retry){retry.disabled=false;retry.textContent='↻ RETRY'}
  setMsg('MARSHAL ACCESS CLOSED. No further results can be submitted from this link.',true)
 }
@@ -2340,6 +2220,18 @@ async function processVisit(){
    if(!current())throw Error('The draw changed. Select this SS again.');
    if(!visit){
     BSARA_HANDOVER.describe(livePlan,'SS'+(si+1));
+    if(!liveRequest){
+     const ss='SS'+(si+1),resetId=(await app.database().ref('ssResets/'+eid+'/'+ss+'/id').get()).val();
+     if(resetId&&current()){
+      if(!confirm('Resume '+a.groupId+' at '+ss+' with the saved driver order?'))throw Error('Choose an SS to resume.');
+      const requestId='resume-'+crypto.randomUUID(),groupId=a.groupId;
+      const payload={resume:true,resetId,requestId,groupId,destination:ss,authUid:uid,sessionId:marshalSessionId,
+       visitIndex:livePlan.groups[groupId].visitIndex,epoch,status:'pending',requestedAt:Date.now()};
+      await app.database().ref('rotationRequests/'+eid+'/'+groupId).set(payload);
+      localStorage.setItem(bs28RequestKey(),JSON.stringify({...payload,savedAt:Date.now()}));
+      throw Error('Resume requested. Waiting for Main Control to verify the original draw.');
+     }
+    }
     t.handover=true;
     throw Error('This phone needs Main approval. Request a handover to keep the existing order.');
    }
@@ -2477,11 +2369,13 @@ async function reconcileRuns(owner,bound){
    await BSARA_REPLAY.replay(r,{event:owner,uid:auth?.currentUser?.uid,session:marshalSessionId,ready,
     read:async()=>(await bound.get()).val(),equal:sameValue,normalize:normalizePenaltyList,
     claim:async row=>{
+      const marker=(await app.database().ref('ssResets/'+owner+'/SS'+(row.stageIndex+1)+'/id').get()).val()||'';
+      if(marker!==(row.resetId||''))throw Object.assign(Error('SS reset. Preserve this attempt for organiser review.'),{review:true});
       if(row.reservationId){
        const v=(await app.database().ref('marshalStageReservations/'+owner+'/SS'+(row.stageIndex+1)).get()).val();
        if(!window.BSARA_MARSHAL_RESERVATIONS_ENABLED||!v||v.status!=='active'||v.reservationId!==row.reservationId||v.authUid!==row.authUid||v.sessionId!==row.sessionId||!v.drivers?.[row.driverId])throw Object.assign(Error('Reservation changed.'),{review:true});
       }
-      if(!ready()||!await acquireFirebaseStageLock(row.driverId,row.stageIndex,row.runId,row.reservationId||''))throw Error('Stage busy. Result retained.');
+      if(!ready()||!await acquireFirebaseStageLock(row.driverId,row.stageIndex,row.runId,row.reservationId||'',marker))throw Error('Stage busy. Result retained.');
     },
     create:(p,value)=>BS28_SYNC.create(bound.child(p),value,sameValue),
     createPair:null,
@@ -2793,6 +2687,10 @@ function render(){
  const blocked=!!(running||pendingRun);
  $('stageSelect').innerHTML=data.cutoffs.map((v,i)=>`<option value="${i}">SS${i+1} • ${short(v)} • ${gateTotalForStage(i)} gates</option>`).join('');
  $('stageSelect').value=String(stage);$('stageSelect').disabled=blocked;
+ if(selectAfterReset&&!window.RaceOps?.modeB()){
+  $('stageSelect').insertBefore(new Option('Select SS after reset',''),$('stageSelect').firstChild);
+  $('stageSelect').firstChild.disabled=true;$('stageSelect').value='';
+ }
  $('board').closest('table').querySelector('thead tr').innerHTML='<th>Rank</th><th>Driver</th>'+data.cutoffs.map((_,i)=>`<th>SS${i+1}</th>`).join('')+'<th>'+ (BS28_SCORING.isPureTimeAttack(data.scoringFormat)?'Total adjusted time':BS28_SCORING.isSorrca(data.scoringFormat)?'Total course points':'Total points') +'</th><th>Status</th>';
  renderStageSetupRows();renderDrawSection();
  const old=pendingRun?.id||running?.id||localStorage.getItem(selectedDriverKey)||$('driver').value;const drivers=Object.entries(data.drivers).sort((a,b)=>String(a[1].num??'').localeCompare(String(b[1].num??''),undefined,{numeric:true}));const correctionDriverOld=$('correctionDriver').value;const correctionStageOld=$('correctionStage').value;$('correctionDriver').innerHTML=drivers.length?drivers.map(([cid,cd])=>`<option value="${escape(cid)}">#${escape(cd.num)} — ${escape(cd.name)}</option>`).join(''):'<option value="">No registered drivers</option>';$('correctionStage').innerHTML=data.cutoffs.map((v,si)=>`<option value="${si}">SS${si+1}</option>`).join('');if(drivers.some(([cid])=>cid===correctionDriverOld))$('correctionDriver').value=correctionDriverOld;else if(drivers.length)$('correctionDriver').value=drivers[0][0];if(correctionStageOld!==''&&Number(correctionStageOld)>=0&&Number(correctionStageOld)<data.cutoffs.length)$('correctionStage').value=correctionStageOld;else $('correctionStage').value=String(stage);const drawStateForRace=drawOrderState(stage);const stageOrderedDrivers=drawStateForRace.order.map(driverId=>[driverId,data.drivers[driverId]]).filter(([driverId,d])=>!!d);const eligibleDrivers=stageOrderedDrivers.filter(([driverId])=>!marshalStageSaved(driverId,stage)||driverId===pendingRun?.id||driverId===running?.id);const availableDrivers=eligibleDrivers;const nextDriver=availableDrivers.some(([driverId])=>driverId===old)?old:(availableDrivers[0]?.[0]||'');
@@ -3065,7 +2963,7 @@ async function commitPendingRun(){if(!pendingRun||savingResult||faultReleaseBusy
 if(marshalLinkMode&&window.BSARA_OFFLINE_STORE){
  const durableRunId=String(r.runId||localStageLock?.runId||'');
  if(!durableRunId){if(before===null){delete data.results[id][s];if(!Object.keys(data.results[id]).length)delete data.results[id]}else data.results[id][s]=before;persist();render();alert('Offline safety check failed: no verified run ID is attached to this result. The result remains in the pending review screen.');return}
- savingResult=true;try{await window.BSARA_OFFLINE_STORE.putPending({...BSARA_REPLAY.assignment(data,Number(s)),sessionId:marshalSessionId,penalties:clone(normalizePenaltyList(appliedPenalties(id,s))||[]),eventId:activeEventId(),driverId:String(id),stageIndex:Number(s),runId:durableRunId,authUid:String(auth?.currentUser?.uid||localStageLock?.authUid||''),reservationId:String(localStageLock?.reservationId||''),result:r})}
+ savingResult=true;try{await window.BSARA_OFFLINE_STORE.putPending({resetId:localStageLock?.resetId||"",...BSARA_REPLAY.assignment(data,Number(s)),sessionId:marshalSessionId,penalties:clone(normalizePenaltyList(appliedPenalties(id,s))||[]),eventId:activeEventId(),driverId:String(id),stageIndex:Number(s),runId:durableRunId,authUid:String(auth?.currentUser?.uid||localStageLock?.authUid||''),reservationId:String(localStageLock?.reservationId||''),result:r})}
  catch(storeError){savingResult=false;if(before===null){delete data.results[id][s];if(!Object.keys(data.results[id]).length)delete data.results[id]}else data.results[id][s]=before;persist();render();alert('The durable offline backup could not be written. Your pending run has been retained. Do not continue until storage is available. '+storeError.message);return}
 }
 savingResult=true;try{pendingRun=null;try{localStorage.removeItem(pendingRunKey);localStorage.removeItem(activeRunKey)}catch(e){}if(running){clearInterval(tick);tick=null;running=null;releaseWake()}try{localStorage.setItem(lastClockKey,'0')}catch(e){}$('clock').textContent='00:00:00';$('manualTime').value='';$('manualTime').disabled=false;$('prepareManual').title='Prepare manual finish time for review';$('prepareManual').setAttribute('aria-label','Prepare manual finish time for review');render();const outcome=marshalLinkMode?queueDurable(id,s,r):await sendOrQueue('results/'+id+'/'+s,r);if(outcome.online){await acknowledgeDurableMarshalResult(id,s,r,'events/'+activeEventId()+'/results/'+id+'/'+s);await releaseStageLockAfterConfirmedSave(id,s);$('quickPenaltyStatus').textContent='SAVED ONLINE';$('pendingStatus').textContent='';$('manualStatusMessage').textContent='SAVED ONLINE';showSaveResultFeedback('online','RESULT SAVED ONLINE')}else if(outcome.queued){if(marshalLinkMode&&(localStageLock?.offline||localStageLock?.reservationId)&&localStageLock.eventId===activeEventId()&&localStageLock.driverId===String(id)&&localStageLock.stage==='SS'+(Number(s)+1)){localStageLock=null;try{localStorage.removeItem(stageLockLocalKey(activeEventId()))}catch(e){}}if(online&&connectedToServer&&navigator.onLine)flushPending();$('quickPenaltyStatus').textContent='SAVED LOCALLY · SYNC PENDING';$('pendingStatus').textContent='';$('manualStatusMessage').textContent='SYNC PENDING';showSaveResultFeedback('local','RESULT SAVED · SYNC PENDING')}else{$('quickPenaltyStatus').textContent='SYNC QUEUE ERROR · EXPORT BACKUP';$('pendingStatus').textContent='';$('manualStatusMessage').textContent='SYNC QUEUE ERROR';showSaveResultFeedback('error','SAVE WARNING · EXPORT BACKUP');alert('WARNING: the result is in the current page data, but its upload queue could not be saved. Export a JSON backup immediately and do not refresh.')}await notifyNextDriver(id,s);updateSafetyStatus()}catch(e){setMsg('Result saved locally, but sync needs attention: '+e.message,true);$('quickPenaltyStatus').textContent='Saved locally; sync needs attention. Check the warning above.';showSaveResultFeedback('error','⚠ Save/sync needs attention — check the warning and export a backup if needed.')}finally{savingResult=false;if(marshalLinkMode){retryWanted=true;setTimeout(()=>{outboxStatus().catch(console.warn);if(connectedToServer)flushPending().catch(console.warn)},10)}$('saveResult').disabled=!pendingRun}}
@@ -3140,6 +3038,8 @@ $('start').onclick=async()=>{
    overwriteAuthorized=true;clearPreviousPenaltiesForNewAttempt(id,runStage);
   }
   if(marshalLinkMode){if(!await acquireStageLock(id,runStage,true))return;lockAcquired=!localStageLock?.resetRunId;}
+  if(marshalLinkMode&&!window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&(!localStageLock||
+    (resetSeen[bs28Core.ss(runStage)]?.id||'')!==(localStageLock.resetId||'')))throw Error('SS reset during START. Choose the stage again.');
   if(!unchanged())throw Error('Driver, stage or event changed while obtaining the stage lock. Check the selection and press START again.');
   if(usesGroupRotation&&!localStageLock?.offline){
    // Second check after acquiring our stage lock catches competing STARTs on
@@ -3152,6 +3052,8 @@ $('start').onclick=async()=>{
   if(bs28IsActive()!==usesGroupRotation)throw Error('Group Rotation changed during START. Refresh and check the event.');
   if(usesGroupRotation&&!await bs28RecordFirstStart(id,runStage))throw Error(bs28FirstStartError||'Firebase did not confirm the first-start history.');
   if(!usesGroupRotation&&!marshalLinkMode&&!await recordLegacyFirstStart(id,runStage))throw Error('First-start history could not be saved. Check sync and try again.');
+  if(marshalLinkMode&&!window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&(!localStageLock||
+    (resetSeen[bs28Core.ss(runStage)]?.id||'')!==(localStageLock.resetId||'')))throw Error('SS reset during START. Choose the stage again.');
   if(!unchanged())throw Error('Driver, stage or event changed during verification. Check the selection and press START again.');
   $('manualTime').value='';
   localStorage.setItem(selectedDriverKey,id);localStorage.setItem(lastClockKey,'0');
@@ -3539,12 +3441,76 @@ function bs28StartPlanListener(){
   bs28CatchupRef.on('value',bs28CatchupSub,e=>setMsg('Catch-up plan listener failed: '+e.message,true));
  }
 }
+
+$('stageSelect').addEventListener('change',()=>{selectAfterReset=false},true);
+const reviewKey=eid=>'ss-review:'+eid;
+function archiveInterrupted(eid){
+ if(!running&&!pendingRun&&!localStageLock)return;
+ const saved=JSON.parse(localStorage.getItem(reviewKey(eid))||'[]');
+ saved.push({eid,at:Date.now(),running,pendingRun,localStageLock,manual:$('manualTime').value,
+  penalties:running||pendingRun?appliedPenalties((running||pendingRun).id,(running||pendingRun).s):[]});
+ localStorage.setItem(reviewKey(eid),JSON.stringify(saved));
+ $('exportResetRun').hidden=false;
+}
+$('exportResetRun').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([localStorage.getItem(reviewKey(activeEventId()))||'[]'],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='interrupted-'+activeEventId()+'.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),5000);
+};
+$('resetPhoneSS').onclick=async()=>{
+ try{
+  if(!marshalLinkMode||!online||!connectedToServer||!marshalSessionVerified)throw Error('Reconnect to Firebase first.');
+  const id=activeEventId(),value=$('stageSelect').value;
+  const ss=prompt('Enter SS number to reset, e.g. 3',value===''?'':String(Number(value)+1));
+  if(!ss)return;
+  const name='SS'+Number(ss.trim().replace(/^SS/i,''));
+  if(!data.cutoffs[Number(name.slice(2))-1])throw Error('Choose a valid SS.');
+  const lock=(await app.database().ref('stageLocks/'+id+'/'+name).get()).val();
+  if(id!==activeEventId())return;
+  await showStageLockConflictModal(name,lock||{},lock?.driverId,lock?await resolveStageLockDriver(lock,id):{name:'Reset assignment',detail:'No timer lock. Release the SS rotation request only.'});
+ }catch(e){alert(e.message)}
+};
+function watchResets(eid){
+ const ref=app.database().ref('ssResets/'+eid);
+ if(resetFeed?.toString()===ref.toString()&&resetSeen.ready)return;
+ if(resetFeed)resetFeed.off('value',resetListener);
+ resetFeed=ref;resetSeen={};
+ $('exportResetRun').hidden=!localStorage.getItem(reviewKey(eid));
+ resetListener=ref.on('value',snap=>{
+  if(activeEventId()!==eid||ref!==resetFeed)return;
+  const next=snap.val()||{};
+  for(const [ss,m] of Object.entries(next)){
+   const si=Number(ss.slice(2))-1,old=localStageLock;
+   const held=old?.eventId===eid&&old.stage===ss&&old.resetId!==m.id;
+   const changed=resetSeen.ready&&resetSeen[ss]?.id!==m.id;
+   if(!changed&&!held)continue;
+   if(held&&savingResult){setTimeout(()=>{if(resetFeed===ref)resetListener(snap)},500);continue}
+   if(held&&!savingResult){
+    archiveInterrupted(eid);
+    if(tick)clearInterval(tick);
+    releaseWake();tick=null;running=null;pendingRun=null;localStageLock=null;
+    for(const k of [stageLockLocalKey(eid),activeRunKey,pendingRunKey])localStorage.removeItem(k);
+    localStorage.setItem(lastClockKey,'0');$('clock').textContent='00:00:00';
+   }
+   localStorage.removeItem(bs28SharedVisitKey(eid,si));
+   const req=JSON.parse(localStorage.getItem(bs28RequestKey())||'null');
+   if(req?.destination===ss)localStorage.removeItem(bs28RequestKey());
+   if(si===Number(stage)&&!running&&!pendingRun&&!savingResult){
+    selectAfterReset=true;checkedVisit=null;visitTarget=null;visitRead++;bs28StickyGroup='';bs28NextSSChoice='';
+    localStorage.removeItem(bs28SavedGroupKey());$('manualTime').value='';
+    render();showVisit();setMsg(ss+' reset. Choose SS again. Check interrupted runs before retrying.',true);
+    $('stageSelect').focus();
+   }
+  }
+  resetSeen={...next,ready:true};
+ },e=>{resetFeed=null;setMsg('Reset feed unavailable. Reconnect and verify Firebase rules. '+e.message,true)});
+}
 function bs28StartListeners(){
  if(!app||!online||!connectedToServer||!dbRef)return;
  // This subscription must start even if a pending local result blocked the
  // normal full-event listener or no local rotation plan has been loaded.
  bs28StartPlanListener();
- const eid=activeEventId();
+ const eid=activeEventId();watchResets(eid);
  if(!bs28LockRef||bs28LockEventId!==eid){
   if(bs28LockRef&&bs28LockListener)bs28LockRef.off('value',bs28LockListener);
   bs28Locks={};bs28LiveLocksReady=false;bs28LockEventId=eid;bs28LockRef=app.database().ref('stageLocks/'+eid);
@@ -3686,6 +3652,7 @@ function bs28CheckSavedLocalLock(){
 function marshalStartState(id,si){
  const wait=label=>({label,state:'waiting'});
  const ss=bs28Core.ss(si),eid=activeEventId();
+ if(selectAfterReset)return wait('SELECT SS');
  if(faultReleaseBusy||releasing)return wait('RELEASING…');
  if(bs28Starting)return wait('STARTING…');
  if(pendingRun)return wait('SAVE RESULT');
@@ -4023,7 +3990,7 @@ function bs28RenderMarshal(){
      auth?.currentUser?.uid,marshalSessionId,String(data.raceResetId||''));
     if(accepted)localStorage.setItem(bs28SharedVisitKey(activeEventId(),nextStage),JSON.stringify(acceptedRequest));
    }
-   localStorage.setItem(bs28AppliedRequestKey(),confirmed.requestId);
+   selectAfterReset=false;localStorage.setItem(bs28AppliedRequestKey(),confirmed.requestId);
    localStorage.removeItem(bs28RequestKey());
    bs28StickyGroup=confirmed.groupId;
    localStorage.setItem(bs28SavedGroupKey(),confirmed.groupId);
