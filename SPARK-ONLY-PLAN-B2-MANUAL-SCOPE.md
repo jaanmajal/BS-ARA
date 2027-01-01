@@ -1,6 +1,6 @@
 # Plan B2 — Spark manual-assignment release scope
 
-Status: implementation plan for a separate branch. Not deployed.
+Status: implementation candidate in draft PR #33. Not deployed.
 
 ## Release objective
 
