@@ -3635,6 +3635,7 @@ function marshalStartState(id,si){
  const ss=bs28Core.ss(si),eid=activeEventId();
  if(faultReleaseBusy||releasing)return wait('RELEASING…');
  if(bs28Starting)return wait('STARTING…');
+ if(pendingRun)return wait('SAVE RESULT');
  const modeB=!!window.RaceOps?.modeB();
  if(savingResult||bs28Submitting||bs28Switching||((!modeB||!window.BSARA_MARSHAL_RESERVATIONS_ENABLED)&&(replaying||flushing)))return wait('SYNCING…');
  if(!id||!data.drivers?.[id])return wait('SELECT DRIVER');
