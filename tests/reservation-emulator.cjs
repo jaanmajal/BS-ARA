@@ -36,6 +36,7 @@ async function test(){
  await assertFails(a.ref(sess+'alpha').update({marshalSessionId:'other'}));
  await assertFails(b.ref('stageLocks/E/SS2').set({...lock,stage:'SS2',authUid:'beta',marshalSessionId:'session-beta',reservationId:null}));
  await a.ref(ss).set(lock);
+ await a.ref(gate).set(active);
  await assertFails(b.ref(ss).remove());
  await assertFails(a.ref(ss).update({runId:'r2'}));
  await assertFails(a.ref(gate).set({...active,stageKey:'1'}));
