@@ -159,21 +159,23 @@ async function rotate(gid,dest){
  try{
  if(!await host.verifyMarshalSessionOnline())throw Error('Marshal session is no longer authorised.');
  const db=host.app?.database();if(!db)throw Error('Firebase is not ready.');
- const [eventSnap,locksSnap,sessionSnap,accessSnap]=await Promise.all([
+ // Marshal sessions may read their own session record, but not Main's private
+ // marshalAccessControl node. Firebase Rules validate that private token at write time.
+ const [eventSnap,locksSnap,sessionSnap]=await Promise.all([
   db.ref('events/'+id).get(),db.ref('stageLocks/'+id).get(),
-  db.ref('marshalSessions/'+id+'/'+uid).get(),db.ref('marshalAccessControl/'+id).get()
+  db.ref('marshalSessions/'+id+'/'+uid).get()
  ]);
  if(id!==host.activeEventId()||!host.connectedToServer)throw Error('Event or connection changed. Refresh before retrying.');
  const event=eventSnap.val(),plan=event?.groupRotationV28,g=plan?.groups?.[gid],stage=plan?.stages?.[dest],
-       locks=locksSnap.val()||{},marshal=sessionSnap.val(),access=accessSnap.val();
+       locks=locksSnap.val()||{},marshal=sessionSnap.val();
  if(!plan?.enabled||plan.phase!=='RACING'||!g||g.status!=='CHOOSING'||g.currentStage||
     Number(g.visitIndex||0)!==Number(host.bs28Plan()?.groups?.[gid]?.visitIndex||0))
   throw Error('This group is no longer ready. Refresh the group list.');
  if(!stage?.included||!stage.open||stage.cancelled||plan.stageOwners?.[dest]||
     g.completedStages?.[dest]||locks[dest])
   throw Error(dest+' is no longer available. Choose another open SS.');
- if(!marshal?.enabled||marshal.token!==access?.token||access?.enabled!==true||
-    marshal.marshalSessionId!==session||String(event.raceResetId??'')!==String(epoch??''))
+ if(!marshal?.enabled||marshal.marshalSessionId!==session||
+    String(event.raceResetId??'')!==String(epoch??''))
   throw Error('Marshal session or event changed. Reconnect and refresh.');
  const request={status:'pending',authUid:uid,sessionId:session,epoch,groupId:gid,
   destination:dest,visitIndex:Number(g.visitIndex||0),requestId,at:now};
