@@ -27,6 +27,7 @@ on:
       - tests/reservation-emulator.cjs
       - tests/ownership-model.cjs
       - tests/plan-b2-shared-flow.cjs
+      - tests/menu-browser.cjs
       - tests/plan-b-starlink-browser.py
       - tests/plan-b-starlink-fixture.cjs
       - tests/operations-bridge.cjs
