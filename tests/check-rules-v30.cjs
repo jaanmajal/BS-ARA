@@ -40,7 +40,7 @@ assert.match(v30.marshalSessions.$eventId.$uid['.write'],/data.child\('enabled'\
 assert.match(v30.stageLocks.$eventId.$stage['.write'],/activeLock/,'Stage locks are bound to the exact active session lock');
 assert.match(v30.stageLocks.$eventId.$stage['.write'],/marshalStageReservations/,'Legacy reservation locks remain scoped for already-created visits');
 assert.match(v30.stageLocks.$eventId.$stage['.write'],/raceModes/,'Stage-lock authorization distinguishes A/B and legacy reservations');
-assert.match(v30.stageLocks.$eventId.$stage['.write'],/mode').val\(\)=='B'/,'Plan B may create the same unreserved Plan A stage lock');
+assert.ok(v30.stageLocks.$eventId.$stage['.write'].includes("mode').val()=='B'"),'Plan B may create the same unreserved Plan A stage lock');
 assert.match(v30.stageLocks.$eventId.$stage['.write'],/planCFreeze484/,'Plan C freeze blocks stage-lock child writes');
 assert.match(v30.marshalStageReservations.$eventId['.write'],/planCFreeze484/,'Plan C freeze blocks reservation writes');
 assert.match(v30.events.$eventId.results.$driverId.$stage['.write'],/!data.exists\(\)/,'Marshal result writes are one-time');
