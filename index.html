@@ -1050,8 +1050,8 @@ const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.R
      confirmHere('Reserve '+stage+' for '+m.marshalName+' • '+ids.map(d=>v.drivers[d].name).join(', ')+'?');
      const visit={...a,status:'active',eventId:id,stageIndex:s,drivers:Object.fromEntries(ids.map(d=>[d,true])),authUid:uid,sessionId:m.marshalSessionId,reservationId:crypto.randomUUID()};
      const [latest,latestSessions,latestSummaries,latestAccess]=await Promise.all(['events','marshalSessions','marshalSyncStatus','marshalAccessControl'].map(read)),who=latestSessions[uid],summary=latestSummaries[uid];
-     if(!onlineNow()||activeEventId()!==id||!latestAccess.enabled||!who?.enabled||who.token!==latestAccess.token||who.marshalSessionId!==m.marshalSessionId||who.activeLock||summary?.pending||summary?.conflicts||
-       ids.some(d=>!latest.drivers?.[d]||latest.results?.[d]?.[s]||!BSARA_REPLAY.sameVisit({...visit,driverId:d},latest)))throw Error('Session, sync status or event changed. Resolve locks and pending results, then refresh.');
+     if(!onlineNow()||activeEventId()!==id||!latestAccess.enabled||!who?.enabled||who.token!==latestAccess.token||who.marshalSessionId!==m.marshalSessionId||who.activeLock||summary?.pending||summary?.conflicts||!latest.drawLocks?.[s]||
+       ids.some(d=>!latest.drivers?.[d]||latest.results?.[d]?.[s]||!BSARA_REPLAY.sameVisit({...visit,driverId:d},latest)))throw Error('Session, sync status, locked draw or event changed. Resolve locks and pending results, then refresh.');
      const tx=await R.transact(all,x=>onlineNow()&&id===activeEventId()?R.book(x,visit):undefined);
      if(!tx.committed)throw Error('Reservation not granted.');
     });
