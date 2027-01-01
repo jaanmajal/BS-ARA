@@ -127,6 +127,14 @@ async function main() {
     await assertFails(get(ref(unassignedMarshalDb, 'raceModes/PLAN-B-TEST')));
     await assertFails(set(ref(assignedMarshalDb, 'raceModes/PLAN-B-TEST'), { mode: 'A', version: 2 }));
 
+    // Marshal result schema rejects out-of-cutoff times and unrecognised sources.
+    await assertFails(set(ref(assignedMarshalDb, 'events/PLAN-B-TEST/results/D1/0'), {
+      runId:'RUN-1',status:'finish',source:'timer',marshalName:'Test Marshal',at:1000,ms:70000
+    }));
+    await assertFails(set(ref(assignedMarshalDb, 'events/PLAN-B-TEST/results/D1/0'), {
+      runId:'RUN-1',status:'finish',source:'arbitrary',marshalName:'Test Marshal',at:1000,ms:1234
+    }));
+
     // Plan A/B Marshal scoring remains available before Plan C takes primary control.
     await assertSucceeds(set(ref(assignedMarshalDb, 'events/PLAN-B-TEST/results/D1/0'), {
       runId: 'RUN-1',
@@ -136,6 +144,9 @@ async function main() {
       at: 1000,
       ms: 1234
     }));
+    await assertFails(set(ref(assignedMarshalDb, 'events/PLAN-B-TEST/results/D1/0'), {
+      runId:'RUN-1',status:'finish',source:'timer',marshalName:'Test Marshal',at:1001,ms:2345
+    })); // Marshal cannot overwrite an official run result.
 
     // Once Plan C is primary, mode changes and online race writes are blocked.
     await assertFails(set(ref(organiserDb, 'raceModes/PLAN-C-LOCK-TEST'), { mode: 'B', version: 1 }));
