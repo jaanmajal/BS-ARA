@@ -109,7 +109,8 @@ def tab(uid,i):
  return t
 
 with sync_playwright() as w:
- browser=w.chromium.launch(executable_path=os.getenv('CHROME'),args=['--no-sandbox'])
+ # CI-only: Chrome 161 blocks the test page's loopback Firebase emulator under Local Network Access checks.
+ browser=w.chromium.launch(executable_path=os.getenv('CHROME'),args=['--no-sandbox','--disable-features=LocalNetworkAccessChecks'])
  m=tab('cs3Papt9wmcoTCD92Vggf0xcvX02',-1)
  p=tab('marshal-1',0)
  def until(check,label='condition'):
