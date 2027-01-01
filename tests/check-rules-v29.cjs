@@ -15,6 +15,7 @@ assert.match(v29.events.$eventId.results.$driverId.$stage['.write'],/raceModes/,
 assert.match(v29.raceModes.$eventId['.write'],/groupRotationV28/,'Group Rotation events must be blocked from the limited Spark Plan B mode');
 assert.match(v29.events.$eventId.penalties.$driverId.$stage['.write'],/raceModes/,'Plan B penalty writes must be mode-gated');
 assert.match(v29.marshalStageReservations.$eventId.$stage['.read'],/data.child\('authUid'\).val\(\) == auth.uid/,'Only the assigned Marshal can read their reservation');
+assert.match(v29.marshalStageReservations.$eventId['.write'],/raceModes/,'Main can create manual reservations only after switching the event to Plan B');
 assert.equal(v29.stageUnlockAttempts.$eventId['.read'],'false','PIN attempt counters are server-only');
 assert.equal(v29.stageUnlockAttempts.$eventId['.write'],'false','PIN attempt counters are server-only');
 assert.match(v29.marshalSessions.$eventId.$uid['.write'],/data.child\('enabled'\).val\(\)==true/,'Disabled Marshal sessions cannot self-enable');
