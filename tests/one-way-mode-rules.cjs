@@ -16,6 +16,10 @@ for(const [name,src] of [['client',client],['server',server]]){
 }
 assert.match(ui,/Plan A · Locked/,'UI locks Plan A after Plan B');
 assert.match(ui,/Switching to Plan B is permanent/,'UI warns before switching');
+assert.match(ui,/BSARA_OPERATIONS_REQUEST/,'Plan B2 browser uses trusted operations endpoint');
+assert.doesNotMatch(ui,/BSARA_SPARK\(/,'Plan B2 browser no longer writes operation transactions directly');
+assert.match(marshal,/action:'unlockStage'/,'Stage unlock uses trusted endpoint');
+assert.doesNotMatch(marshal,/8d969eef/,'No public PIN hash remains in Marshal page');
 const expectedRule=rules.raceModes && rules.raceModes.$eventId;
 assert.ok(expectedRule,'Firebase rules include raceModes');
 assert.match(expectedRule['.write'],/auth\.uid == 'cs3Papt9wmcoTCD92Vggf0xcvX02'/,'Only the configured organiser may change mode');
