@@ -1,8 +1,8 @@
 # BS-ARA per-event controls
 
-The public build keeps the existing PLANB-TEST trial while the service is unavailable. It shows Plan A and the setup requirement on other events. Only set window.BSARA_OPERATIONS_READY to true in both clients after deploying and checking the matching trusted backend and rules. The browser integration test sets this flag in memory. On phones the same panel appears in Home and Race → Marshals.
+The public build keeps the existing PLANB-TEST trial while the service is unavailable. It shows Plan A and the setup requirement on other events. Only set window.BSARA_OPERATIONS_READY to true in both clients after deploying and checking the matching trusted backend and rules. The browser integration test sets this flag in memory. On phones the same panel appears in Home and Race → Marshals. The Plan C laptop bundle does not include this Functions package and must not call its HTTPS endpoint.
 
-Development candidate. Keep the online site, database rules and trusted function paired. Plan C uses its own local server and remains separate.
+Development candidate. Keep the online site, database rules and trusted function paired. Plan C uses its own local laptop server, local pages and local Wi-Fi workflow. Do not install, call or require `raceOperations` on the Plan C laptop. The cloud function is only for online Plan A/Plan B2 Firebase operations before any Plan C takeover. After Plan C COMMITTED/activation, the laptop is the sole scoring authority and runs locally without internet.
 
 ## Race desk
 
