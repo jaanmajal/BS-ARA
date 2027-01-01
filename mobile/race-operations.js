@@ -40,7 +40,7 @@ function paint(){
   for(const b of controls.querySelectorAll('button'))b.disabled=true;
   return;
  }
- if($('pilotControls'))$('pilotControls').hidden=!pilot();
+ if($('pilotControls'))$('pilotControls').hidden=!(pilot()||modeB());
  if($('pilotVerify'))$('pilotVerify').hidden=!pilot();
  if(!ready()){
   panel.hidden=phone;
@@ -63,6 +63,7 @@ function paint(){
   b.setAttribute('aria-pressed',String(active));
  }
  if(phone)controls.hidden=!modeB();
+ for(const b of controls.querySelectorAll('[data-plan-a-only]'))b.hidden=modeB();
 }
 function observe(){
  const id=host.activeEventId();
@@ -107,19 +108,17 @@ async function reconcileClosed(id){
 }
 async function downloadVisit(current=()=>true){
  const id=host.activeEventId(),s=Number(host.stage),d=String(host.selected());
- if(!modeB()||!loaded||!d||host.running||host.savingResult||host.pendingRun||!await host.verifyMarshalSessionOnline())throw Error('Select the assigned SS and driver while connected.');
+ if(!modeB()||!loaded||!d||host.running||host.savingResult||host.pendingRun||!await host.verifyMarshalSessionOnline())throw Error('Select the SS and driver assigned by Main while connected.');
  const rows=await store.listAll(id);
  if(rows.some(x=>x.status==='conflict'||x.status==='pending'&&x.stageIndex!==s))throw Error('Finish syncing or review conflicts first.');
- await reconcileClosed(id);
  const a=BSARA_REPLAY.assignment({...host.data,groupRotationV28:host.bs28Plan()},s);
  if(!current()||!modeB()||host.running||host.pendingRun||host.savingResult||String(host.selected())!==d||!a.order.includes(d))throw Error('Selection changed. Select SS again.');
- const {visit}=await request('reserve',{...a,stage:'SS'+(s+1)});
- if(!current()||!modeB()||id!==host.activeEventId()||s!==Number(host.stage)||!BSARA_MARSHAL_RESERVATIONS.valid(visit,id,s,host.auth.currentUser.uid,host.marshalSessionId,d,{...host.data,groupRotationV28:host.bs28Plan()}))throw Error('Verify the assignment in Main before leaving.');
+ const visit=await BSARA_MARSHAL_RESERVATIONS.refresh({db:host.app.database(),eventId:id,stageIndex:s,authUid:host.auth.currentUser.uid,sessionId:host.marshalSessionId,driverId:d});
+ if(!visit||!current()||!modeB()||id!==host.activeEventId()||s!==Number(host.stage)||!BSARA_MARSHAL_RESERVATIONS.valid(visit,id,s,host.auth.currentUser.uid,host.marshalSessionId,d,{...host.data,groupRotationV28:host.bs28Plan()}))throw Error('Main has not assigned this SS to your current Marshal session. Ask Main to assign it, then retry.');
  await store.saveReservation(visit);
- if(host.bs28IsActive())host.data.groupRotationV28=clone(host.bs28Plan());
  host.persist();
  if(!(await store.getReservation(id,s))||!localStorage.getItem(host.storageKey))throw Error('Phone storage unavailable.');
- info.textContent='READY FOR OFFLINE · SS'+(s+1)+' · '+Object.keys(visit.drivers).length+' drivers';
+ info.textContent='ASSIGNMENT CONFIRMED · SS'+(s+1)+' · '+Object.keys(visit.drivers).length+' drivers · Offline recording ready';
  await host.outboxStatus();host.render();
 }
 async function send(row){
@@ -341,10 +340,10 @@ if(phone){
   }).dataset.mode=mode;
  }
  releases=el('div','',panel);
- button(controls,'Release Marshal',async()=>{
+ const releaseButton=button(controls,'Release Marshal',async()=>{
   releases.replaceChildren();await listReleases(releases);
- });
- button(controls,'Emergency Marshal Recovery',inspect);
+ });releaseButton.dataset.planAOnly='1';
+ const recoveryButton=button(controls,'Emergency Marshal Recovery',inspect);recoveryButton.dataset.planAOnly='1';
 }
 window.addEventListener('load',()=>{
  if(phone){
