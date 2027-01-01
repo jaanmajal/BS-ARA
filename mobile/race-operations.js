@@ -201,7 +201,7 @@ async function backup(){
 }
 async function releaseMarshal(id,ss,item,mode,check,notice){
  const owner=item.authUid,ownerSession=item.sessionId||item.marshalSessionId;
- const assignment=mode==='B'?item.reservationId:item.runId;
+ const assignment=item.reservationId||item.runId;
  check();
  if(!owner||!ownerSession||!assignment||!host.controlSessionOwner)throw Error('Refresh Main first.');
  if(!confirm('Release '+(item.name||item.marshalName||'marshal')+' from '+ss+'? Keep the original order, results and links. Keep the phone online and idle.'))return false;
@@ -211,7 +211,7 @@ async function releaseMarshal(id,ss,item,mode,check,notice){
  const started=Date.now();
  notice.textContent='Checking '+ss+' with the original phone…';
  try{
-  check();await ref.set({ss,nonce,assignment,session:ownerSession,mode,epoch,status:'waiting',at:{'.sv':'timestamp'}});
+  check();await ref.set({ss,nonce,assignment,reservationId:item.reservationId||'',session:ownerSession,mode,epoch,status:'waiting',at:{'.sv':'timestamp'}});
   const status=await new Promise((resolve,reject)=>{
    const stop=()=>{clearTimeout(timer);ref.off('value',read)};
    const read=s=>{const q=s.val();if(q?.nonce!==nonce||q.status!=='waiting'){stop();resolve(q?.nonce===nonce?q.status:'changed')}};
@@ -230,13 +230,13 @@ async function listReleases(box){
  const id=host.activeEventId(),out=await request('status');
  if(id!==host.activeEventId())return;
  box.replaceChildren();
- const mode=out.state.mode,items=mode==='B'?out.visits.map(v=>[v.ss,v]):Object.entries(out.locks);
+ const mode=out.state.mode,items=mode==='B'?[...out.visits.map(v=>[v.ss,v]),...Object.entries(out.locks).filter(([ss])=>!out.visits.some(v=>v.ss===ss))]:Object.entries(out.locks);
  if(!items.length)el('p',mode==='A'?'Plan A · No run locked. Marshals can switch freely.':'Plan B · No active reservations.',box);
  for(const [ss,v] of items){
   const card=el('div','',box),notice=el('p','',card);
   const check=()=>{if(id!==host.activeEventId()||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave||!host.connectedToServer)throw Error('Check event and connection first.')};
   notice.textContent=[ss,v.groupId,v.name||v.marshalName].filter(Boolean).join(' · ');
-  if(mode==='B'&&!v.remaining.length){el('p','Verify completed results in Recovery.',card);continue}
+  if(mode==='B'&&v.reservationId&&!v.remaining.length){el('p','Verify completed results in Recovery.',card);continue}
   const btn=button(card,'Release Marshal · '+ss,async()=>{
    try{if(await releaseMarshal(id,ss,v,mode,check,notice))btn.hidden=true}
    catch(e){notice.textContent=ss+' · '+e.message}
@@ -250,7 +250,8 @@ async function inspect(){
  const check=()=>{if(host.activeEventId()!==id||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave)throw Error('Refresh the event and finish the active run first.')};
  el('h3','Emergency Marshal Recovery',details);
  el('p',out.visits.length+' reserved · '+Object.keys(out.locks).length+' run locks · '+out.review.length+' for review',details);
- if(state.mode==='A')for(const [stage,l] of Object.entries(out.locks)){
+ if(state.mode==='A'||state.mode==='B')for(const [stage,l] of Object.entries(out.locks)){
+  if(state.mode==='B'&&out.visits.some(v=>v.ss===stage))continue;
   const card=el('article','',details);
   el('strong',stage+' · '+l.marshalName+' · '+l.driverName,card);
   button(card,'Recover failed phone',async()=>{
