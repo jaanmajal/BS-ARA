@@ -32,4 +32,4 @@ assert.match(v29.events.$eventId['.write'],/planCFreeze484/,'Plan C freeze remai
 assert.match(v29.events.$eventId.planCPrimary47['.validate'],/eventId/,'Plan C primary marker retains event binding');
 assert.equal(v29.events.$eventId['.read'],true,'Public event reads are retained for current results-page compatibility');
 assert.ok(v28.events.$eventId.results.$driverId.$stage['.write'],'Plan A result rule baseline exists');
-console.log('PASS Rules v29 canonical parity, PIN removal, session ownership, run locks, Plan A result path and Plan C guards');
+console.log('PASS Rules v29 parity, legacy unlock preservation, session ownership, manual reservation locks, Plan A compatibility and Plan C guards');
