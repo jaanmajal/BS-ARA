@@ -131,7 +131,7 @@ async function main() {
     await assert.rejects(unsupported('rotate'),/Plan A stage-lock and Main-coordinated rotation workflow/);
     await assert.rejects(unsupported('sync'),/Plan A stage-lock and Main-coordinated rotation workflow/);
     const groupMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-GROUP',session:'main',mode:'B',version:0},()=>true);
-    await assert.rejects(groupMode(),/Group Rotation/);
+    await assert.rejects(groupMode(),/PERMISSION_DENIED|Permission denied/); // Published v29 blocks Group Rotation in Plan B; candidate v30 enables it.
     const noDrawMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-NODRAW',session:'main',mode:'B',version:0},()=>true);
     await assert.rejects(noDrawMode(),/Lock at least one manual SS driver draw/);
     await assertFails(get(ref(accountantDb,'raceDesk/APP-MODE')));
