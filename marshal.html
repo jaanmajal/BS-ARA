@@ -2392,7 +2392,7 @@ async function reconcileRuns(owner,bound){
   replaying=r.id;
   try{
    await outboxStatus();
-   if(r.reservationId&&!window.RaceOps?.pilot()&&!window.RaceOps?.modeB()){await RaceOps.send(r);continue}
+   if(r.reservationId&&!window.RaceOps?.pilot()&&!window.RaceOps?.modeB())throw Error('Waiting for the official Plan B mode before syncing this assigned visit.');
    await BSARA_REPLAY.replay(r,{event:owner,uid:auth?.currentUser?.uid,session:marshalSessionId,ready,
     read:async()=>(await bound.get()).val(),equal:sameValue,normalize:normalizePenaltyList,
     claim:async row=>{
