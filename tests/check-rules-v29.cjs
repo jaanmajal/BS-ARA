@@ -22,6 +22,7 @@ assert.match(v29.events.$eventId.penalties.$driverId.$stage['.write'],/raceModes
 assert.match(v29.marshalStageReservations.$eventId.$stage['.read'],/data.child\('authUid'\).val\(\) == auth.uid/,'Only the assigned Marshal can read their reservation');
 assert.match(v29.marshalStageReservations.$eventId['.write'],/raceModes/,'Main can create manual reservations only after switching the event to Plan B');
 assert.match(v29.marshalStageReservations.$eventId.$stage['.validate'],/drawLocks/,'Manual reservations require a locked SS draw');
+assert.match(v29.marshalStageReservations.$eventId.$stage['.validate'],/activeLock/,'Main cannot assign a Marshal with a stale active lock');
 assert.match(v29.events.$eventId.drawLocks['.validate'],/marshalStageReservations/,'Main cannot unlock a draw while a reservation is active');
 assert.match(v29.stageLocks.$eventId.$stage['.write'],/drawLocks/,'Marshal cannot start a reserved visit after its draw is unlocked');
 assert.equal(v29.stageUnlockAttempts.$eventId['.read'],'false','PIN attempt counters are server-only');
