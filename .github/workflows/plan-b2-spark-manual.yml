@@ -64,6 +64,8 @@ jobs:
           node --check tests/firebase-rules-v30-emulator.cjs
           node --check tests/reservation-emulator.cjs
           node --check tests/ownership-model.cjs
+          node --check marshal-sw.js
+          node --check tests/one-way-mode.cjs
           node --check tests/plan-b-starlink-fixture.cjs
       - name: Validate candidate Rules and copy-paste parity
         run: |
