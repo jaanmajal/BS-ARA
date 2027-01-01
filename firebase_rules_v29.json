@@ -187,6 +187,12 @@
           ".validate": "newData.hasChildren(['driverId','stage','queuePosition','groupId','at','marshalUid','reservationId']) && newData.child('queuePosition').isNumber() && newData.child('queuePosition').val()>=1 && newData.child('queuePosition').val()<=999 && newData.child('at').isNumber()"
         }
       }
+    },
+    "stageUnlockAttempts": {
+      "$eventId": {
+        ".read": "false",
+        ".write": "false"
+      }
     }
   }
 }
