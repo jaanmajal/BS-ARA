@@ -58,7 +58,7 @@ function paint(){
  for(const b of controls.querySelectorAll('[data-mode]')){
   const mode=b.dataset.mode,active=mode===state.mode,locked=state.mode==='B'&&mode==='A';
   b.disabled=busy||locked||active;
-  b.textContent=locked?'Plan A · Locked':active?'Plan '+mode+' · Active':mode==='A'?'Plan A · Online':'Plan B · Smart Sync';
+  b.textContent=locked?'Plan A · Locked':active?'Plan '+mode+' · Active':mode==='A'?'Plan A · Online':'Plan B · Manual';
   b.title=locked?'Plan B is permanent for this event. Create a new event to use Plan A.':mode==='B'&&!active?'Switching to Plan B is permanent for this event.':'';
   b.setAttribute('aria-pressed',String(active));
  }
@@ -324,7 +324,7 @@ if(phone){
  if(document.readyState==='complete')loadBackup();
  else window.addEventListener('load',loadBackup,{once:true});
  for(const mode of ['A','B']){
-  button(controls,mode==='A'?'Plan A · Online':'Plan B · Smart Sync',async()=>{
+  button(controls,mode==='A'?'Plan A · Online':'Plan B · Manual',async()=>{
    if(pilot()&&mode==='B'){
     const pilotPanel=$('pilotControls');
     document.querySelector('[data-tab="Race"]')?.click();
@@ -372,7 +372,7 @@ window.addEventListener('load',()=>{
  const badge=$('araPlanBadge');
  const displayMode=()=>{
   const label=blocked()?'PLAN C · SCORING PAUSED':pilot()?'PLAN B · TRIAL':!event?'SELECT EVENT':
-   modeB()?'PLAN B · SMART SYNC':ready()&&!loaded?'CHECKING PLAN':host.connectedToServer&&navigator.onLine?'PLAN A · ONLINE':'PLAN A · OFFLINE';
+   modeB()?'PLAN B · MANUAL':ready()&&!loaded?'CHECKING PLAN':host.connectedToServer&&navigator.onLine?'PLAN A · ONLINE':'PLAN A · OFFLINE';
   if(badge&&badge.textContent!==label)badge.textContent=label;
   if(document.body.dataset.plan!==label)document.body.dataset.plan=label;
  };
