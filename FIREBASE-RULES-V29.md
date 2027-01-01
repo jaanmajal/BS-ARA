@@ -6,7 +6,7 @@
 - Restrict Marshal result and penalty writes to the active, exact run and prevent Marshal overwrites. Validate Marshal result status, source, identity, timestamp, cutoff, DNF/DNS and optional gate-count fields.
 - Keep organiser corrections available.
 - Prevent a Marshal from re-enabling a disabled session or changing its token/session identity.
-- Require an active reservation for Plan B stage locks; keep Plan A's unreserved lock path.
+- Require an active reservation for Plan B stage locks; permit the unreserved lock path only when the event is in Plan A.
 - Permit a Marshal to release their own lock only after the matching official result exists.
 - Move the six-digit stage-reset PIN check to a trusted Cloud Function secret. No PIN hash is stored in public Rules or browser code. Incorrect attempts are rate-limited per Marshal and per event; rate-limit records are server-only.
 - Preserve Plan C freeze and primary-handover guards from v28.
