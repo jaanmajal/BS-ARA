@@ -1,0 +1,37 @@
+# Plan B — Starlink Smart Sync using the Plan A race workflow
+
+## Purpose
+
+Plan B is a connectivity profile, not a separate race-management engine. It uses the existing Plan A Group Rotation, stage selection, driver-order generation, timer, scoring, and result model. The difference is the network path: Main Control is online through Starlink; Marshal phones connect through Main Wi-Fi or their own 4G/5G connection.
+
+## Normal online flow
+
+1. Marshal selects a READY group and an OPEN/AVAILABLE SS.
+2. The Marshal phone submits a one-use request under `rotationRequests/{eventId}/{groupId}`. The request is bound to the anonymous Marshal UID, current Marshal session ID, and race reset epoch.
+3. Main Control must own the active organiser session and be connected to Firebase. It verifies Marshal access, session/epoch, group visit index, SS availability, and live stage locks.
+4. Main calls the existing `BS28` draw/rotation helpers (`nextStartingOrder` and `reserveForRequest`) and commits the official Group Rotation state in a Firebase transaction.
+5. Main marks the request accepted. The Marshal phone changes SS only after it sees both the accepted request and the saved official order. START remains a separate manual action.
+
+## Result synchronisation
+
+- An already assigned SS can continue on a Marshal phone during a temporary internet outage.
+- The existing Plan A local result queue is retained. On reconnection, pending penalties/results are replayed and verified automatically.
+- Main only completes/releases a group stage after the official results are present in Firebase and the stage lock/recovery checks pass.
+- A Marshal cannot select a new SS while disconnected because the next assignment must be checked against the shared event state.
+
+## Plan C fallback
+
+If internet connectivity is unavailable for the whole operation, stop using Plan B and follow the existing Plan C local-router workflow and controlled Main/R5 handover. Plan C freeze and primary-control guards are preserved.
+
+## Security and deployment
+
+- Plan B result and penalty writes use the same active-session and stage-lock authorization as Plan A; no separate per-SS reservation is required.
+- Marshal SS requests are narrow, session-bound writes. Only Main Control writes the official Group Rotation plan.
+- Plan C freeze/primary guards, stage-unlock proof, and Plan A result/penalty rules remain unchanged.
+- Firebase Realtime Database Rules v30 is a candidate only in this branch. It must pass the emulator and regression suites before the owner publishes it.
+- Firebase Spark only. No Cloud Functions, Cloud Run, Secret Manager, or paid backend is introduced.
+- No production event records are migrated or reset by this change.
+
+## Operational requirement
+
+Main Control must remain online through Starlink for new Plan B SS requests and automatic group completion. Marshal phones may use Main Wi-Fi or 4G/5G. If Main loses internet, new SS requests wait; if all internet is unavailable, use Plan C.
