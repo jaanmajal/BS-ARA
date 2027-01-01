@@ -66,6 +66,7 @@ phone=setup+"""
   visitIndex:bs28Plan()?.groups?.G1?.visitIndex,msg:$('bs28SwitchStatus').textContent,
   startSession:!!startSession,outboxEvent:startOutboxEvent,locksReady:bs28LiveLocksReady,planReady:bs28LivePlanReady,resultsEvent:bs28ResultsEvent,gate:marshalStartState(selected(),stage),
    liveLocks:bs28Locks,localStageLock,activeLock:startSession?.activeLock||null,
+   starting:bs28Starting,flushing,replaying,marshalName,storedMarshalName:localStorage.getItem(marshalNameKey),startHandler:typeof $('start').onclick,pilot:window.RaceOps?.pilot?.(),modeB:window.RaceOps?.modeB?.(),reservationsEnabled:window.BSARA_MARSHAL_RESERVATIONS_ENABLED,
    localResult:data.results?.[selected()]?.[stage]||null,liveResult:bs28LiveResults?.[selected()]?.[stage]||null,
   drivers:Object.keys(data.drivers||{}),draw:drawOrderState(stage),marshalReady:window.BS28_MARSHAL_READY,
   selected:$('driver').value,options:Array.from($('driver').options).map(o=>({value:o.value,text:o.text})),
