@@ -22,6 +22,7 @@ function fakeDb(seed){
  {const db=fakeDb({...seed,events:{E:{...seed.events.E,planCPrimary47:{active:true}}}});await assert.rejects(unlock(db,actor,body,'654321'),/Plan C handover/);assert.deepEqual(db.root.stageLocks.E.SS1,lock);}
  {const db=fakeDb({...seed,marshalAccessControl:{E:{enabled:false,token:'t'}}});await assert.rejects(unlock(db,actor,body,'654321'),/closed or expired/);assert.deepEqual(db.root.stageLocks.E.SS1,lock);}
  {const db=fakeDb(seed);await assert.rejects(unlock(db,actor,{...body,expectedLock:{...lock,runId:'OTHER'}},'654321'),/Stage lock changed/);assert.deepEqual(db.root.stageLocks.E.SS1,lock);}
+ {const db=fakeDb(seed);delete db.root.stageLocks.E.SS1;const out=await unlock(db,actor,body,'654321');assert.equal(out.alreadyUnlocked,true);assert.equal(db.root.marshalSessions.E[uid].activeLock,null);}
  {const db=fakeDb(seed);for(let i=0;i<10;i++)await assert.rejects(unlock(db,actor,body,'654320'),/Incorrect organiser PIN/);await assert.rejects(unlock(db,actor,body,'654321'),/rate-limited/);assert.deepEqual(db.root.stageLocks.E.SS1,lock);}
- console.log('PASS trusted stage unlock: wrong PIN, exact-run deletion, saved-result preservation, Plan C freeze, disabled Marshal guard and rate limiting');
+ console.log('PASS trusted stage unlock: wrong PIN, exact-run deletion, idempotent stale-pointer recovery, saved-result preservation, Plan C freeze, disabled Marshal guard and rate limiting');
 })().catch(e=>{console.error(e);process.exitCode=1});
