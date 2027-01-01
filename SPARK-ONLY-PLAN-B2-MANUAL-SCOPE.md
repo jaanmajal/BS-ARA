@@ -57,3 +57,7 @@ Provide a useful Plan B2 workflow on Firebase Spark without Cloud Functions, Clo
 7. If any record differs or a run cannot be verified, retain the phone backup and stop progression for Main review.
 
 This scope deliberately trades automation for a smaller, auditable Spark-only trust boundary.
+
+## Known separate Plan A finding (not changed here)
+
+The emulator regression run exposed a pre-existing mismatch in the Plan A offline first-start approval path: the current v28 Rules validate `groupRotationV28/groups/$groupId/firstStartByStage/$stage` as an audit object with fields such as `source`, `runId` and `authUid`, while `BS28.recordFirstStart` stores the approved driver ID as a string. The Main approval transaction is therefore denied by the current Rules in the emulator. This is outside the limited Plan B2 scope; no Plan A Rules or workflow were changed. It should be handled as a separate, explicitly reviewed Plan A fix.
