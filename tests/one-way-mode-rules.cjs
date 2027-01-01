@@ -7,8 +7,8 @@ const ui=fs.readFileSync('mobile/race-operations.js','utf8');
 const main=fs.readFileSync('index.html','utf8');
 const marshal=fs.readFileSync('marshal.html','utf8');
 const sw=fs.readFileSync('marshal-sw.js','utf8');
-const rules=JSON.parse(fs.readFileSync('firebase_rules_v28.json','utf8')).rules;
-const copy=JSON.parse(fs.readFileSync('firebase_rules_v28_copy_paste.txt','utf8')).rules;
+const rules=JSON.parse(fs.readFileSync('firebase_rules_v29.json','utf8')).rules;
+const copy=JSON.parse(fs.readFileSync('firebase_rules_v29_copy_paste.txt','utf8')).rules;
 for(const [name,src] of [['client',client],['server',server]]){
   assert.match(src,/state\.mode==='B'&&p\.mode==='A'/,name+' rejects Plan B to Plan A');
   assert.match(src,/Plan B is permanent for this event/,name+' gives a clear rejection');
@@ -22,7 +22,9 @@ assert.match(expectedRule['.write'],/auth\.uid == 'cs3Papt9wmcoTCD92Vggf0xcvX02'
 assert.match(expectedRule['.write'],/planCPrimary47.*active.*val\(\) != true/,'Plan C active state blocks mode changes');
 assert.match(expectedRule['.write'],/data\.child\('mode'\)\.val\(\) != 'B' \|\| newData\.child\('mode'\)\.val\(\) == 'B'/,'Firebase rules prohibit B to A');
 assert.match(expectedRule['.read'],/marshalSessions/,'Assigned authenticated Marshal sessions can read mode');
-assert.deepEqual(copy,rules,'Copy-paste Firebase Rules file must exactly match the canonical JSON template');
+assert.deepEqual(copy,rules,'Copy-paste Firebase Rules v29 must match canonical JSON');
+assert.ok(!JSON.stringify(rules).includes('8d969eef'),'No public PIN hash remains in Firebase Rules v29');
+assert.equal(rules.stageResetAuthorizations.$eventId.$stage['.write'],'false','Only trusted backend can issue stage reset authorization');
 assert.match(main,/mobile\/race-operations\.js\?v=b2-autonomous1/,'Main loads updated operations UI');
 assert.match(main,/mobile\/spark-engine\.js\?v=director484/,'Main loads updated engine');
 assert.match(marshal,/mobile\/race-operations\.js\?v=b2-autonomous1/,'Marshal loads updated operations UI');
