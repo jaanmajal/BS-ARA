@@ -4087,7 +4087,7 @@ async function bs28Pulse(){
     const liveLocks=planBPilot?(await db.ref('stageLocks/'+eid).get()).val()||{}:{};
     if(!reason&&planBPilot){
       const current=(await db.ref('marshalSessions/'+eid+'/'+req.authUid).get()).val();
-      if(!req.sessionId||current?.marshalSessionId!==req.sessionId||String(snapshot.raceResetId||'')!==req.epoch)reason='Session or event changed';
+      if(!req.sessionId||current?.marshalSessionId!==req.sessionId||String(snapshot.raceResetId??'')!==String(req.epoch??''))reason='Session or event changed';
       else if(await blocked(destination)||(await registry.child('_users/'+req.authUid).get()).exists())reason='Reservation still active';
     }
     if(!reason&&!bs28Core.canChoose(p,groupId,destination,liveLocks))reason='SS closed, occupied or already completed';
