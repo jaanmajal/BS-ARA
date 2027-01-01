@@ -44,9 +44,9 @@ function paint(){
  if($('pilotVerify'))$('pilotVerify').hidden=!pilot();
  if(!ready()){
   panel.hidden=phone;
-  title.textContent=pilot()?'PLAN B  /  PHONE TRIAL':'PLAN A  /  ONLINE';
+  title.textContent=state.mode==='B'?'PLAN B  /  STARLINK SYNC':pilot()?'PLAN B  /  PHONE TRIAL':'PLAN A  /  ONLINE';
   msg.textContent=event+' · '+(host.connectedToServer?'Connected':'Offline');
-  info.textContent=pilot()?'Use Main Control manual assignment to assign an SS to this phone.':'Plan B manual assignment requires an enabled Marshal session and a locked SS draw. Plan A remains available.';
+  info.textContent=pilot()?'Plan B test mode. Use the standard SS selection and Main Control rotation workflow.':'Plan B uses the same SS selection, driver order and Group Rotation workflow as Plan A. Main Control stays online through Starlink; Marshal results sync over Wi-Fi or 4G when available. If all devices lose internet, use Plan C.';
   for(const b of controls.querySelectorAll('button')){
    b.disabled=!pilot()||b.dataset.mode!=='B';
    b.setAttribute('aria-pressed',String(b.dataset.mode===(pilot()?'B':'A')));
