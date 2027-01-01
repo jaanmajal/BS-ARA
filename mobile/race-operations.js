@@ -46,14 +46,14 @@ function paint(){
   panel.hidden=phone;
   title.textContent=pilot()?'PLAN B  /  PHONE TRIAL':'PLAN A  /  ONLINE';
   msg.textContent=event+' · '+(host.connectedToServer?'Connected':'Offline');
-  info.textContent=pilot()?'Use Smart Sync below Marshal Management to approve each phone.':'Plan B and Emergency Marshal Recovery need Firebase setup. Plan A remains available.';
+  info.textContent=pilot()?'Use Main Control manual assignment to assign an SS to this phone.':'Plan B manual assignment requires an enabled Marshal session and a locked SS draw. Plan A remains available.';
   for(const b of controls.querySelectorAll('button')){
    b.disabled=!pilot()||b.dataset.mode!=='B';
    b.setAttribute('aria-pressed',String(b.dataset.mode===(pilot()?'B':'A')));
   }
   return;
  }
- title.textContent=modeB()?'PLAN B  /  SMART SYNC':'PLAN A  /  ONLINE';
+ title.textContent=modeB()?'PLAN B  /  MANUAL':'PLAN A  /  ONLINE';
  msg.textContent=event+' · '+(loaded&&host.connectedToServer?'Connected':'Offline / unverified');
  for(const b of controls.querySelectorAll('[data-mode]')){
   const mode=b.dataset.mode,active=mode===state.mode,locked=state.mode==='B'&&mode==='A';
