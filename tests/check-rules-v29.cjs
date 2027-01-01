@@ -17,6 +17,6 @@ assert.match(v29.events.$eventId.results.$driverId.$stage['.write'],/activeLock/
 assert.match(v29.raceModes.$eventId['.write'],/data.child\('mode'\).val\(\) != 'B'/,'Plan B remains one-way');
 assert.match(v29.events.$eventId['.write'],/planCFreeze484/,'Plan C freeze remains in place');
 assert.match(v29.events.$eventId.planCPrimary47['.validate'],/eventId/,'Plan C primary marker retains event binding');
-assert.match(v29.events.$eventId['.read'],/true/,'Public event reads are retained for current results-page compatibility');
+assert.equal(v29.events.$eventId['.read'],true,'Public event reads are retained for current results-page compatibility');
 assert.ok(v28.events.$eventId.results.$driverId.$stage['.write'],'Plan A result rule baseline exists');
 console.log('PASS Rules v29 canonical parity, PIN removal, session ownership, run locks, Plan A result path and Plan C guards');
