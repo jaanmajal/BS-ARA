@@ -152,7 +152,7 @@ with sync_playwright() as w:
   order=m.evaluate("snapshot('events/CAMP-77/groupRotationV28').then(x=>x.orders.G1[%s].order)"%json.dumps(stage))
   assert set(order)=={'a','b'},order
   return order
- m.wait_for_selector('#raceOperations')
+ m.wait_for_selector('#raceOperations',state='attached')
  m.wait_for_function('RaceOps.modeLoaded()',timeout=15000)
  m.click('[data-tab="Race"]')
  m.click('[data-panel="marshalStageManagement"]')
