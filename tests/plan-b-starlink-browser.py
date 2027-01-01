@@ -8,7 +8,7 @@ sdk=Path(os.environ['NODE_PATH'])/'firebase'
 rules=subprocess.check_output(['node','tests/plan-b-starlink-fixture.cjs'])
 def seed(path,body):
  url='http://127.0.0.1:9000/'+path+'.json?ns=demo-bsara'
- http.urlopen(http.Request(url,method='PUT',data=body,headers={'Authorization':'Bearer owner'})).read()
+ http.urlopen(http.Request(url,method='PUT',data=body,headers={'Authorization':'Bearer owner','Content-Type':'application/json'})).read()
 if json.load(http.urlopen('http://127.0.0.1:9000/.json?ns=demo-bsara')) is not None:
  raise RuntimeError('Use a fresh disposable emulator only')
 seed('.settings/rules',rules)
