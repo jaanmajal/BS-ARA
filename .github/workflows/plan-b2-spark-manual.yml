@@ -78,6 +78,7 @@ jobs:
         run: operations/node_modules/.bin/firebase emulators:exec --only database --project demo-bsara-plan-c "node tests/firebase-rules-emulator.cjs"
       - name: Install Playwright browser test tools
         run: |
+          python -m py_compile tests/plan-b-starlink-browser.py
           python -m pip install playwright
           python -m playwright install chromium --with-deps
       - name: Run Plan B Starlink browser integration
