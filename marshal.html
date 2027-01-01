@@ -1908,8 +1908,10 @@ async function recoverOldFalseStart(lock,visit,d,s){
    pending.includes(item)&&item.value===null&&!pending.some(x=>queueEventId(x)===eid&&x.path==='results/'+d+'/'+s);
  if(!idle())return false;
  if(!online||!connectedToServer||!navigator.onLine){alert('Reconnect once to check this older false start.');return true}
- const [remote,rows,held]=await Promise.all([dbRef.get(),BSARA_OFFLINE_STORE.listAll(eid),
-   BSARA_MARSHAL_RESERVATIONS.refresh({db:app.database(),eventId:eid,stageIndex:s,authUid:auth.currentUser.uid,sessionId:marshalSessionId,driverId:d})]);
+ const [remote,rows]=await Promise.all([dbRef.get(),BSARA_OFFLINE_STORE.listAll(eid)]);
+ let held=null;
+ try{held=await BSARA_MARSHAL_RESERVATIONS.refresh({db:app.database(),eventId:eid,stageIndex:s,authUid:auth.currentUser.uid,sessionId:marshalSessionId,driverId:d});}
+ catch(e){if(e?.code!=='PERMISSION_DENIED')throw e;}
  const event=remote.val();
  if(!idle()||!connectedToServer||!navigator.onLine||!window.RaceOps?.modeB()||
    held?.reservationId!==lock.reservationId||held?.drivers?.[d]!==true||!event||
