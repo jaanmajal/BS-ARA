@@ -14,11 +14,16 @@ const oldRules=JSON.parse(fs.readFileSync('firebase_rules_v29.json','utf8')).rul
 const config=JSON.parse(fs.readFileSync('firebase.json','utf8'));
 
 assert.equal(config.database.rules,'firebase_rules_v30.json');
+const planBStageLockWrite=rules.stageLocks.$eventId.$stage['.write'];
+assert.match(planBStageLockWrite,/rotationRequests/);
+assert.match(planBStageLockWrite,/child\('drivers'\)/);
+assert.match(planBStageLockWrite,/child\('authUid'\)\.val\(\)==auth\.uid/);
 assert.match(main,/async function bs28Pulse\(\)\{\s*\/\/ Plan B uses the same Plan A coordinator/);
 assert.doesNotMatch(main,/async function bs28Pulse\(\)\{\s*if\(window\.RaceOps\?\.modeB\(\)\)return;/);
 assert.ok(main.includes("rotationRequests/'+eid"),'Main watches the shared Marshal rotation request path');
 assert.match(main,/bs28Core\.nextStartingOrder\(p,groupId,snapshot,BS28_SCORING\)/);
 assert.match(main,/bs28Core\.reserveForRequest\(old,/);
+assert.match(main,/row\.drivers=Object\.fromEntries\(\(draw\.order\|\|\[\]\)\.map/);
 assert.match(main,/raceMode==='B'.*req\.sessionId/);
 assert.match(main,/const liveLocks=\(await db\.ref\('stageLocks\/\'\+eid\)\.get\(\)\)\.val\(\)\|\|\{\}/);
 assert.match(main,/event\.planCFreeze484\|\|event\.planCPrimary47\?\.active/);
@@ -75,6 +80,8 @@ assert.match(ops,/get:\(\)=>pilot\(\)/);
 assert.doesNotMatch(ops,/get:\(\)=>pilot\(\)\|\|modeB\(\)/);
 
 assert.match(spark,/const activeRotation=plan\?\.enabled===true&&plan\.phase==='RACING'/);
+assert.match(spark,/check\(activeRotation,'Start Group Rotation before switching to Plan B\.'/);
+assert.doesNotMatch(spark,/lockedManualDraw/);
 assert.match(spark,/const sessionBusy=u=>!!sessions\[u\]\?\.activeLock/);
 
 assert.match(rules.rotationRequests.$eventId.$groupId['.validate'],/sessionId/);
