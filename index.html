@@ -4094,6 +4094,7 @@ async function bs28Pulse(){
          access?.enabled!==true||current.token!==access.token||
          String(snapshot.raceResetId??'')!==String(req.epoch??''))reason='Session or event changed';
       else if(await blocked(destination)||(await registry.child('_users/'+req.authUid).get()).exists())reason='Reservation still active';
+      else if((await Promise.all(bs28Core.memberIds(g.members).map(d=>registry.child('_drivers/'+d).get().then(x=>x.exists())))).some(Boolean))reason='A driver already belongs to another active SS reservation';
     }
     if(!reason&&!bs28Core.canChoose(p,groupId,destination,liveLocks))reason='SS closed, occupied or already completed';
     if(!reason&&!bs28Core.memberIds(g.members).length)reason='No drivers in group';
