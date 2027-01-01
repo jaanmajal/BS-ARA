@@ -12,7 +12,7 @@ def seed(path,body):
 if json.load(http.urlopen('http://127.0.0.1:9902/.json?ns=demo-bsara')) is not None:
  raise RuntimeError('Use a fresh disposable emulator only')
 seed('.settings/rules',rules)
-event=dict(eventName='Starlink test',scoringFormat='classic_bs',raceResetId='demo',
+event=dict(eventName='Starlink test',scoringFormat='modified_bs',raceResetId='demo',
  cutoffs=[600000,600000],gateTotals=[10,10],
  penaltyRules=[dict(id='p',points=15,name='Pole')],
  drivers={d:dict(name='Driver '+d,num=str(101+i)) for i,d in enumerate('ab')})
