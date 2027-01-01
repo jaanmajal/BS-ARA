@@ -263,6 +263,10 @@ async function main() {
     await assertSucceeds(set(ref(assignedMarshalDb,'events/BOOK-UNRESERVED-B-TEST/results/D1/0'),{
       runId:'RUN-UNRESERVED',status:'finish',source:'timer',marshalName:'Test Marshal',at:1001,ms:1234
     }));
+    await assertFails(set(ref(assignedMarshalDb,'events/BOOK-UNRESERVED-B-TEST/penalties/D1/0'),[{name:'Changed penalty',count:2}]));
+    await assertFails(set(ref(assignedMarshalDb,'events/BOOK-UNRESERVED-B-TEST/results/D1/0'),{
+      runId:'RUN-UNRESERVED-2',status:'finish',source:'timer',marshalName:'Test Marshal',at:1002,ms:1500
+    }));
 
     // Preserve the existing six-digit stage unlock proof, bound to the exact live run.
     const unlockHash='8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92';
