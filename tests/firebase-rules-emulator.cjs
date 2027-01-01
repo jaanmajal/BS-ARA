@@ -123,9 +123,9 @@ async function main() {
     await assert.rejects(mode('A',1),/permanent/);
     assert.equal((await get(ref(organiserDb,'raceDesk/APP-MODE/seq'))).val(),1);
     const unsupported=action=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action,event:'APP-MODE',session:'main',stage:'SS1'},()=>true);
-    await assert.rejects(unsupported('reserve'),/manual SS assignment/);
-    await assert.rejects(unsupported('rotate'),/manual SS assignment/);
-    await assert.rejects(unsupported('sync'),/manual SS assignment/);
+    await assert.rejects(unsupported('reserve'),/Autonomous operations are disabled/);
+    await assert.rejects(unsupported('rotate'),/Autonomous operations are disabled/);
+    await assert.rejects(unsupported('sync'),/Autonomous operations are disabled/);
     const groupMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-GROUP',session:'main',mode:'B',version:0},()=>true);
     await assert.rejects(groupMode(),/Group Rotation/);
     const noDrawMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-NODRAW',session:'main',mode:'B',version:0},()=>true);
