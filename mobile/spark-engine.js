@@ -57,8 +57,7 @@ function apply(root,auth,p,now=Date.now()){
  const note=(action,info={})=>{(ops.log??={})[randomUUID()]={action,uid,at:now,epoch,...info}};
  // Plan A writes the stage lock first. Its session pointer can survive
  // a stage reset or a disconnect between the two cleanup transactions.
- const sessionBusy=u=>!!sessions[u]?.activeLock &&
-  (state.mode!=='B'||Object.values(locks).some(l=>l?.authUid===u));
+ const sessionBusy=u=>!!sessions[u]?.activeLock;
  const held=reg[reg._users?.[uid]];
  if(admin){
   check(ctl?.activeSessionId&&ctl.activeSessionId===p.session,'Active Main session required');
@@ -78,8 +77,9 @@ function apply(root,auth,p,now=Date.now()){
   check(!(state.mode==='B'&&p.mode==='A'),'Plan B is permanent for this event. Create a new event to use Plan A.');
   if(p.mode===state.mode)return {state,unchanged:true};
   check(state.mode==='A'&&p.mode==='B','Only the one-way Plan A to Plan B transition is allowed.');
-  check(!plan?.enabled,'This Spark Plan B release supports locked manual SS draws only. Group Rotation is not available yet; keep this event on Plan A.');
-  check(Object.keys(e.drawLocks||{}).some(index=>e.drawLocks[index]===true&&Object.keys(e.drawOrders?.[index]||{}).length>0),'Lock at least one manual SS driver draw before switching to Plan B.');
+  const activeRotation=plan?.enabled===true&&plan.phase==='RACING';
+  const lockedManualDraw=Object.keys(e.drawLocks||{}).some(index=>e.drawLocks[index]===true&&Object.keys(e.drawOrders?.[index]||{}).length>0);
+  check(activeRotation||lockedManualDraw,'Start Group Rotation or lock at least one manual SS driver draw before switching to Plan B.');
   check(!ctl.runActive,'Main timer is active. Finish and save the run first.');
   check(!Object.keys(locks).length,'Stage locked: '+Object.keys(locks).join(', ')+'. Check Emergency Marshal Recovery.');
   check(!list().length,'SS reserved: '+list().map(([ss])=>ss).join(', ')+'. Sync all assigned drivers first.');
