@@ -18,10 +18,11 @@ function sameVisit(r,v){
 // Group Rotation draw, race epoch, and the requesting anonymous session.
 function sharedVisit(plan,eventId,stageIndex,request,uid,sessionId,epoch){
  const si=Number(stageIndex),stage='SS'+(si+1),groupId=String(request?.groupId||''),requestId=String(request?.requestId||'');
- const group=plan?.groups?.[groupId],receipt=plan?.processedRequests?.[requestId];
+ const group=plan?.groups?.[groupId],receipt=plan?.processedRequests?.[requestId],draw=plan?.orders?.[groupId]?.[stage];
  const v={groupRotationV28:plan,raceResetId:String(epoch||'')},a=assignment(v,si);
  const order=a.order.map(String),members=Array.isArray(group?.members)?group.members.map(String):
   Object.entries(group?.members||{}).filter(([,value])=>value!==false&&value!=null).map(([id])=>String(id));
+ const drivers=draw?.drivers||{};
  if(!Number.isInteger(si)||si<0||si>19||!eventId||!uid||!sessionId||!requestId||
     request?.status!=='accepted'||String(request.authUid||'')!==String(uid)||
     String(request.sessionId||'')!==String(sessionId)||String(request.epoch||'')!==String(epoch||'')||
@@ -31,6 +32,7 @@ function sharedVisit(plan,eventId,stageIndex,request,uid,sessionId,epoch){
     !plan.stages?.[stage]?.included||!plan.stages[stage].open||plan.stages[stage].cancelled||
     a.groupId!==groupId||!a.drawId||!order.length||new Set(order).size!==order.length||
     order.length!==members.length||members.some(id=>!order.includes(id))||
+    order.some(id=>drivers[id]!==true)||Object.keys(drivers).filter(id=>drivers[id]===true).length!==order.length||
     receipt?.status!=='accepted'||receipt.groupId!==groupId||receipt.stage!==stage)return null;
  return {...a,eventId:String(eventId),stageIndex:si,authUid:String(uid),sessionId:String(sessionId),
   requestId,visitIndex:Number(request.visitIndex),reservationId:'',drivers:Object.fromEntries(order.map(id=>[id,true]))};
