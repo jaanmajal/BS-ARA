@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { ref, set, update, get } = require('firebase/database');
+const { ref, set, update, get, runTransaction } = require('firebase/database');
 
 const PROJECT_ID = 'demo-bsara-plan-b2-v30';
 const ORGANISER_UID = 'cs3Papt9wmcoTCD92Vggf0xcvX02';
@@ -93,6 +93,24 @@ async function main() {
       await set(ref(db, 'marshalAccessControl/GROUP-BLOCK-TEST'), {enabled:true,token:'test-token'});
       await set(ref(db, 'marshalSessions/GROUP-BLOCK-TEST/marshal-1'), {enabled:true,token:'test-token',marshalSessionId:'marshal-session-1'});
       await set(ref(db, 'raceModes/GROUP-BLOCK-TEST'), { mode: 'A', version: 0 });
+      await set(ref(db, 'events/ROTATION-COLLISION-TEST'), {
+        raceResetId:'epoch-1',
+        drivers:{D1:{name:'Driver 1'},D2:{name:'Driver 2'}},
+        cutoffs:[60000],gateTotals:[10],results:{},penalties:{},
+        groupRotationV28:{
+          enabled:true,phase:'RACING',revision:1,startOrderMode:'random',
+          stages:{SS1:{included:true,open:true,cancelled:false}},
+          stageOwners:{},orders:{},processedRequests:{},audit:{},
+          groups:{
+            G1:{members:['D1'],status:'CHOOSING',visitIndex:0,completedStages:{}},
+            G2:{members:['D2'],status:'CHOOSING',visitIndex:0,completedStages:{}}
+          }
+        }
+      });
+      await set(ref(db, 'marshalAccessControl/ROTATION-COLLISION-TEST'), {enabled:true,token:'test-token'});
+      await set(ref(db, 'marshalSessions/ROTATION-COLLISION-TEST/marshal-1'), {enabled:true,token:'test-token',marshalSessionId:'marshal-session-1'});
+      await set(ref(db, 'marshalSessions/ROTATION-COLLISION-TEST/marshal-2'), {enabled:true,token:'test-token',marshalSessionId:'marshal-session-2'});
+      await set(ref(db, 'raceModes/ROTATION-COLLISION-TEST'), {mode:'A',version:0});
       await set(ref(db, 'events/BOOK-UNRESERVED-B-TEST'), {
         drivers:{D1:{name:'Test driver'}},cutoffs:[60000],drawLocks:[true],
         drawOrders:[['D1']],raceResetId:'one',results:{},penalties:{}
@@ -232,6 +250,40 @@ async function main() {
       status:'pending',authUid:'marshal-1',sessionId:'wrong-session',epoch:'epoch-1',
       groupId:'G1',destination:'SS2',visitIndex:0,requestId:'req-wrong-session',at:Date.now()
     }));
+
+    // Two enabled Marshals may request the same free SS, but Main's atomic
+    // event transaction must award it to exactly one group and one official draw.
+    const collisionEvent='ROTATION-COLLISION-TEST';
+    await assertSucceeds(set(ref(organiserDb,'raceModes/'+collisionEvent),{mode:'B',version:1}));
+    const requestA={status:'pending',authUid:'marshal-1',sessionId:'marshal-session-1',epoch:'epoch-1',
+      groupId:'G1',destination:'SS1',visitIndex:0,requestId:'collision-req-a',at:Date.now()};
+    const requestB={status:'pending',authUid:'marshal-2',sessionId:'marshal-session-2',epoch:'epoch-1',
+      groupId:'G2',destination:'SS1',visitIndex:0,requestId:'collision-req-b',at:Date.now()};
+    await assertSucceeds(set(ref(assignedMarshalDb,'rotationRequests/'+collisionEvent+'/G1'),requestA));
+    await assertSucceeds(set(ref(unassignedMarshalDb,'rotationRequests/'+collisionEvent+'/G2'),requestB));
+    const collisionRef=ref(organiserDb,'events/'+collisionEvent);
+    const reserveForMain=(groupId,requestId)=>runTransaction(collisionRef,current=>{
+      const plan=current?.groupRotationV28,group=plan?.groups?.[groupId];
+      if(!plan||!group)return;
+      const draw=BS28.nextStartingOrder(plan,groupId,current,null);
+      const next=BS28.reserveForRequest(plan,{
+        requestId,groupId,destination:'SS1',visitIndex:group.visitIndex
+      },draw.order,{},Date.now());
+      return next?{...current,groupRotationV28:next}:undefined;
+    });
+    const competing=await Promise.all([
+      reserveForMain('G1','collision-req-a'),
+      reserveForMain('G2','collision-req-b')
+    ]);
+    assert.equal(competing.filter(x=>x.committed).length,1,'Only one Main transaction may reserve SS1');
+    const collisionPlan=(await get(ref(organiserDb,'events/'+collisionEvent+'/groupRotationV28'))).val();
+    const winner=collisionPlan.stageOwners.SS1,loser=winner==='G1'?'G2':'G1';
+    assert.ok(winner==='G1'||winner==='G2');
+    assert.equal(Object.keys(collisionPlan.stageOwners).length,1);
+    assert.equal(collisionPlan.groups[winner].status,'READY');
+    assert.equal(collisionPlan.groups[loser].status,'CHOOSING');
+    assert.equal(collisionPlan.orders[winner].SS1.order[0],winner==='G1'?'D1':'D2');
+    console.log('PASS concurrent Marshal SS requests: Main transaction grants SS1 to exactly one group and publishes one driver order');
 
     // Plan A -> Plan B is permitted for the organiser.
     await assertSucceeds(set(ref(organiserDb, 'raceModes/PLAN-B-TEST'), { mode: 'B', version: 1 }));
