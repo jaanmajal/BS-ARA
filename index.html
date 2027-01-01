@@ -1018,6 +1018,7 @@ const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.R
   busy=true;
   try{
    body.replaceChildren();
+   line('Firebase Rules bind each write to the assigned Marshal, reservation and run. They cannot execute the full scoring engine; review recorded times and penalty counts before releasing an SS.');
    if(!onlineNow()){line('Offline · no verified connection. Keep all phone backups.');return}
    const id=activeEventId(),db=app.database(),read=async path=>(await db.ref(path+'/'+id).get()).val()||{};
    const locks=await read('stageLocks');
