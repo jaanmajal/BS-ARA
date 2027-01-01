@@ -4186,7 +4186,8 @@ async function bs28Pulse(){
       const saved=bs28Core.reserveForRequest(old,{requestId:req.requestId,groupId,destination,visitIndex:req.visitIndex},draw.order,liveLocks,now);
       if(!saved)return;
       const row=saved.orders?.[groupId]?.[destination];
-      if(row){row.drawMethod=draw.drawMethod;row.queueFirstDriverId=draw.firstDriverId;
+      if(row){row.drivers=Object.fromEntries((draw.order||[]).map(id=>[String(id),true]));
+       row.drawMethod=draw.drawMethod;row.queueFirstDriverId=draw.firstDriverId;
        if(draw.firstDriverWeight!==undefined)row.firstDriverWeight=draw.firstDriverWeight;
        if(draw.fairnessCountsAtDraw)row.fairnessCountsAtDraw=draw.fairnessCountsAtDraw;
        if(draw.sourceStage){row.sourceStage=draw.sourceStage;row.sourceMetric=draw.sourceMetric;}}
