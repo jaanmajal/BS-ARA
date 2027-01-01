@@ -139,7 +139,15 @@ with sync_playwright() as w:
    print('START DEBUG',p.evaluate('phone()'))
    raise
   press(p,'#start')
-  p.wait_for_function('phone().running',timeout=5000)
+  try:
+   p.wait_for_function('phone().running',timeout=5000)
+  except Exception:
+   print('START AFTER CLICK DEBUG',p.evaluate('phone()'),flush=True)
+   print('START BUTTON',p.locator('#start').evaluate('(e)=>({disabled:e.disabled,text:e.textContent,gate:e.dataset.gate})'),flush=True)
+   print('START STATUS',p.locator('#syncMsg').inner_text() if p.locator('#syncMsg').count() else '',flush=True)
+   print('RUN INFO',p.locator('#runInfo').inner_text() if p.locator('#runInfo').count() else '',flush=True)
+   print('PAGE TEXT',p.locator('body').inner_text()[-2500:],flush=True)
+   raise
  def save(driver,offline=False):
   press(p,'#stop');press(p,'#confirmStop');press(p,'#saveResult')
   press(p,'.race-modal-confirm');press(p,'.race-modal-ok')
