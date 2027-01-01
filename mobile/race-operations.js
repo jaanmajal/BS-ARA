@@ -173,7 +173,7 @@ async function rotate(gid,dest){
     g.completedStages?.[dest]||locks[dest])
   throw Error(dest+' is no longer available. Choose another open SS.');
  if(!marshal?.enabled||marshal.token!==access?.token||access?.enabled!==true||
-    marshal.marshalSessionId!==session||String(event.raceResetId||'')!==epoch)
+    marshal.marshalSessionId!==session||String(event.raceResetId??'')!==String(epoch??''))
   throw Error('Marshal session or event changed. Reconnect and refresh.');
  const request={status:'pending',authUid:uid,sessionId:session,epoch,groupId:gid,
   destination:dest,visitIndex:Number(g.visitIndex||0),requestId,at:now};
