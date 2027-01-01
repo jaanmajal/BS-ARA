@@ -85,3 +85,51 @@ for(const resume of [true,false]){
   assert.throws(()=>PlanBPin.build({...args,event,now,locks:{SS3:{driverId:'x'}}}));
  });
 }
+
+for(const active of [false,true])test('Yellow PIN takeover without Main, active timer = '+active,async()=>{
+ const {s,args}=setup(true);
+ delete s.pinAssignments;
+ delete s.ssResets;
+ const run='run-1700000000000-abc';
+ s.rotationRequests={race:{g:{requestId:'old',authUid:'old',status:'accepted',sessionId:'old',destination:'SS1'}}};
+ s.stageLocks={race:{SS2:{runId:'other',driverId:'z',authUid:'other'}}};
+ if(active){
+  s.stageLocks.race.SS1={status:'running',runId:run,driverId:'x',authUid:'old',stage:'SS1'};
+  s.marshalSessions.race.old={activeLock:{stageName:'SS1',runId:run}};
+ }
+ const prior=structuredClone(s);
+ let state=s;
+ const server=v=>JSON.parse(JSON.stringify(v),(_,x)=>x?.['.sv']==='timestamp'?now:x);
+ const db={ref:path=>({get:async()=>snap(state,path.split('/')),set:async v=>{
+  const next=apply(state,{[path]:server(v)});
+  if(!allow(state,next,path))throw Error('denied');
+  state=next;
+ },update:async raw=>{
+  const patch=server(raw),next=apply(state,patch);
+  for(const k of Object.keys(patch))assert.equal(allow(state,next,k),true,k);
+  assert.equal(allow(state,next,req,'.validate'),true);
+  assert.equal(allow(state,apply(state,{[key]:patch[key]}),key),false);
+  for(const [k,v] of [[key+'/session','changed'],[key+'/at',now-16000],[req+'/requestId','newowner'],['stageLocks/race/SS1/runId','different']]){
+   const changed=apply(state,{[k]:v}),after=apply(changed,patch);
+   assert.equal(allow(changed,after,key)&&allow(changed,after,'ssResets/race/SS1'),false,k);
+  }
+  state=next;
+ }})};
+ const opts={...args,db,expectedRequest:'old',expectedRun:active?run:''};
+ await assert.rejects(PlanBPin.takeOver({...opts,defaultHash:'wrong'}),/PIN not verified/);
+ assert.deepEqual(state,prior);
+ const out=await PlanBPin.takeOver({...opts,defaultHash:rules.stageResetAuthorizations.$eventId.$stage['.write'].match(/defaultHash'\).val\(\)=='([a-f0-9]{64})'/)[1]});
+ assert.equal(out.driver,'x');assert.equal(out.accepted.authUid,uid);
+ assert.deepEqual(out.visit.order,['y','x']);
+ assert.deepEqual(state.events.race.results,prior.events.race.results);
+ assert.deepEqual(state.stageLocks.race,{SS2:prior.stageLocks.race.SS2});
+ if(active){
+  assert.equal(state.ssRetiredRuns.race.SS1[run],'nonce');
+  assert.equal(state.marshalSessions.race.old.activeLock,undefined);
+ }
+ const lockPath='stageLocks/race/SS1';
+ const lock={status:'running',eventId:id,stage:'SS1',driverId:'x',authUid:uid,marshalSessionId:session,runId:'run-1700000000001-new',resetId:'nonce'};
+ assert.equal(allow(state,apply(state,{[lockPath]:lock}),lockPath),true);
+ assert.equal(allow(state,apply(state,{[lockPath]:lock}),lockPath,'.validate'),true);
+ if(active)assert.equal(allow(state,apply(state,{[lockPath]:{...lock,runId:run}}),lockPath,'.validate'),false);
+});

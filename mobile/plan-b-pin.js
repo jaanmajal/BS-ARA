@@ -60,5 +60,38 @@ async function claim({db,grant,groupId,ss,resume=false,valid,scoring}){
  check(visit&&visit.requestId===grant.id&&String(saved.raceResetId||'')===epoch,'Assignment changed. Refresh before START.');
  return {plan,request,visit};
 }
-root.PlanBPin={build,claim};
+// A takeover replaces only this SS. No intermediate release is visible to
+// another marshal, even when the old phone still has an active run.
+async function takeOver({db,grant,groupId,ss,resume,expectedRun,expectedRequest,defaultHash,valid}){
+ const {eventId,uid,id,sessionId,epoch}=grant;
+ const read=async path=>(await db.ref(path).get()).val();
+ const eventPath='events/'+eventId,reqPath='rotationRequests/'+eventId+'/'+groupId;
+ const markPath='ssResets/'+eventId+'/'+ss,lockPath='stageLocks/'+eventId;
+ const [event,locks,previous,mark]=await Promise.all([read(eventPath),read(lockPath),read(reqPath),read(markPath)]);
+ const lock=locks?.[ss],run=lock?.runId||'',request=previous?.requestId||'';
+ check(resume&&expectedRun===run&&expectedRequest===request&&valid(),'SS changed. Close and select it again.');
+ const others={...locks};delete others[ss];
+ const patch=build({event,locks:others,previous:null,grant,groupId,ss,resume,now:Date.now()});
+ const at={'.sv':'timestamp'},observed={run,request,previous:mark?.id||''};
+ const proof={state:'open',takeover:true,id,ss,groupId,session:sessionId,at,defaultHash,
+  drawId:event.groupRotationV28.orders[groupId][ss].drawId,...observed};
+ patch[markPath]={id,uid,session:sessionId,at,mode:'B',action:'takeover',group:groupId,epoch,...observed};
+ if(lock){
+  patch[lockPath+'/'+ss]=null;
+  if(lock.authUid)patch['marshalSessions/'+eventId+'/'+lock.authUid+'/activeLock']=null;
+  if(/^run-[0-9]{13}-[a-z0-9]{1,16}$/.test(run))patch['ssRetiredRuns/'+eventId+'/'+ss+'/'+run]=id;
+ }
+ try{await db.ref('pinAssignments/'+eventId+'/'+uid).set(proof)}
+ catch{throw Error('PIN not verified. Check the admin PIN and phone connection.')}
+ check(valid(),'Selection changed. Close and select again.');
+ await db.ref().update(patch);
+ const [saved,accepted,marker]=await Promise.all([read(eventPath),read(reqPath),read(markPath)]);
+ const plan=saved?.groupRotationV28,si=root.BS28.stageIndex(ss);
+ const visit=root.BSARA_REPLAY.sharedVisit(plan,eventId,si,accepted,uid,sessionId,epoch);
+ check(visit&&visit.requestId===id&&marker?.id===id&&String(saved.raceResetId||'')===epoch,
+  'Could not confirm takeover. Refresh before START.');
+ const unfinished=visit.order.filter(d=>!saved.results?.[d]?.[si]);
+ return {plan,visit,accepted,driver:unfinished.includes(lock?.driverId)?lock.driverId:unfinished[0]};
+}
+root.PlanBPin={build,claim,takeOver};
 })(globalThis);
