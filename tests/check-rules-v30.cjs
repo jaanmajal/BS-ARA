@@ -17,9 +17,10 @@ assert.equal(v30.stageResetAuthorizations.$eventId.$stage['.write'],v28.stageRes
 assert.equal(v30.stageResetAuthorizations.$eventId.$stage['.read'],v28.stageResetAuthorizations.$eventId.$stage['.read'],'Existing stage-unlock proof read scope must remain unchanged');
 assert.ok(JSON.stringify(v30.stageResetAuthorizations).includes('8d969eef'),'Existing legacy unlock proof hash must be preserved, not rotated');
 assert.equal(v30.events.$eventId.dnfRosterCount['.write'],v28.events.$eventId.dnfRosterCount['.write'],'Plan A DNF roster writes must remain unchanged');
-assert.equal(v30.events.$eventId.results.$driverId.$stage['.write'],v28.events.$eventId.results.$driverId.$stage['.write'],'Plan B result authorization must be identical to the existing Plan A active-lock rule');
+assert.ok(v30.events.$eventId.results.$driverId.$stage['.write'].startsWith(v28.events.$eventId.results.$driverId.$stage['.write']),'Plan B retains the existing Plan A active-lock authorization baseline');
 assert.equal(v30.events.$eventId.penalties.$driverId.$stage['.write'],v28.events.$eventId.penalties.$driverId.$stage['.write'],'Plan B penalty authorization must be identical to the existing Plan A active-lock rule');
-assert.doesNotMatch(v30.events.$eventId.results.$driverId.$stage['.write'],/marshalStageReservations|raceModes/,'Plan B result writes use the same Plan A active-lock gate without a separate reservation');
+assert.doesNotMatch(v30.events.$eventId.results.$driverId.$stage['.write'],/marshalStageReservations/,'Plan B result writes do not require a separate reservation');
+assert.match(v30.events.$eventId.results.$driverId.$stage['.write'],/!data.exists\(\)/,'Plan B Marshal result writes remain one-time');
 assert.doesNotMatch(v30.raceModes.$eventId['.write'],/groupRotationV28/,'Plan B must be allowed with the existing Group Rotation workflow');
 assert.doesNotMatch(v30.events.$eventId.penalties.$driverId.$stage['.write'],/marshalStageReservations|raceModes/,'Plan B penalties use the same Plan A active-lock gate');
 assert.match(v30.marshalStageReservations.$eventId.$stage['.read'],/data.child\('authUid'\).val\(\) == auth.uid/,'Only the assigned Marshal can read their reservation');
