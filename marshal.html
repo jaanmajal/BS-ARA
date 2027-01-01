@@ -2204,13 +2204,14 @@ async function handleRelease(req,gate,id){
   if(!fresh())return;
   const rows=await BSARA_OFFLINE_STORE.listAll(id);
   let ready=!busy()&&!rows.some(r=>r.status!=='synced');
-  if(ready&&req.mode==='B'&&req.reservationId){
+  const reservationId=req.reservationId===undefined?req.assignment:req.reservationId;
+  if(ready&&req.mode==='B'&&reservationId){
    const si=Number(req.ss.slice(2))-1,old=await BSARA_OFFLINE_STORE.getReservation(id,si);
-   const audit=await BSARA_OFFLINE_STORE.getMeta('first-start:'+id+':'+req.ss+':'+req.reservationId);
-   ready=!busy()&&audit?.status!=='conflict'&&old?.reservationId===req.reservationId&&old.sessionId===marshalSessionId&&old.authUid===auth.currentUser.uid;
+   const audit=await BSARA_OFFLINE_STORE.getMeta('first-start:'+id+':'+req.ss+':'+reservationId);
+   ready=!busy()&&audit?.status!=='conflict'&&old?.reservationId===reservationId&&old.sessionId===marshalSessionId&&old.authUid===auth.currentUser.uid;
    if(ready){
     visitTarget=null;checkedVisit=null;visitRead++;
-    ready=(await BSARA_OFFLINE_STORE.clearReservation(id,si,req.reservationId,true)).cleared;
+    ready=(await BSARA_OFFLINE_STORE.clearReservation(id,si,reservationId,true)).cleared;
     render();await outboxStatus();
    }
   }
