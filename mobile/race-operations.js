@@ -358,7 +358,7 @@ window.addEventListener('load',()=>{
  if(phone){
   const slot=$('phoneBackupArea');
   if(slot)slot.append(panel);else $('retrySync').before(panel);
-  const verify=button(null,'Retry SS',()=>host.verifySelectedVisit());
+  const verify=button(null,'Confirm Main assignment',()=>host.verifySelectedVisit());
   verify.id='verifyVisit';verify.hidden=true;$('visitState').after(verify);
   $('stageSelect').addEventListener('change',()=>{
    if(modeB())host.verifySelectedVisit();
