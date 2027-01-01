@@ -196,10 +196,26 @@ async function main() {
     await assertFails(set(ref(unassignedMarshalDb,'stageLocks/PLAN-B-GROUP-LOCK-TEST/SS1'),{...planBGroupLock,authUid:'marshal-2',marshalSessionId:'marshal-session-2',runId:'UNAUTHORISED-RUN'}),'A different Marshal session cannot claim another Marshal\'s accepted SS request');
     await assertFails(set(ref(assignedMarshalDb,'stageLocks/PLAN-B-GROUP-LOCK-TEST/SS1'),{...planBGroupLock,driverId:'D2',runId:'OUTSIDE-DRAW'}),'A Marshal cannot claim a driver outside Main\'s official draw');
     await assertSucceeds(set(ref(assignedMarshalDb,'stageLocks/PLAN-B-GROUP-LOCK-TEST/SS1'),planBGroupLock));
+    const planBResult={runId:'PLAN-B-GROUP-RUN',status:'finish',source:'timer',marshalName:'Test Marshal',at:1000,ms:1234};
+    await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/results/D1/0'),planBResult),
+      'A stage lock alone is not enough; the active Marshal session pointer is required');
+    await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/penalties/D1/0'),[{name:'No active session',count:1}]),
+      'Plan B penalties require the active Marshal session pointer');
     await assertSucceeds(set(ref(assignedMarshalDb,'marshalSessions/PLAN-B-GROUP-LOCK-TEST/marshal-1/activeLock'),{authUid:'marshal-1',driverId:'D1',stageKey:'0',stageName:'SS1',runId:'PLAN-B-GROUP-RUN',marshalSessionId:'marshal-session-1'}));
+    await assertFails(set(ref(unassignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/results/D1/0'),{...planBResult,runId:'WRONG-MARSHAL-RUN'}),
+      'Another Marshal cannot write a result under the assigned Marshal stage lock');
+    await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/results/D2/0'),{...planBResult,runId:'WRONG-DRIVER-RUN'}),
+      'The active session cannot write a result for a driver outside its lock');
+    await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/penalties/D2/0'),[{name:'Wrong driver',count:1}]),
+      'The active session cannot write penalties for a driver outside its lock');
     await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/penalties/D1/0'),[{name:'Plan B penalty',count:1}]));
-    await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/results/D1/0'),{runId:'PLAN-B-GROUP-RUN',status:'finish',source:'timer',marshalName:'Test Marshal',at:1000,ms:1234}));
+    await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/results/D1/0'),planBResult));
+    await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/results/D1/0'),{...planBResult,runId:'OVERWRITE-RUN',at:1001,ms:2345}),
+      'Plan B cannot overwrite an already saved result');
     await assertSucceeds(set(ref(assignedMarshalDb,'stageLocks/PLAN-B-GROUP-LOCK-TEST/SS1'),null));
+    await assertSucceeds(set(ref(assignedMarshalDb,'marshalSessions/PLAN-B-GROUP-LOCK-TEST/marshal-1/activeLock'),null));
+    await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/results/D2/0'),{...planBResult,runId:'AFTER-RELEASE-RUN'}),
+      'Plan B cannot write a new result after its stage lock and active session pointer are released');
     await assertSucceeds(set(ref(assignedMarshalDb,'marshalSessions/PLAN-B-GROUP-LOCK-TEST/marshal-1/activeLock'),null));
     await update(ref(organiserDb,'events/PLAN-B-GROUP-LOCK-TEST/groupRotationV28/groups/G'),{
       status:'CHOOSING',currentStage:null,visitIndex:2,completedStages:{SS1:true}
