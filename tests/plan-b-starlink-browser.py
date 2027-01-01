@@ -1,5 +1,5 @@
 """Plan B Starlink browser integration: Main-coordinated SS requests and automatic result sync."""
-import os,subprocess,json,urllib.request as http
+import os,subprocess,json,urllib.request as http,atexit
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
@@ -27,7 +27,7 @@ seed('',json.dumps(dict(
  marshalAccessControl={'CAMP-77':dict(enabled=True,token='training')}
 )).encode())
 
-bridge=subprocess.Popen(['node','tests/operations-bridge.cjs'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+bridge=subprocess.Popen(['node','tests/operations-bridge.cjs'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)\natexit.register(lambda: bridge.terminate() if bridge.poll() is None else None)
 setup="""window.connectFixture=async(uid,si)=>{
  $('eventId').value='CAMP-77';localStorage.setItem('bs28-test-event-id','CAMP-77');
  app=firebase.initializeApp({databaseURL:'http://127.0.0.1:9902?ns=demo-bsara',projectId:'demo-bsara',apiKey:'demo'});
