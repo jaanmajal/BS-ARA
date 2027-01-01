@@ -2288,7 +2288,7 @@ async function processVisit(){
  try{
   if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED){
    await RaceOps.downloadVisit(()=>visitTarget===t&&visitKey()===t.key&&JSON.stringify(visitAssignment())===t.order);
-  }else{
+  }else if(window.RaceOps?.modeB()){
    const eid=activeEventId(),si=Number(stage),uid=String(auth?.currentUser?.uid||''),epoch=String(data.raceResetId||'');
    const saved=JSON.parse(localStorage.getItem(bs28SharedVisitKey(eid,si))||'null');
    if(!saved?.requestId||!saved.groupId)throw Error('Main approval is not saved on this phone. Select the group and SS again.');
