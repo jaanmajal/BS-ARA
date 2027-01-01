@@ -14,7 +14,7 @@
 
 ## Important compatibility note
 
-The event node remains publicly readable in v29 for compatibility with the current public results pages and existing Plan A clients. Do not store private contact details, access tokens, passwords or payment information under `events/$eventId`. A separate public-results projection is a future migration; removing this read permission now would break existing public results consumers.
+The event node remains publicly readable in v29 for compatibility with the current public results pages and existing Plan A clients. Do not store private contact details, access tokens, passwords or payment information under `events/$eventId`. A separate public-results projection is a future migration; removing this read permission now would break existing public results consumers.\n\nAuthorised, active Marshals can read the per-SS reservation rows so their selector can distinguish occupied SS from available SS. The private `_users` and `_drivers` reservation indexes remain organiser-only. Each Marshal can only create a stage lock for the exact reservation/session/driver assigned to them; a new reservation and every result sync are handled by the trusted backend.
 
 Legacy stage locks without a run ID can still be removed by the organiser. Marshal self-release now requires a matching saved result with a run ID. This avoids ambiguous deletion of a different run.
 
