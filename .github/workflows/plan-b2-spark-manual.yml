@@ -1,9 +1,10 @@
-name: BS-ARA Plan B2 Spark manual release
+name: BS-ARA Plan B Starlink / Plan A-compatible workflow
 
 on:
   push:
     branches:
       - feature/plan-b2-spark-manual
+      - feature/plan-b2-plan-a-workflow
   pull_request:
     branches:
       - main
