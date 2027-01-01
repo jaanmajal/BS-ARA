@@ -40,7 +40,9 @@ async function test(){
  await assertFails(a.ref(ss).update({runId:'r2'}));
  await assertFails(a.ref(gate).set({...active,stageKey:'1'}));
  await assertSucceeds(a.ref(ss).remove()); // own exact run lock may be released; other Marshals cannot remove it
+ await assertSucceeds(a.ref(gate).remove()); // matching session pointer can be cleared only after lock removal
  await assertFails(a.ref('stageResetAuthorizations/E/SS1').set({authUid:'alpha',runId:'r1',pinHash:'guess',issuedAt:Date.now()}));
+ await a.ref(ss).set(lock);
  await a.ref(gate).set(active);
  console.log('PASS same stage, wrong owner, wrong driver, stale session, cross-stage and wrong run denied');
  const record={...row,driverId:'d',schema:3,runId:'r1',groupId:'',drawId:'',result:{status:'finish',ms:1200,at:24,runId:'r1'},penalties:[{name:'marker',count:1}]};
