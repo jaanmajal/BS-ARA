@@ -21,6 +21,7 @@ Provide a useful Plan B2 workflow on Firebase Spark without Cloud Functions, Clo
 - Main verifies the official result/penalty records and absence of an active stage lock, then manually releases the reservation. Main chooses and assigns the next SS.
 - RTDB Rules enforce actor/session ownership, run binding, cutoff/status fields and one-time writes, but cannot execute the full scoring engine or independently validate every penalty rule. Main must review recorded times and penalty counts before release.
 - Existing six-digit stage-unlock UI, password value and legacy Firebase proof flow remain unchanged in this release. The current client-side hash is public in the existing app/rules and must not be represented as strong secret verification; a stronger design is a separate future project.
+- The legacy stage-unlock modal is not a complete B2 reservation/session recovery tool. Do not rely on it to clear a stuck B2 assignment; stale-lock and session recovery remain deferred.
 - Plan C freeze/primary handover and local laptop workflow remain unchanged.
 
 ## Deferred / unavailable in the first limited release
