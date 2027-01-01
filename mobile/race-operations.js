@@ -1,4 +1,15 @@
 /* Shared Main / Marshal mode and recovery controls. No administrator secret in this client. */
+window.BSARA_OPERATIONS_REQUEST=async(app,body)=>{
+ const user=app?.auth?.().currentUser;
+ const project=window.RC_FIREBASE_CONFIG?.projectId;
+ if(!user||!project)throw Error('Firebase sign-in or project configuration missing.');
+ const token=await user.getIdToken();
+ const url='https://asia-southeast1-'+project+'.cloudfunctions.net/raceOperations';
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(body),cache:'no-store'});
+ let data={};try{data=await response.json()}catch(_){}
+ if(!response.ok)throw Error(data.error||('Race operations service returned HTTP '+response.status+'.'));
+ return data;
+};
 window.installRaceOps=host=>{
 'use strict';
 const $=id=>document.getElementById(id),clone=structuredClone,phone=host.phone,store=window.BSARA_OFFLINE_STORE;
@@ -27,8 +38,8 @@ async function request(action,body={}){
  if(!host.online||!navigator.onLine||!host.connectedToServer||!user||host.dbRef?.key!==id||(!phone&&!host.controlSessionOwner))throw Error('Connect the correct event first.');
  if(blocked())throw Error('Plan C lock. Keep local backups.');
  const valid=()=>!blocked()&&host.connectedToServer&&host.activeEventId()===id&&host.auth?.currentUser===user&&host.dbRef?.key===id;
- const out=await BSARA_SPARK(host.app.database(),{uid:user.uid,anonymous:user.isAnonymous,admin:!phone&&!user.isAnonymous},
-  {...body,action,event:id,session:phone?host.marshalSessionId:host.controlSessionId,version:state.version},valid);
+ const out=await window.BSARA_OPERATIONS_REQUEST(host.app,
+  {...body,action,event:id,session:phone?host.marshalSessionId:host.controlSessionId,version:state.version});
  if(!valid())throw Error('Session changed. Refresh and verify the assignment.');
  return out;
 }
