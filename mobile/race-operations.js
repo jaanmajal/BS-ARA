@@ -397,7 +397,7 @@ window.addEventListener('load',()=>{
  const badge=$('araPlanBadge');
  const displayMode=()=>{
   const label=blocked()?'PLAN C · SCORING PAUSED':pilot()?'PLAN B · TRIAL':!event?'SELECT EVENT':
-   modeB()?'PLAN B · MANUAL':ready()&&!loaded?'CHECKING PLAN':host.connectedToServer&&navigator.onLine?'PLAN A · ONLINE':'PLAN A · OFFLINE';
+   modeB()?'PLAN B · STARLINK SYNC':ready()&&!loaded?'CHECKING PLAN':host.connectedToServer&&navigator.onLine?'PLAN A · ONLINE':'PLAN A · OFFLINE';
   if(badge&&badge.textContent!==label)badge.textContent=label;
   if(document.body.dataset.plan!==label)document.body.dataset.plan=label;
  };
