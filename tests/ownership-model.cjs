@@ -6,7 +6,7 @@ module.exports=function model(template){
  const at=name=>"root.child('"+name+"').child($eventId)";
  const visits=at('marshalStageReservations'),session=at('marshalSessions')+".child(auth.uid)";
  const access=at('marshalAccessControl'),event=at('events');
- const live="auth != null && auth.token.firebase.sign_in_provider=='anonymous' && "+access+".child('enabled').val()==true && "+session+".child('enabled').val()==true && "+session+".child('token').val()=="+access+".child('token').val() && (!"+event+".child('marshalFinishedAt').exists() || now < "+event+".child('marshalFinishedAt').val()+86400000)";
+ const live="!"+event+".child('planCFreeze484').exists() && "+event+".child('planCPrimary47').child('active').val()!=true && auth != null && auth.token.firebase.sign_in_provider=='anonymous' && "+access+".child('enabled').val()==true && "+session+".child('enabled').val()==true && "+session+".child('token').val()=="+access+".child('token').val() && (!"+event+".child('marshalFinishedAt').exists() || now < "+event+".child('marshalFinishedAt').val()+86400000)";
   const idxForStage=(stageExpr)=>'('+Array.from({length:20},(_,n)=>stageExpr+"=='SS"+(n+1)+"' ? '"+n+"'").join(' : ') + " : '')";
  const uid="newData.child('authUid').val()",who=at('marshalSessions')+".child("+uid+")";
  const assigned=visits+".child('_users').child(auth.uid)";
@@ -16,7 +16,7 @@ module.exports=function model(template){
  // B2 reservations are written by the trusted raceOperations function (Admin SDK).
  // Marshal clients can read only their own SS row; the organiser can inspect the registry.
  rules.marshalStageReservations={$eventId:{
-  '.read':owner,'.write':owner,
+  '.read':owner,'.write':"!"+event+".child('planCFreeze484').exists() && "+event+".child('planCPrimary47').child('active').val()!=true && "+owner+",
   _users:{'.validate':'newData.hasChildren()'},
   _drivers:{'.validate':'newData.hasChildren()'},
   $stage:{
@@ -62,7 +62,7 @@ module.exports=function model(template){
  const savedRun="("+saved+".child('runId').val()==data.child('runId').val() && ("+saved+".child('status').val()=='finish' || "+saved+".child('status').val()=='dnf' || "+saved+".child('status').val()=='dns'))";
  const reservationOK="(!data.child('reservationId').exists() || ("+ownReservation+".child('reservationId').val()==data.child('reservationId').val() && "+ownReservation+".child('authUid').val()==auth.uid && "+ownReservation+".child('sessionId').val()==data.child('marshalSessionId').val() && "+ownReservation+".child('drivers').child(data.child('driverId').val()).val()==true) || "+savedRun+")";
  const safeDelete="(data.child('authUid').val()==auth.uid && data.child('marshalSessionId').val()=="+session+".child('marshalSessionId').val() && data.child('status').val()=='running' && data.child('runId').isString() && "+active+".child('stageName').val()==$stage && "+active+".child('stageKey').val()=="+idx+" && "+active+".child('runId').val()==data.child('runId').val() && "+active+".child('driverId').val()==data.child('driverId').val() && "+reservationOK+")";
- stage['.write']=owner+" || ("+live+" && (newData.exists()?("+claim+"):("+safeDelete+")))";
+ stage['.write']="!"+event+".child('planCFreeze484').exists() && "+event+".child('planCPrimary47').child('active').val()!=true && ("+owner+" || ("+live+" && (newData.exists()?("+claim+"):("+safeDelete+"))))";
  stage['.validate']="!newData.exists() || (newData.hasChildren(['status','eventId','stage','authUid','marshalSessionId','driverId','runId']) && newData.child('status').val()=='running' && newData.child('eventId').val()==$eventId && newData.child('stage').val()==$stage && newData.child('runId').isString())";
  // Result writes remain available to Plan A Marshals, but only once per run.
  // The active lock binds driver, stage and run ID; only the organiser can correct.
