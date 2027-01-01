@@ -69,6 +69,10 @@ async function main() {
         }
       };
       await seedEvent('PLAN-A-TEST', false);
+      await set(ref(db,'events/PLAN-A-LOCK-TEST'),{drivers:{D1:{name:'Test driver'}},cutoffs:[60000],results:{},penalties:{}});
+      await set(ref(db,'marshalAccessControl/PLAN-A-LOCK-TEST'),{enabled:true,token:'test-token'});
+      await set(ref(db,'marshalSessions/PLAN-A-LOCK-TEST/marshal-1'),{enabled:true,token:'test-token',marshalSessionId:'marshal-session-1'});
+      await set(ref(db,'raceModes/PLAN-A-LOCK-TEST'),{mode:'A',version:0});
       await seedEvent('PLAN-B-TEST', false, true);
       await seedEvent('PLAN-C-LOCK-TEST', true);
       await seedEvent('HANDOVER-TEST', false);
@@ -139,6 +143,14 @@ async function main() {
     await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-A-TEST/penalties/D1/0'),[{name:'Penalty',count:1}]));
     await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-A-TEST/penalties/D1/0'),[{name:'Penalty',count:2}]));
     await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-A-TEST/dnfRosterCount'),1));
+
+    // Plan A retains its original live lock -> result -> release workflow.
+    const planALock={status:'running',eventId:'PLAN-A-LOCK-TEST',stage:'SS1',authUid:'marshal-1',marshalSessionId:'marshal-session-1',driverId:'D1',runId:'PLAN-A-RUN'};
+    await assertSucceeds(set(ref(assignedMarshalDb,'stageLocks/PLAN-A-LOCK-TEST/SS1'),planALock));
+    await assertSucceeds(set(ref(assignedMarshalDb,'marshalSessions/PLAN-A-LOCK-TEST/marshal-1/activeLock'),{authUid:'marshal-1',driverId:'D1',stageKey:'0',stageName:'SS1',runId:'PLAN-A-RUN',marshalSessionId:'marshal-session-1'}));
+    await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-A-LOCK-TEST/results/D1/0'),{runId:'PLAN-A-RUN',status:'finish',source:'timer',marshalName:'Test Marshal',at:1000,ms:1234}));
+    await assertSucceeds(set(ref(assignedMarshalDb,'stageLocks/PLAN-A-LOCK-TEST/SS1'),null));
+    await assertSucceeds(set(ref(assignedMarshalDb,'marshalSessions/PLAN-A-LOCK-TEST/marshal-1/activeLock'),null));
 
     // Main books the whole reservation registry atomically; only the assigned Marshal can read its SS.
     require('../mobile/marshal-reservations.js');
