@@ -999,12 +999,12 @@ async function flushOne(owner,bound){try{if(!await checkRaceRestartBeforeSync())
 // Firebase organiser authentication, active-run guards and separate destructive
 // reset/prepare passwords remain unchanged.
 function isUnlocked(){return true}
-const isPlanBTest=id=>id==='PLANB-TEST'&&!window.RaceOps?.ready();
+const isPlanBTest=id=>id===activeEventId()&&!!window.RaceOps?.modeB();
 // Limit the phone trial to the event covered by the matching rules.
 (function(){
 
  const panel=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('div');
- panel.id='pilotControls';panel.hidden=true;title.textContent='Smart Sync · Plan B phone trial';panel.append(title,body);
+ panel.id='pilotControls';panel.hidden=true;title.textContent='Plan B · manual Marshal assignments';panel.append(title,body);
  document.querySelector('#marshalStageManagement details').append(panel);
  const onlineNow=()=>online&&connectedToServer&&navigator.onLine&&controlSessionOwner;
  function line(text){const p=document.createElement('p');p.textContent=text;body.append(p)}
@@ -1023,10 +1023,10 @@ const isPlanBTest=id=>id==='PLANB-TEST'&&!window.RaceOps?.ready();
    const locks=await read('stageLocks');
    if(id!==activeEventId())return;
    const pilot=isPlanBTest(id);
-   line('Connected · '+(pilot?'Plan B • phone test':'Plan A'));
+   line('Connected · '+(pilot?'Plan B • manual assignment':'Plan A'));
    for(const [stage,l] of Object.entries(locks))line(stage+' • '+l.marshalName+' • '+l.driverName+' • '+l.status);
    if(!pilot)return;
-   const [v,sessions,registry,summaries,audits]=await Promise.all(['events','marshalSessions','marshalStageReservations','marshalSyncStatus','marshalFirstStarts'].map(read));
+   const [v,sessions,registry,summaries]=await Promise.all(['events','marshalSessions','marshalStageReservations','marshalSyncStatus'].map(read));const audits={};
    if(id!==activeEventId())return;
    const visits=Object.fromEntries(Object.entries(registry).filter(([k])=>/^SS[0-9]+$/.test(k)));
    const R=BSARA_MARSHAL_RESERVATIONS,all=db.ref('marshalStageReservations/'+id);
@@ -1036,11 +1036,12 @@ const isPlanBTest=id=>id==='PLANB-TEST'&&!window.RaceOps?.ready();
     const z=summaries[uid];
     line(m.marshalName+' • '+(z?z.pending+' pending / '+z.conflicts+' conflicts • last report '+new Date(z.at).toLocaleTimeString():'No phone report'));
     if(z?.review)line('Review on phone • '+Object.values(z.review).join(', '));
-    button('Approve Plan B for '+m.marshalName,async()=>{
+    button('Assign SS to '+m.marshalName,async()=>{
      const s=Number(prompt('Assigned SS number'))-1,stage='SS'+(s+1);
      if(!Number.isInteger(s)||s<0||s>=v.cutoffs.length||locks[stage]||visits[stage])throw Error('SS unavailable');
      const a=BSARA_REPLAY.assignment(v,s),p=v.groupRotationV28;
-     if(p?.enabled?(!a.groupId||p.groups?.[a.groupId]?.currentStage!==stage||!p.stages?.[stage]?.open||p.stages[stage].cancelled||p.phase!=='RACING'):!v.drawLocks?.[s])throw Error('Confirm a current draw first.');
+     if(p?.enabled)throw Error('This limited Spark Plan B release does not support Group Rotation yet. Keep this event on Plan A.');
+     if(!v.drawLocks?.[s]||!a.order.length)throw Error('Lock the manual driver draw for this SS first.');
      const ids=a.order.filter(d=>v.drivers[d]&&!v.results?.[d]?.[s]);
      if(!ids.length||Object.values(visits).some(x=>x.authUid===uid||ids.some(d=>x.drivers[d])))throw Error('Empty or overlapping roster');
      confirmHere('Reserve '+stage+' for '+m.marshalName+' • '+ids.map(d=>v.drivers[d].name).join(', ')+'?');
