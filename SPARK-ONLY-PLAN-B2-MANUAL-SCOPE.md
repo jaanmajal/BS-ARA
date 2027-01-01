@@ -33,8 +33,9 @@
 - Plan A's existing Group Rotation, starting-order, scoring, result, penalty and stage-lock logic remains the race authority.
 - Plan C freeze, primary marker, R5 ownership and recovery guards remain unchanged.
 - Offline replay uses the original run ID, session, event reset epoch and durable outbox. Penalties are written before the final result; retries are idempotent and mismatches require review.
-- Existing published Firebase Rules v29 are not changed by this development phase.
+- Published Firebase Rules v29 remain unchanged and are not sufficient for this Plan A-compatible Plan B workflow. Candidate Rules v30 make narrowly scoped changes to (1) bind rotation requests to the Marshal session and event epoch, (2) allow Plan B to use the normal unreserved Plan A stage-lock path, (3) allow run-bound result and penalty writes without manual reservation records, and (4) permit Group Rotation when the event is in Plan B. The app's `firebase.json` remains pointed at v29 until the owner publishes the exact tested `firebase_rules_v30_copy_paste.txt`.
 - The Marshal service-worker cache is versioned to v23.1 so devices discard stale cached copies of the previous manual-assignment screen and fetch the current workflow.
+- No production Rules, event records, or Firebase configuration are changed by this draft. Publish candidate v30 only after all CI and emulator checks pass.
 
 ## Phase 1 verification
 
