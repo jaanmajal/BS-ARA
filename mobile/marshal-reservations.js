@@ -3,7 +3,7 @@
  'use strict';
  const pathFor=(event,s)=>'marshalStageReservations/'+event+'/SS'+(Number(s)+1);
  function valid(row,event,s,uid,session,d,v){
-  return !!(row&&row.status==='active'&&row.reservationId&&row.eventId===event&&row.stageIndex===s&&row.authUid===uid&&row.sessionId===session&&row.drivers?.[d]===true&&root.BSARA_REPLAY.sameVisit({...row,driverId:d},v));
+  return !!(row&&row.status==='active'&&row.reservationId&&row.eventId===event&&row.stageIndex===s&&row.authUid===uid&&row.sessionId===session&&row.drivers?.[d]===true&&(!!row.groupId||v?.drawLocks?.[s]===true)&&root.BSARA_REPLAY.sameVisit({...row,driverId:d},v));
  }
  async function refresh({db,eventId,stageIndex,authUid,sessionId,driverId}){
   const store=root.BSARA_OFFLINE_STORE,local=await store.getReservation(eventId,stageIndex);
