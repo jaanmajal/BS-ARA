@@ -161,7 +161,7 @@ async function main() {
     const reservations=globalThis.BSARA_MARSHAL_RESERVATIONS;
     const manualVisit={status:'active',eventId:'BOOK-TEST',stageIndex:0,reservationId:'manual-visit-1',authUid:'marshal-1',sessionId:'marshal-session-1',drivers:{D1:true},order:['D1'],groupId:'',drawId:'',epoch:'one'};
     const bookRef=organiserDb.ref('marshalStageReservations/BOOK-TEST');
-    const booked=await bookRef.transaction(current=>reservations.book(current,manualVisit),undefined,false);
+    const booked=await reservations.transact(bookRef,current=>reservations.book(current,manualVisit));
     assert.equal(booked.committed,true);
     await assertFails(set(ref(organiserDb,'events/BOOK-TEST/drawLocks/0'),false));
     const unassignedVisit={...manualVisit,eventId:'BOOK-UNLOCKED-TEST',reservationId:'unlocked-visit'};
@@ -190,7 +190,7 @@ async function main() {
     assert.equal(beforeRelease?._users?.['marshal-1'],'SS1','Main reservation index should point to the active SS');
     assert.equal(beforeRelease?._drivers?.D1,'SS1','Driver reservation index should point to the active SS');
     assert.ok(reservations.release(beforeRelease,manualVisit),'Release helper should produce a registry without the completed visit');
-    const released=await bookRef.transaction(current=>reservations.release(current,manualVisit),undefined,false);
+    const released=await reservations.transact(bookRef,current=>reservations.release(current,manualVisit));
     assert.equal(released.committed,true);
     await assertSucceeds(set(ref(organiserDb,'events/BOOK-TEST/drawLocks/0'),false));
     await assertFails(get(ref(assignedMarshalDb,'marshalStageReservations/BOOK-TEST/SS1')));
