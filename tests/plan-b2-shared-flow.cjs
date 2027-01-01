@@ -6,6 +6,9 @@ const marshal=fs.readFileSync('marshal.html','utf8');
 const ops=fs.readFileSync('mobile/race-operations.js','utf8');
 const spark=fs.readFileSync('mobile/spark-engine.js','utf8');
 const sw=fs.readFileSync('marshal-sw.js','utf8');
+const replaySource=fs.readFileSync('mobile/marshal-replay.js','utf8');
+require('../mobile/marshal-replay.js');
+const replay=globalThis.BSARA_REPLAY;
 const rules=JSON.parse(fs.readFileSync('firebase_rules_v30.json','utf8')).rules;
 const oldRules=JSON.parse(fs.readFileSync('firebase_rules_v29.json','utf8')).rules;
 const config=JSON.parse(fs.readFileSync('firebase.json','utf8'));
@@ -27,6 +30,39 @@ assert.match(marshal,/WAITING FOR MAIN CONTROL TO SAVE THE OFFICIAL DRAW/);
 assert.match(marshal,/remoteRequest\?\.status!=='accepted'/);
 assert.match(marshal,/flushPending/);
 assert.match(marshal,/directResume/);
+assert.match(marshal,/BSARA_REPLAY\.sharedVisit\(livePlan,eid,si,liveRequest,uid,marshalSessionId,epoch\)/);
+assert.match(marshal,/bs28ReadSharedVisit\(eid,si\)/);
+assert.match(marshal,/modeB&&!window\.BSARA_MARSHAL_RESERVATIONS_ENABLED&&!planBReady\(\)/);
+assert.match(marshal,/OFFLINE · RECONNECT TO START/);
+assert.match(replaySource,/function sharedVisit\(plan,eventId,stageIndex,request,uid,sessionId,epoch\)/);
+assert.equal(typeof replay.sharedVisit,'function');
+
+const sharedPlan={
+ enabled:true,phase:'RACING',stageOwners:{SS1:'G1'},
+ stages:{SS1:{included:true,open:true,cancelled:false}},
+ groups:{G1:{members:['D1','D2'],currentStage:'SS1',status:'READY',visitIndex:2}},
+ orders:{G1:{SS1:{drawId:'G1:SS1:2',order:['D2','D1']}}},
+ processedRequests:{REQ1:{status:'accepted',groupId:'G1',stage:'SS1'}}
+};
+const acceptedRequest={requestId:'REQ1',groupId:'G1',destination:'SS1',visitIndex:2,
+ authUid:'marshal-uid',sessionId:'marshal-session',epoch:'reset-7',status:'accepted'};
+const sharedVisit=replay.sharedVisit(sharedPlan,'EVENT1',0,acceptedRequest,
+ 'marshal-uid','marshal-session','reset-7');
+assert.ok(sharedVisit,'Main-accepted request creates a shared Plan B visit');
+assert.equal(sharedVisit.reservationId,'','Shared Plan B does not require a manual reservation');
+assert.deepEqual(sharedVisit.order,['D2','D1']);
+assert.equal(replay.sameVisit({...sharedVisit,driverId:'D2'},
+ {raceResetId:'reset-7',groupRotationV28:sharedPlan}),true);
+assert.equal(replay.sharedVisit(sharedPlan,'EVENT1',0,acceptedRequest,
+ 'other-uid','marshal-session','reset-7'),null,'another Marshal cannot reuse the accepted request');
+assert.equal(replay.sharedVisit(sharedPlan,'EVENT1',0,acceptedRequest,
+ 'marshal-uid','other-session','reset-7'),null,'another session cannot reuse the accepted request');
+assert.equal(replay.sharedVisit(sharedPlan,'EVENT1',0,{...acceptedRequest,status:'pending'},
+ 'marshal-uid','marshal-session','reset-7'),null,'pending request is not an assignment');
+assert.equal(replay.sharedVisit(sharedPlan,'EVENT1',0,{...acceptedRequest,epoch:'old-reset'},
+ 'marshal-uid','marshal-session','reset-7'),null,'old race epoch is rejected');
+assert.equal(replay.sharedVisit(sharedPlan,'EVENT1',0,{...acceptedRequest,destination:'SS2'},
+ 'marshal-uid','marshal-session','reset-7'),null,'wrong SS is rejected');
 assert.match(marshal,/MARSHAL v23\.0/);
 assert.match(marshal,/planb-shared-20270101/);
 
