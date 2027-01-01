@@ -48,6 +48,7 @@ jobs:
           node --check tests/check-rules-v29.cjs
           node --check tests/firebase-rules-emulator.cjs
           node --check tests/reservation-emulator.cjs
+          node --check tests/ownership-model.cjs
       - name: Validate candidate Rules and copy-paste parity
         run: |
           node tests/check-rules-v29.cjs
