@@ -111,6 +111,11 @@ async function main() {
       runId:'WRONG-RUN',status:'finish',source:'timer',marshalName:'Test Marshal',at:1000,ms:1234
     }));
     await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-TEST/dnfRosterCount'),2));
+    // Plan B cannot fall back to the unreserved Plan A lock path.
+    await assertFails(set(ref(assignedMarshalDb,'stageLocks/PLAN-B-TEST/SS2'),{
+      status:'running',eventId:'PLAN-B-TEST',stage:'SS2',authUid:'marshal-1',
+      marshalSessionId:'marshal-session-1',driverId:'D1',runId:'UNRESERVED-RUN'
+    }));
     await assertFails(set(ref(assignedMarshalDb,'stageResetAuthorizations/PLAN-B-TEST/SS1'),{
       authUid:'marshal-1',runId:'RUN-1',pinHash:'guess',issuedAt:Date.now()
     }));
