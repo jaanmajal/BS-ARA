@@ -105,7 +105,7 @@ function apply(root,auth,p,now=Date.now()){
  }
  if(p.action==='recoverLock'){
   const l=locks[ss],session=sessions[l?.authUid],active=session?.activeLock;
-  check(admin&&state.mode==='A'&&!ctl.runActive&&!v&&l?.eventId===id&&l.stage===ss&&l.runId===key(p.runId)&&l.authUid===p.owner&&l.marshalSessionId===p.ownerSession&&p.reason?.trim(),'Refresh the run lock');
+  check(admin&&(state.mode==='A'||state.mode==='B'&&!v)&&!ctl.runActive&&!v&&l?.eventId===id&&l.stage===ss&&l.runId===key(p.runId)&&l.authUid===p.owner&&l.marshalSessionId===p.ownerSession&&p.reason?.trim(),'Refresh the run lock');
   check(!active||(active.stageKey===String(i)&&active.stageName===ss&&active.runId===l.runId&&active.driverId===l.driverId&&active.authUid===l.authUid&&active.marshalSessionId===l.marshalSessionId),'Different active run');
   check(!result(l.driverId)||result(l.driverId).runId===l.runId,'Review different official result');
   check(result(l.driverId)||!penalties(l.driverId),'Review partial penalties before recovery');
