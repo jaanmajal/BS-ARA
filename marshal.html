@@ -4117,7 +4117,7 @@ async function bs28SelectSS(){
   if(open.length)return alert('Complete the current SS and verify all results first.');
   if((await BSARA_OFFLINE_STORE.listAll(eid)).some(r=>r.status!=='synced'))return alert('Sync or review outstanding runs before changing SS.');
  }
- if(!marshalLinkMode||!online||!connectedToServer||!app||navigator.onLine===false||marshalAccessRevoked||!bs28IsFirebaseLive())return alert('Connect the authorised Marshal link and wait for LIVE Firebase verification. Main Control may be offline, but Firebase must be online.');
+ if(!marshalLinkMode||!online||!connectedToServer||!app||navigator.onLine===false||marshalAccessRevoked||!bs28IsFirebaseLive())return alert(window.RaceOps?.modeB()?'Connect the authorised Marshal link to Firebase. Main Control uses Starlink to approve the next SS; if it is temporarily disconnected, the request waits until it reconnects. If all devices are offline, use Plan C.':'Connect the authorised Marshal link and wait for LIVE Firebase verification. Main Control may be offline, but Firebase must be online.');
  if(running||pendingRun||savingResult)return alert('Finish, CONFIRM STOP and SAVE the current run before changing stages.');
  const groupId=$('bs28NextGroup')?.value||'',dest=bs28NextSSChoice;
  if(!groupId||!dest||!bs28GroupDestinations(bs28Plan(),groupId,bs28RotationEvent()).includes(dest))return alert('Choose a group that has completed its stage and an OPEN/AVAILABLE SS.');
