@@ -82,6 +82,8 @@ assert.doesNotMatch(ops,/get:\(\)=>pilot\(\)\|\|modeB\(\)/);
 assert.match(spark,/const activeRotation=plan\?\.enabled===true&&plan\.phase==='RACING'/);
 assert.match(spark,/check\(activeRotation,'Start Group Rotation before switching to Plan B\.'/);
 assert.doesNotMatch(spark,/lockedManualDraw/);
+assert.match(spark,/const assignedStage=Object\.keys\(plan\?\.stageOwners\|\|\{\}\)\.length>0/);
+assert.match(spark,/check\(!assignedStage,'Complete or reset the current SS assignment before switching to Plan B\.'/);
 assert.match(spark,/const sessionBusy=u=>!!sessions\[u\]\?\.activeLock/);
 
 assert.match(rules.rotationRequests.$eventId.$groupId['.validate'],/sessionId/);
