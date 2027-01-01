@@ -39,6 +39,15 @@ function exercise(label,apply){
 }
 exercise('Trusted server engine',serverApply);
 exercise('Main/Marshal shared client engine',clientApply);
+for(const [label,apply] of [['Trusted server engine',serverApply],['Main/Marshal shared client engine',clientApply]]){
+ const root=fixture();
+ root.events[event].drawLocks=[];
+ root.events[event].drawOrders=[];
+ root.events[event].groupRotationV28={enabled:true};
+ const result=apply(root,organiser,{action:'mode',event,session,mode:'B',version:0});
+ assert.equal(result.state.mode,'B',label+' allows Plan B with Group Rotation enabled');
+ assert.equal(root.raceModes[event].mode,'B',label+' persists Group Rotation Plan B mode');
+}
 const rules=JSON.parse(fs.readFileSync('firebase_rules_v28.json','utf8')).rules;
 const modeRule=rules.raceModes?.$eventId;
 assert.ok(modeRule,'Firebase rules define raceModes');
@@ -56,8 +65,8 @@ assert.match(main,/mobile\/spark-engine\.js\?v=manualb2-20270101/);
 assert.match(marshal,/mobile\/spark-engine\.js\?v=manualb2-20270101/);
 assert.match(main,/mobile\/marshal-reservations\.js\?v=manualb2-20270101/);
 assert.match(marshal,/mobile\/marshal-reservations\.js\?v=manualb2-20270101/);
-assert.ok(fs.readFileSync('marshal-sw.js','utf8').includes("CACHE_NAME=CACHE_PREFIX+'v22.9'"),'Marshal service worker cache version is refreshed');
-assert.ok(marshal.includes('MARSHAL v22.9'),'Marshal shows the refreshed shell version');
+assert.ok(fs.readFileSync('marshal-sw.js','utf8').includes("CACHE_NAME=CACHE_PREFIX+'v23.0'"),'Marshal service worker cache version is refreshed');
+assert.ok(marshal.includes('MARSHAL v23.0'),'Marshal shows the refreshed shell version');
 require('./marshal-first-start.cjs');
 require('./marshal-release.cjs');
 // Includes Plan C timer recovery on unsaved stops.
