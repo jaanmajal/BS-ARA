@@ -23,11 +23,11 @@ assert.match(expectedRule['.write'],/planCPrimary47.*active.*val\(\) != true/,'P
 assert.match(expectedRule['.write'],/data\.child\('mode'\)\.val\(\) != 'B' \|\| newData\.child\('mode'\)\.val\(\) == 'B'/,'Firebase rules prohibit B to A');
 assert.match(expectedRule['.read'],/marshalSessions/,'Assigned authenticated Marshal sessions can read mode');
 assert.deepEqual(copy,rules,'Copy-paste Firebase Rules file must exactly match the canonical JSON template');
-assert.match(main,/mobile\/race-operations\.js\?v=manualb2-20270101/,'Main loads updated operations UI');
-assert.match(main,/mobile\/spark-engine\.js\?v=manualb2-20270101/,'Main loads updated engine');
-assert.match(marshal,/mobile\/race-operations\.js\?v=manualb2-20270101/,'Marshal loads updated operations UI');
-assert.match(marshal,/mobile\/spark-engine\.js\?v=manualb2-20270101/,'Marshal loads updated engine');
-assert.match(main,/mobile\/marshal-reservations\.js\?v=manualb2-20270101/,'Main loads updated reservation module');
-assert.match(marshal,/mobile\/marshal-reservations\.js\?v=manualb2-20270101/,'Marshal loads updated reservation module');
-assert.match(sw,/CACHE_PREFIX\+'v22\.9'/,'Marshal service worker refreshes cached shell');
+assert.match(main,/mobile\/race-operations\.js\?v=planb-shared-20270101/,'Main loads updated operations UI');
+assert.match(main,/mobile\/spark-engine\.js\?v=planb-shared-20270101/,'Main loads updated engine');
+assert.match(marshal,/mobile\/race-operations\.js\?v=planb-shared-20270101/,'Marshal loads updated operations UI');
+assert.match(marshal,/mobile\/spark-engine\.js\?v=planb-shared-20270101/,'Marshal loads updated engine');
+assert.match(main,/mobile\/marshal-reservations\.js\?v=planb-shared-20270101/,'Main loads updated reservation module');
+assert.match(marshal,/mobile\/marshal-reservations\.js\?v=planb-shared-20270101/,'Marshal loads updated reservation module');
+assert.match(sw,/CACHE_PREFIX\+'v23\.0'/,'Marshal service worker refreshes cached shell');
 console.log('PASS one-way Plan B guard, organiser-only Firebase write, Marshal mode read, copy-paste parity and cache refresh');

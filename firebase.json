@@ -1,6 +1,6 @@
 {
   "database": {
-    "rules": "firebase_rules_v29.json"
+    "rules": "firebase_rules_v30.json"
   },
   "emulators": {
     "database": {

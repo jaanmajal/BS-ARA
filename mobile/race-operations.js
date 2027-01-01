@@ -40,25 +40,26 @@ function paint(){
   for(const b of controls.querySelectorAll('button'))b.disabled=true;
   return;
  }
- if($('pilotControls'))$('pilotControls').hidden=!(pilot()||modeB());
+ if($('pilotControls'))$('pilotControls').hidden=!pilot();
  if($('pilotVerify'))$('pilotVerify').hidden=!pilot();
  if(!ready()){
   panel.hidden=phone;
   title.textContent=pilot()?'PLAN B  /  PHONE TRIAL':'PLAN A  /  ONLINE';
   msg.textContent=event+' · '+(host.connectedToServer?'Connected':'Offline');
-  info.textContent=pilot()?'Use Main Control manual assignment to assign an SS to this phone.':'Plan B manual assignment requires an enabled Marshal session and a locked SS draw. Plan A remains available.';
+  info.textContent=pilot()?'Use Main Control manual assignment to assign an SS to this phone.':'Plan B keeps the Plan A race workflow. Main Control uses Starlink; Marshal phones may use Wi-Fi or 4G. Offline results sync when connection returns. If all internet is unavailable, use Plan C.';
   for(const b of controls.querySelectorAll('button')){
    b.disabled=!pilot()||b.dataset.mode!=='B';
    b.setAttribute('aria-pressed',String(b.dataset.mode===(pilot()?'B':'A')));
   }
   return;
  }
- title.textContent=modeB()?'PLAN B  /  MANUAL':'PLAN A  /  ONLINE';
+ title.textContent=modeB()?'PLAN B  /  STARLINK SMART SYNC':'PLAN A  /  ONLINE';
  msg.textContent=event+' · '+(loaded&&host.connectedToServer?'Connected':'Offline / unverified');
+ if(modeB())info.textContent='Same Plan A race workflow. Main Control stays online through Starlink; Marshal phones use Main Wi-Fi or 4G. Saved results sync automatically after reconnection. If all internet is unavailable, use Plan C.';
  for(const b of controls.querySelectorAll('[data-mode]')){
   const mode=b.dataset.mode,active=mode===state.mode,locked=state.mode==='B'&&mode==='A';
   b.disabled=busy||locked||active;
-  b.textContent=locked?'Plan A · Locked':active?'Plan '+mode+' · Active':mode==='A'?'Plan A · Online':'Plan B · Manual';
+  b.textContent=locked?'Plan A · Locked':active?'Plan '+mode+' · Active':mode==='A'?'Plan A · Online':'Plan B · Starlink';
   b.title=locked?'Plan B is permanent for this event. Create a new event to use Plan A.':mode==='B'&&!active?'Switching to Plan B is permanent for this event.':'';
   b.setAttribute('aria-pressed',String(active));
  }
@@ -312,7 +313,7 @@ function manual(card,v,check){
 }
 window.RaceOps={pilot,ready,modeB,blocked,modeVersion:()=>state.version,modeLoaded:()=>loaded&&event===host.activeEventId(),reconcileClosed,send,rotate,backup,observe,downloadVisit,request};
 if(phone){
- Object.defineProperty(window,'BSARA_MARSHAL_RESERVATIONS_ENABLED',{get:()=>pilot()||modeB(),configurable:true});
+ Object.defineProperty(window,'BSARA_MARSHAL_RESERVATIONS_ENABLED',{get:()=>pilot(),configurable:true});
 
  button(panel,'Export emergency backup',backup);
  if(navigator.getBattery)navigator.getBattery().then(b=>{

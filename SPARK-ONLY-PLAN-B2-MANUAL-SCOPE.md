@@ -1,3 +1,5 @@
+> **Superseded for the current Plan B design:** Plan B now uses the shared Plan A Group Rotation workflow with Starlink Smart Sync. The per-SS manual reservation workflow described below is retained only as historical implementation notes and is not the target runtime. See [PLAN-B-STARLINK-SHARED-PLAN-A.md](PLAN-B-STARLINK-SHARED-PLAN-A.md).
+
 # Plan B2 — Spark manual-assignment release scope
 
 Status: implementation candidate in draft PR #33. Not deployed.

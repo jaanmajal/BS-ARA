@@ -804,7 +804,7 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
 
 
 
-<footer>© TEC-ARTS CRAWLER • RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · V30.3 beta · HH:MM:SS</footer><link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=manualb2-20270101"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="v30/config.js"></script><script src="v30/qr.js"></script><script src="v30/ui.js?v=485qr1-menu1"></script><script src="v30/device.js?v=315"></script><script src="v30/bridge.js?v=314"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-reservations.js?v=manualb2-20270101"></script><script src="mobile/spark-engine.js?v=manualb2-20270101"></script><script src="mobile/spark-db.js?v=484"></script><script src="bs28-sync.js?v=repair1"></script><script src="offline-publisher.js?v=43"></script><script>
+<footer>© TEC-ARTS CRAWLER • RC CRAWLER · POINT &amp; TIME ATTACK SYSTEM · V30.3 beta · HH:MM:SS</footer><link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=planb-shared-20270101"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="v30/config.js"></script><script src="v30/qr.js"></script><script src="v30/ui.js?v=485qr1-menu1"></script><script src="v30/device.js?v=315"></script><script src="v30/bridge.js?v=314"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-reservations.js?v=planb-shared-20270101"></script><script src="mobile/spark-engine.js?v=planb-shared-20270101"></script><script src="mobile/spark-db.js?v=484"></script><script src="bs28-sync.js?v=repair1"></script><script src="offline-publisher.js?v=43"></script><script>
 (()=>{'use strict';
 let resultsAccessSaving=false;
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
@@ -4101,7 +4101,7 @@ async function bs28ReleaseSavedRunLock(eid,ss,lock,event){
  }catch(e){console.warn('BS28: unable to clear verified completed-run lock',ss,e);return false}
 }
 async function bs28Pulse(){
- if(window.RaceOps?.modeB())return;
+ // Plan B uses the same Plan A coordinator; Starlink keeps Main online.
  if(clearRaceBusy||bs28PulseBusy||!bs28IsActive()||!online||!connectedToServer||!controlSessionOwner||!app||!dbRef)return;
  bs28PulseBusy=true;
  try{
@@ -4110,11 +4110,13 @@ async function bs28Pulse(){
   if(session.runActive){bs28CoordinatorWarning='Main Control has an unfinished run; finish and SAVE it first';bs28RenderMain();return}
   bs28CoordinatorWarning='';
   const db=app.database(),registry=db.ref('marshalStageReservations/'+eid);
+  const raceMode=(await db.ref('raceModes/'+eid+'/mode').once('value')).val()||'A';
   const planBPilot=isPlanBTest(eid);
   const blocked=async ss=>planBPilot&&(await registry.child(ss).get()).exists();
   const valid=()=>activeEventId()===eid&&controlSessionOwner&&connectedToServer&&online;
   const change=(ref,update)=>planBPilot?BSARA_MARSHAL_RESERVATIONS.transact(ref,x=>valid()?update(x):undefined):ref.transaction(update,undefined,false);
-  const event=(await dbRef.once('value')).val();if(!event?.groupRotationV28?.enabled)return;
+  const event=(await dbRef.once('value')).val();
+  if(!event||event.planCFreeze484||event.planCPrimary47?.active||!event.groupRotationV28?.enabled)return;
   const locks=(await app.database().ref('stageLocks/'+eid).once('value')).val()||{};
   const inbox=(await app.database().ref('marshalRecoveryInbox/'+eid).once('value')).val()||{};
   const pendingTickets=Object.values(inbox).flatMap(x=>Object.values(x||{})).filter(x=>x?.status==='pending');
@@ -4159,11 +4161,12 @@ async function bs28Pulse(){
       const session=uid?(await app.database().ref('marshalSessions/'+eid+'/'+uid).once('value')).val():null;
       const access=(await app.database().ref('marshalAccessControl/'+eid).once('value')).val();
       if(!uid||!session?.enabled||!access?.enabled||session.token!==access.token)reason='Marshal session no longer authorized';
+      else if(raceMode==='B'&&(!req.sessionId||session.marshalSessionId!==req.sessionId||String(snapshot.raceResetId||'')!==String(req.epoch||'')))reason='Marshal session or race epoch changed';
     }
     // These checks must execute AFTER a valid marshal session, rather
     // than being attached as else-if branches to a failed access check.
     if(!reason&&(!g||g.status!=='CHOOSING'||g.currentStage||Number(g.visitIndex)!==Number(req.visitIndex)))reason='Group not yet released by Main Control';
-    const liveLocks=planBPilot?(await db.ref('stageLocks/'+eid).get()).val()||{}:{};
+    const liveLocks=(await db.ref('stageLocks/'+eid).get()).val()||{};
     if(!reason&&planBPilot){
       const current=(await db.ref('marshalSessions/'+eid+'/'+req.authUid).get()).val();
       if(!req.sessionId||current?.marshalSessionId!==req.sessionId||String(snapshot.raceResetId||'')!==req.epoch)reason='Session or event changed';
@@ -4183,7 +4186,8 @@ async function bs28Pulse(){
       const saved=bs28Core.reserveForRequest(old,{requestId:req.requestId,groupId,destination,visitIndex:req.visitIndex},draw.order,liveLocks,now);
       if(!saved)return;
       const row=saved.orders?.[groupId]?.[destination];
-      if(row){row.drawMethod=draw.drawMethod;row.queueFirstDriverId=draw.firstDriverId;
+      if(row){row.drivers=Object.fromEntries((draw.order||[]).map(id=>[String(id),true]));
+       row.drawMethod=draw.drawMethod;row.queueFirstDriverId=draw.firstDriverId;
        if(draw.firstDriverWeight!==undefined)row.firstDriverWeight=draw.firstDriverWeight;
        if(draw.fairnessCountsAtDraw)row.fairnessCountsAtDraw=draw.fairnessCountsAtDraw;
        if(draw.sourceStage){row.sourceStage=draw.sourceStage;row.sourceMetric=draw.sourceMetric;}}
