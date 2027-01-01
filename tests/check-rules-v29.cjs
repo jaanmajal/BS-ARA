@@ -28,6 +28,8 @@ assert.match(v29.marshalStageReservations.$eventId.$stage['.validate'],/activeLo
 assert.match(v29.marshalStageReservations.$eventId.$stage['.validate'],/marshalAccessControl.*enabled/,'Main cannot reserve a stage while Marshal access is disabled');
 assert.match(v29.marshalStageReservations.$eventId._users['.validate'],/!newData.exists\(\)/,'Final Marshal index removal must be allowed on release');
 assert.match(v29.marshalStageReservations.$eventId._drivers['.validate'],/!newData.exists\(\)/,'Final driver index removal must be allowed on release');
+assert.match(v29.marshalStageReservations.$eventId.$stage['.validate'],/!newData.exists\(\)/,'Completed reservation rows must be deletable');
+assert.match(v29.marshalStageReservations.$eventId.$stage.drivers.$driver['.validate'],/!newData.exists\(\)/,'Completed reservation driver indexes must be deletable');
 assert.match(v29.events.$eventId.drawLocks['.validate'],/marshalStageReservations/,'Main cannot unlock a draw while a reservation is active');
 assert.match(v29.stageLocks.$eventId.$stage['.write'],/drawLocks/,'Marshal cannot start a reserved visit after its draw is unlocked');
 assert.equal(v29.stageUnlockAttempts.$eventId['.read'],'false','PIN attempt counters are server-only');
