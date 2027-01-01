@@ -7,10 +7,7 @@ module.exports=function model(template){
  const visits=at('marshalStageReservations'),session=at('marshalSessions')+".child(auth.uid)";
  const access=at('marshalAccessControl'),event=at('events');
  const live="auth != null && auth.token.firebase.sign_in_provider=='anonymous' && "+access+".child('enabled').val()==true && "+session+".child('enabled').val()==true && "+session+".child('token').val()=="+access+".child('token').val() && (!"+event+".child('marshalFinishedAt').exists() || now < "+event+".child('marshalFinishedAt').val()+86400000)";
- const stageIndex="("+Array.from({length:20},(_,n)=>"(($stage=='SS"+(n+1)+"') && ('"+n+"'=='"+n+"'))").join(" || ")+")";
- const stageNumber="("+Array.from({length:20},(_,n)=>"($stage=='SS"+(n+1)+"' && '"+n+"'=='"+n+"')").join(" || ")+")";
- const stageIndexValue="("+Array.from({length:20},(_,n)=>"($stage=='SS"+(n+1)+"' ? '"+n+"' : '')").join(" : ")+ " : '')";
- const idxForStage=(stageExpr)=>"("+Array.from({length:20},(_,n)=>"("+stageExpr+"=='SS"+(n+1)+"' ? '"+n+"' : '')").join(" : ")+ " : '')";
+  const idxForStage=(stageExpr)=>'('+Array.from({length:20},(_,n)=>stageExpr+"=='SS"+(n+1)+"' ? '"+n+"'").join(' : ') + " : '')";
  const uid="newData.child('authUid').val()",who=at('marshalSessions')+".child("+uid+")";
  const assigned=visits+".child('_users').child(auth.uid)";
  const self=visits+'.child('+assigned+'.val())';
