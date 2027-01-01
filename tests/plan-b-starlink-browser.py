@@ -131,7 +131,8 @@ with sync_playwright() as w:
   p.eval_on_selector('#bs28NextGroup',"(el,g)=>{el.value=g;el.dispatchEvent(new Event('change'))}",group)
   press(p,'[data-bs28-pick-stage="'+stage+'"]')
   press(p,'#bs28SwitchButton')
-  until(lambda:m.evaluate("snapshot('events/CAMP-77/groupRotationV28').then(x=>x.stageOwners?.[arguments[0]]===arguments[1])",stage,group) if False else m.evaluate("snapshot('events/CAMP-77/groupRotationV28').then(x=>x.stageOwners?.[%s]==='%s')"%(json.dumps(stage),group)), 'Main accepted '+group+' '+stage)
+  owner_check="snapshot('events/CAMP-77/groupRotationV28').then(x=>x.stageOwners?.[%s]===%s)"%(json.dumps(stage),json.dumps(group))
+  until(lambda:m.evaluate(owner_check), 'Main accepted '+group+' '+stage)
   until(lambda:p.evaluate("phone().currentStage===%s&&phone().order.length===2"%json.dumps(stage)), 'Marshal received official order')
   order=m.evaluate("snapshot('events/CAMP-77/groupRotationV28').then(x=>x.orders.G1[%s].order)"%json.dumps(stage))
   assert set(order)=={'a','b'},order
