@@ -160,7 +160,7 @@ async function main() {
     const groupMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-GROUP',session:'main',mode:'B',version:0},()=>true);
     assert.equal((await groupMode()).state.mode,'B','Plan B must permit the shared Plan A Group Rotation workflow');
     const noDrawMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-NODRAW',session:'main',mode:'B',version:0},()=>true);
-    await assert.rejects(noDrawMode(),/Lock at least one manual SS driver draw/);
+    await assert.rejects(noDrawMode(),/Start Group Rotation or lock at least one manual SS driver draw/);
     await assertFails(get(ref(accountantDb,'raceDesk/APP-MODE')));
     await assertFails(set(ref(assignedMarshalDb,'raceDesk/APP-MODE/seq'),2));
     await assertFails(set(ref(organiserDb,'raceDesk/FREEZE-TEST/seq'),1));
