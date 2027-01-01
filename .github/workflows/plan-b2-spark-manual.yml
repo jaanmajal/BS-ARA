@@ -20,6 +20,7 @@ on:
       - tests/check-rules-v29.cjs
       - tests/firebase-rules-emulator.cjs
       - tests/reservation-emulator.cjs
+      - tests/ownership-model.cjs
       - SPARK-ONLY-PLAN-B2-MANUAL-SCOPE.md
       - .github/workflows/plan-b2-spark-manual.yml
   workflow_dispatch:
