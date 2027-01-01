@@ -3688,7 +3688,7 @@ function marshalStartState(id,si){
  const draw=drawOrderState(si);
  if(draw.exists&&(!draw.locked||!draw.current||!draw.order.includes(id)))return wait('CHECK DRAW');
  if(bs28IsActive()){
-  if(!modeB&&(!bs28IsFirebaseLive()||bs28ResultsEvent!==eid))return wait('CHECKING…');
+  if(!bs28IsFirebaseLive()||bs28ResultsEvent!==eid)return wait('CHECKING…');
   const plan=bs28Plan(),gid=plan.stageOwners?.[ss],g=plan.groups?.[gid],info=plan.stages?.[ss];
   if(plan.phase!=='RACING'||!info?.included||!info.open||info.cancelled)return wait(ss+' CLOSED');
   const order=Object.values(plan.orders?.[gid]?.[ss]?.order||{}).map(String);
@@ -3961,11 +3961,12 @@ function bs28RenderMarshal(){
    // actual position-1 driver from the newly saved official order.
    localStorage.removeItem(selectedDriverKey);$('driver').value='';$('manualTime').value='';
    localStorage.setItem(lastClockKey,'0');$('clock').textContent='00:00:00';
+   const acceptedRequest=bs28Requests[confirmed.groupId];
    if(window.RaceOps?.modeB()&&!window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&
-      remoteRequest?.requestId===confirmed.requestId&&remoteRequest.status==='accepted'){
-    const accepted=BSARA_REPLAY.sharedVisit(plan,activeEventId(),nextStage,remoteRequest,
+      acceptedRequest?.requestId===confirmed.requestId&&acceptedRequest.status==='accepted'){
+    const accepted=BSARA_REPLAY.sharedVisit(plan,activeEventId(),nextStage,acceptedRequest,
      auth?.currentUser?.uid,marshalSessionId,String(data.raceResetId||''));
-    if(accepted)localStorage.setItem(bs28SharedVisitKey(activeEventId(),nextStage),JSON.stringify(remoteRequest));
+    if(accepted)localStorage.setItem(bs28SharedVisitKey(activeEventId(),nextStage),JSON.stringify(acceptedRequest));
    }
    localStorage.setItem(bs28AppliedRequestKey(),confirmed.requestId);
    localStorage.removeItem(bs28RequestKey());
