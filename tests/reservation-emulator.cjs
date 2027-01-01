@@ -103,6 +103,9 @@ async function test(){
  const group={...visit('alpha',1,['f']),reservationId:'group-visit',groupId:'G',drawId:'round2'};
  assert.ok((await book(main,group)).committed);
  const first={driverId:'f',stage:'SS2',queuePosition:1,groupId:'G',at:12345,marshalUid:'alpha',reservationId:group.reservationId};
+ const groupLock={status:'running',eventId:'E',stage:'SS2',authUid:'alpha',marshalSessionId:row.sessionId,driverId:'f',runId:'group-run',reservationId:group.reservationId};
+ await a.ref('stageLocks/E/SS2').set(groupLock);
+ await a.ref(gate).set({stageName:'SS2',stageKey:'1',driverId:'f',runId:'group-run',authUid:'alpha',marshalSessionId:row.sessionId,stageReservationId:group.reservationId});
  const auditPath='marshalFirstStarts/E/group-visit';
  await assertFails(b.ref(auditPath).set(first));
  await assertFails(a.ref(path+'/groupRotationV28/revision').set(2));
