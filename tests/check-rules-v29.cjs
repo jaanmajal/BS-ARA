@@ -22,7 +22,7 @@ assert.doesNotMatch(v29.events.$eventId.results.$driverId.$stage['.write'],/mars
 assert.doesNotMatch(v29.raceModes.$eventId['.write'],/groupRotationV28/,'Plan B must remain available for Group Rotation events');
 assert.doesNotMatch(v29.events.$eventId.penalties.$driverId.$stage['.write'],/marshalStageReservations/,'Plan B penalties reuse the Plan A active stage-lock authorization');
 assert.match(v29.marshalStageReservations.$eventId.$stage['.read'],/data.child\('authUid'\).val\(\) == auth.uid/,'Only the assigned Marshal can read their reservation');
-assert.match(v29.marshalStageReservations.$eventId['.write'],/raceModes/,'Main can create manual reservations only after switching the event to Plan B');
+assert.match(v29.marshalStageReservations.$eventId['.write'],/raceModes/,'Legacy Main-created reservations remain restricted to Plan B for backward compatibility');
 assert.match(v29.marshalStageReservations.$eventId.$stage['.validate'],/drawLocks/,'Manual reservations require a locked SS draw');
 assert.match(v29.marshalStageReservations.$eventId.$stage['.validate'],/activeLock/,'Main cannot assign a Marshal with a stale active lock');
 assert.match(v29.marshalStageReservations.$eventId.$stage['.validate'],/marshalAccessControl.*enabled/,'Main cannot reserve a stage while Marshal access is disabled');
@@ -37,7 +37,7 @@ assert.equal(v29.stageUnlockAttempts.$eventId['.read'],'false','PIN attempt coun
 assert.equal(v29.stageUnlockAttempts.$eventId['.write'],'false','PIN attempt counters are server-only');
 assert.match(v29.marshalSessions.$eventId.$uid['.write'],/data.child\('enabled'\).val\(\)==true/,'Disabled Marshal sessions cannot self-enable');
 assert.match(v29.stageLocks.$eventId.$stage['.write'],/activeLock/,'Stage locks are bound to the exact active session lock');
-assert.match(v29.stageLocks.$eventId.$stage['.write'],/marshalStageReservations/,'Plan B locks are bound to reservations');
+assert.match(v29.stageLocks.$eventId.$stage['.write'],/marshalStageReservations/,'Legacy reservation locks remain bound to reservations; Plan B also permits the standard unreserved Plan A lock path');
 assert.ok(v29.stageLocks.$eventId.$stage['.write'].includes("root.child('raceModes').child($eventId).child('mode').val()=='B'"),'Plan B allows the same unreserved stage-lock workflow as Plan A');
 assert.match(v29.rotationRequests.$eventId.$groupId['.write'],/sessionId/,'Group Rotation requests are bound to the active Marshal session');
 assert.match(v29.rotationRequests.$eventId.$groupId['.write'],/raceResetId/,'Group Rotation requests are bound to the current race epoch');
