@@ -54,7 +54,7 @@ phone=setup+"""
  bs28StartListeners();render();bs28RenderMarshal();
  window.phone=()=>({stage,driver:selected(),ready:!$('start').disabled,running:!!running,
   pending:!!pendingRun,saving:savingResult,order:bs28Plan()?.orders?.G1?.[bs28Core.ss(stage)]?.order||[],
-  group:bs28Plan()?.groups?.G1?.status,currentStage:bs28Plan()?.groups?.G1?.currentStage,
+  group:bs28Plan()?.groups?.G1?.status,currentStage:bs28Plan()?.groups?.G1?.currentStage,live:bs28IsFirebaseLive(),
   visitIndex:bs28Plan()?.groups?.G1?.visitIndex,msg:$('bs28SwitchStatus').textContent});
  window.flush=flushPending;window.store=()=>BSARA_OFFLINE_STORE.listAll('CAMP-77');
 }"""
