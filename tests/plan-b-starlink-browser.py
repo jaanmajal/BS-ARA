@@ -27,7 +27,8 @@ seed('',json.dumps(dict(
  marshalAccessControl={'CAMP-77':dict(enabled=True,token='training')}
 )).encode())
 
-bridge=subprocess.Popen(['node','tests/operations-bridge.cjs'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+bridge_env={**os.environ,'FIREBASE_DATABASE_EMULATOR_PORT':'9000'}
+bridge=subprocess.Popen(['node','tests/operations-bridge.cjs'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,env=bridge_env)
 atexit.register(lambda: bridge.terminate() if bridge.poll() is None else None)
 setup="""window.connectFixture=async(uid,si)=>{
  $('eventId').value='CAMP-77';localStorage.setItem('bs28-test-event-id','CAMP-77');
