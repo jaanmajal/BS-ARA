@@ -1029,6 +1029,7 @@ const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.R
    if(!pilot)return;
    const [v,sessions,registry,summaries,access]=await Promise.all(['events','marshalSessions','marshalStageReservations','marshalSyncStatus','marshalAccessControl'].map(read));const audits={};
    if(id!==activeEventId())return;
+   if(v.planCFreeze484||v.planCPrimary47?.active===true){line('Plan C freeze/primary is active. Plan B assignments and releases are blocked.');return;}
    if(!access.enabled){line('Marshal access is disabled. Enable Marshal access before assigning a visit.');return;}
    const visits=Object.fromEntries(Object.entries(registry).filter(([k])=>/^SS[0-9]+$/.test(k)));
    const R=BSARA_MARSHAL_RESERVATIONS,all=db.ref('marshalStageReservations/'+id);
@@ -1051,7 +1052,7 @@ const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.R
      confirmHere('Reserve '+stage+' for '+m.marshalName+' • '+ids.map(d=>v.drivers[d].name).join(', ')+'?');
      const visit={...a,status:'active',eventId:id,stageIndex:s,drivers:Object.fromEntries(ids.map(d=>[d,true])),authUid:uid,sessionId:m.marshalSessionId,reservationId:crypto.randomUUID()};
      const [latest,latestSessions,latestSummaries,latestAccess]=await Promise.all(['events','marshalSessions','marshalSyncStatus','marshalAccessControl'].map(read)),who=latestSessions[uid],summary=latestSummaries[uid];
-     if(!onlineNow()||activeEventId()!==id||!latestAccess.enabled||!who?.enabled||who.token!==latestAccess.token||who.marshalSessionId!==m.marshalSessionId||who.activeLock||summary?.pending||summary?.conflicts||!latest.drawLocks?.[s]||
+     if(!onlineNow()||activeEventId()!==id||latest.planCFreeze484||latest.planCPrimary47?.active===true||!latestAccess.enabled||!who?.enabled||who.token!==latestAccess.token||who.marshalSessionId!==m.marshalSessionId||who.activeLock||summary?.pending||summary?.conflicts||!latest.drawLocks?.[s]||
        ids.some(d=>!latest.drivers?.[d]||latest.results?.[d]?.[s]||!BSARA_REPLAY.sameVisit({...visit,driverId:d},latest)))throw Error('Session, sync status, locked draw or event changed. Resolve locks and pending results, then refresh.');
      const tx=await R.transact(all,x=>onlineNow()&&id===activeEventId()?R.book(x,visit):undefined);
      if(!tx.committed)throw Error('Reservation not granted.');
@@ -1071,7 +1072,7 @@ const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.R
     if(first==='verified'&&!locks[stage]&&R.complete(v,row,summaries[row.authUid]))button('Verify and release '+stage,async()=>{
      confirmHere('Approve progression after review?');
      const live=await read('events'),latest=await read('marshalSyncStatus');
-     if(R.firstState(live,row,undefined)!=='verified'||!R.complete(live,row,latest[row.authUid])||(await read('stageLocks'))[stage]||id!==activeEventId())throw Error('Stage changed');
+     if(live.planCFreeze484||live.planCPrimary47?.active===true||R.firstState(live,row,undefined)!=='verified'||!R.complete(live,row,latest[row.authUid])||(await read('stageLocks'))[stage]||id!==activeEventId())throw Error('Plan C freeze or stage state changed');
      await all.get();
      const tx=await R.transact(all,x=>onlineNow()&&id===activeEventId()?R.release(x,row):undefined);
      if(!tx.committed)throw Error('Reservation changed. Refresh before releasing.');
