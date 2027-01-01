@@ -1,5 +1,5 @@
 """Plan B Starlink browser integration: Main-coordinated SS requests and automatic result sync."""
-import os,subprocess,json,urllib.request as http,atexit
+import os,subprocess,json,urllib.request as http,atexit,select
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
@@ -80,7 +80,11 @@ def tab(uid,i):
   if path=='raceOperations':
    if r.request.method=='OPTIONS':return r.fulfill(status=204,headers={'access-control-allow-origin':'*','access-control-allow-methods':'POST','access-control-allow-headers':'authorization,content-type'})
    bridge.stdin.write(json.dumps([uid,r.request.post_data_json])+'\n');bridge.stdin.flush()
-   out=json.loads(bridge.stdout.readline())
+   ready,_,_=select.select([bridge.stdout],[],[],15)
+   if not ready:return r.fulfill(status=504,json={'error':'Local operations bridge timed out'},headers={'access-control-allow-origin':'*'})
+   line=bridge.stdout.readline()
+   if not line:return r.fulfill(status=502,json={'error':'Local operations bridge exited'},headers={'access-control-allow-origin':'*'})
+   out=json.loads(line)
    print('service',uid,r.request.post_data_json.get('action'),out.get('error','ok'))
    return r.fulfill(status=409 if 'error' in out else 200,json=out,headers={'access-control-allow-origin':'*'})
   f=Path(path)
@@ -152,10 +156,13 @@ with sync_playwright() as w:
  start(order1[0]);save(order1[0])
  start(order1[1]);link(p,False);save(order1[1],offline=True)
  assert p.evaluate("d=>snapshot('events/CAMP-77/results').then(x=>!x?.[d]?.[0])",order1[1]),'offline result reached Firebase before reconnection'
- link(p,True);p.evaluate('flush()')
+ link(p,True)
+ try:p.evaluate("Promise.race([flush(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('flush timed out after 20s')),20000))])")
+ except Exception as e:
+  print('FLUSH FAILED',str(e),p.evaluate('phone()'),p.evaluate('store()'),errors);raise
  until(lambda:p.evaluate("store().then(rows=>rows.some(r=>r.driverId===%s&&r.stageIndex===0&&r.status==='synced'))"%json.dumps(order1[1])),'offline result automatically synced')
  until(lambda:m.evaluate("snapshot('events/CAMP-77/results').then(x=>!!x?.a?.[0]&&!!x?.b?.[0])"),'both official results')
- m.evaluate('pulse()')
+ m.evaluate("Promise.race([pulse(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Main pulse timed out after 15s')),15000))])")
  until(lambda:m.evaluate("snapshot('events/CAMP-77/groupRotationV28').then(x=>!x.stageOwners?.SS1&&x.groups.G1.status==='CHOOSING'&&x.groups.G1.visitIndex===1)"),'Main auto-advanced completed group')
  order2=move('G1','SS2')
  print('Plan B next official order',order2)
