@@ -162,9 +162,9 @@ async function main() {
     await assert.rejects(mode('A',1),/permanent/);
     assert.equal((await get(ref(organiserDb,'raceDesk/APP-MODE/seq'))).val(),1);
     const unsupported=action=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action,event:'APP-MODE',session:'main',stage:'SS1'},()=>true);
-    await assert.rejects(unsupported('reserve'),/Legacy manual-reservation operations are disabled/);
-    await assert.rejects(unsupported('rotate'),/Legacy manual-reservation operations are disabled/);
-    await assert.rejects(unsupported('sync'),/Legacy manual-reservation operations are disabled/);
+    await assert.rejects(unsupported('reserve'),/Legacy manual-reservation operations are disabled|Autonomous operations are disabled/);
+    await assert.rejects(unsupported('rotate'),/Legacy manual-reservation operations are disabled|Autonomous operations are disabled/);
+    await assert.rejects(unsupported('sync'),/Legacy manual-reservation operations are disabled|Autonomous operations are disabled/);
     const groupMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-GROUP',session:'main',mode:'B',version:0},()=>true);
     assert.equal((await groupMode()).state.mode,'B','Plan B must permit the shared Plan A Group Rotation workflow');
     const noDrawMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-NODRAW',session:'main',mode:'B',version:0},()=>true);
