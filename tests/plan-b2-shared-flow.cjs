@@ -36,6 +36,7 @@ assert.match(marshal,/remoteRequest\?\.status!=='accepted'/);
 assert.match(marshal,/flushPending/);
 assert.match(marshal,/directResume/);
 assert.match(marshal,/BSARA_REPLAY\.sharedVisit\(livePlan,eid,si,liveRequest,uid,marshalSessionId,epoch\)/);
+assert.match(marshal,/else if\(window\.RaceOps\?\.modeB\(\)\)\{\s*const eid=activeEventId\(\)/,'Plan A must not enter the shared Plan B visit verifier');
 assert.match(marshal,/bs28ReadSharedVisit\(eid,si\)/);
 assert.match(marshal,/modeB&&!window\.BSARA_MARSHAL_RESERVATIONS_ENABLED&&!planBReady\(\)/);
 assert.match(marshal,/!background&&!\(window\.RaceOps\?\.modeB\(\)&&!window\.BSARA_MARSHAL_RESERVATIONS_ENABLED\)&&window\.BS28_MARSHAL_READY/);
