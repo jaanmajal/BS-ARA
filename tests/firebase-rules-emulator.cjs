@@ -186,6 +186,10 @@ async function main() {
     await assertSucceeds(get(ref(organiserDb,'marshalSyncStatus/BOOK-TEST/marshal-1')));
     assert.equal(reservations.complete(bookEvent,manualVisit,syncSummary),true);
     await assertFails(set(ref(assignedMarshalDb,'marshalStageReservations/BOOK-A-TEST/SS1'),{...manualVisit,eventId:'BOOK-A-TEST'}));
+    const beforeRelease=(await get(ref(organiserDb,'marshalStageReservations/BOOK-TEST'))).val();
+    assert.equal(beforeRelease?._users?.['marshal-1'],'SS1','Main reservation index should point to the active SS');
+    assert.equal(beforeRelease?._drivers?.D1,'SS1','Driver reservation index should point to the active SS');
+    assert.ok(reservations.release(beforeRelease,manualVisit),'Release helper should produce a registry without the completed visit');
     const released=await bookRef.transaction(current=>reservations.release(current,manualVisit),undefined,false);
     assert.equal(released.committed,true);
     await assertSucceeds(set(ref(organiserDb,'events/BOOK-TEST/drawLocks/0'),false));
