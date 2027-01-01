@@ -19,7 +19,7 @@ The current Cloud Function implementation is in `operations/engine.cjs`; its HTT
 | `manual` | Main records manual result rows | Same as import; do not widen broad event write permissions. |
 | `resolve` | Main resolves a sync conflict and archives the review | Possible only if the queue transition and official result decision share one enforceable transaction boundary. |
 | `recoverLock` | Main retires stale Marshal session and removes its active stage lock | Could be Main-authenticated and rules-authorised, but the current operation mutates multiple paths. Must be redesigned as idempotent state transition with exact run/session matching. |
-| `unlockStage` | Current trusted function verifies the existing secret PIN, rate-limits failures, compares exact lock snapshot, releases lock and clears matching pointer | **Keep the existing password and production verification path unchanged for now.** Do not implement browser-side password comparison, store a hash in public RTDB, or weaken rate limits. Spark-only replacement is deferred until a secure equivalent exists. |
+| `unlockStage` | Current trusted function verifies the existing secret PIN, rate-limits failures, compares exact lock snapshot, releases lock and clears matching pointer | **Keep the existing password value and current production unlock UI/flow unchanged for now.** Source inspection of `main` shows the current implementation is browser-side SHA-256 comparison against a hash embedded in `marshal.html`, followed by a short-lived proof in `stageResetAuthorizations`; the existing v28 Rules compare that proof to the same hash and the exact run lock. This is not private server-side verification: the hash is public and can be copied, so it must not be described as a strong secret verifier. Do not rotate or change the password at this stage. A stronger Spark-only verifier/rate limiter is unresolved; keep the current behaviour isolated and do not weaken its exact-lock/run checks. |
 | `releaseMarshal` (separate UI handshake) | Main writes a nonce-bound `marshalSessions/$eventId/$uid/releaseRequest`; the original phone confirms only when idle, and Main waits for its response | This is a direct client-to-RTDB workflow, not a `raceOperations` action. It must be inventoried and tested separately. Preserve nonce, exact reservation/run identity, phone-idle confirmation, Plan C freeze, and session ownership. Do not mistake it for the trusted stale-lock recovery operation. |
 
 ## 2. Current data paths and coupling
@@ -71,7 +71,7 @@ The user explicitly requires the existing stage-unlock password to remain unchan
 
 - Do not rotate or replace the password.
 - Do not change the existing production verification path.
-- Do not move password comparison into browser code.
+- Do not introduce a new browser-side password verifier. The current production browser-side hash comparison is legacy behaviour and must remain unchanged for now.
 - Do not store the password or a reusable verifier in public RTDB.
 - Do not claim Spark-only password verification/rate limiting has been achieved.
 - Keep unlockStage unavailable in the new Spark-only path until a secure design is proven. Existing production behaviour remains unchanged.
