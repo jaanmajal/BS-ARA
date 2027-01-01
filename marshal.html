@@ -2173,8 +2173,17 @@ let checkedVisit=null,checkedAudit=null,visitRead=0;
 function planBReady(){
  if(window.RaceOps?.blocked?.())return false;
  if(!window.RaceOps?.modeB())return true;
- return !!(checkedVisit&&marshalSessionVerified&&!marshalAccessRevoked&&!expiredMarshal()&&
-  BSARA_MARSHAL_RESERVATIONS.valid(checkedVisit,activeEventId(),Number(stage),auth?.currentUser?.uid,marshalSessionId,String(selected()),data));
+ if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED){
+  return !!(checkedVisit&&marshalSessionVerified&&!marshalAccessRevoked&&!expiredMarshal()&&
+   BSARA_MARSHAL_RESERVATIONS.valid(checkedVisit,activeEventId(),Number(stage),auth?.currentUser?.uid,marshalSessionId,String(selected()),data));
+ }
+ const visit=bs28ReadSharedVisit();
+ checkedVisit=visit;
+ return !!(visit&&marshalSessionVerified&&!marshalAccessRevoked&&!expiredMarshal()&&
+  visit.eventId===activeEventId()&&visit.stageIndex===Number(stage)&&
+  visit.authUid===String(auth?.currentUser?.uid||'')&&visit.sessionId===String(marshalSessionId||'')&&
+  visit.epoch===String(data.raceResetId||'')&&selected()&&
+  BSARA_REPLAY.sameVisit({...visit,driverId:String(selected())},{...data,groupRotationV28:bs28Plan()}));
 }
 let faultReleaseBusy=false,startOutboxEvent='',startPendingRows=[],startSession=null;
 let verifyingVisit=false,visitTarget=null,releasing=false,disconnecting=false;
@@ -2249,7 +2258,7 @@ function showVisit(){
  verify.hidden=!idle||ok||!error||verifyingVisit;
  verify.disabled=!live;verify.textContent='Retry '+ss;
  if(!idle)return;
- box.textContent='PLAN B · '+(ok?ss+(hold?' · '+gate.label:live?' · READY FOR OFFLINE':' · OFFLINE · READY'):
+ box.textContent='PLAN B · '+(ok?ss+(hold?' · '+gate.label:live?' · READY':window.BSARA_MARSHAL_RESERVATIONS_ENABLED?' · OFFLINE · READY':' · OFFLINE · RECONNECT TO START'):
   marshalStatus()||(!visitTarget?'Ask Main Control to assign an SS, then select it below':
   ss+' · '+(error||(verifyingVisit?'Verifying '+ss+'…':visitTarget.tries?'Retrying verification…':'Waiting for official order and driver'))));
  if(!ok){
@@ -2276,7 +2285,23 @@ async function processVisit(){
  t.order=JSON.stringify(a);
  verifyingVisit=true;showVisit();
  try{
-  await RaceOps.downloadVisit(()=>visitTarget===t&&visitKey()===t.key&&JSON.stringify(visitAssignment())===t.order);
+  if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED){
+   await RaceOps.downloadVisit(()=>visitTarget===t&&visitKey()===t.key&&JSON.stringify(visitAssignment())===t.order);
+  }else{
+   const eid=activeEventId(),si=Number(stage),uid=String(auth?.currentUser?.uid||''),epoch=String(data.raceResetId||'');
+   const saved=JSON.parse(localStorage.getItem(bs28SharedVisitKey(eid,si))||'null');
+   if(!saved?.requestId||!saved.groupId)throw Error('Main approval is not saved on this phone. Select the group and SS again.');
+   const [requestSnap,planSnap]=await Promise.all([
+    app.database().ref('rotationRequests/'+eid+'/'+saved.groupId).get(),
+    dbRef.child('groupRotationV28').get()
+   ]);
+   const liveRequest=requestSnap.val(),livePlan=planSnap.val();
+   const visit=BSARA_REPLAY.sharedVisit(livePlan,eid,si,liveRequest,uid,marshalSessionId,epoch);
+   if(!visit||visit.requestId!==saved.requestId||!current())throw Error('Main approval or official draw changed. Do not start this SS.');
+   bs28LivePlan=livePlan;bs28LivePlanEvent=eid;bs28LivePlanReady=true;
+   localStorage.setItem(bs28SharedVisitKey(eid,si),JSON.stringify(liveRequest));
+   checkedVisit=visit;checkedAudit=null;
+  }
   await outboxStatus();
   if(!planBReady())throw Error('Check the selected driver and SS.');
  }catch(e){
@@ -2306,7 +2331,10 @@ function paperPending(event,si,rows,quote,duration,open){
 
 function updatePaperB(eid,si,rows,visit){
  const visible=window.RaceOps?.modeB()||window.RaceOps?.pilot()
- const selectedRows=visible?rows.filter(x=>x.sessionId===marshalSessionId&&x.reservationId&&
+ const selectedRows=visible?rows.filter(x=>x.sessionId===marshalSessionId&&
+  (window.BSARA_MARSHAL_RESERVATIONS_ENABLED?
+   !!(visit?.reservationId&&x.reservationId===visit.reservationId):
+   !!(visit?.drawId&&x.groupId===visit.groupId&&x.drawId===visit.drawId&&x.epoch===visit.epoch))&&
   !(x.status==='synced'&&x.receipt?.verified===true)):[]
  const list=selectedRows.map(x=>{
   const r=x.result,d=data.drivers?.[x.driverId],total=r.totalGates??gateTotalForStage(si)
@@ -2332,18 +2360,23 @@ function updatePaperB(eid,si,rows,visit){
 async function outboxStatus(){
  if(!marshalLinkMode||!window.BSARA_OFFLINE_STORE)return;
  const serial=++visitRead,eid=activeEventId(),rows=await BSARA_OFFLINE_STORE.listAll(eid);
- const si=Number(stage),v=window.BSARA_MARSHAL_RESERVATIONS_ENABLED?await BSARA_OFFLINE_STORE.getReservation(eid,si):null;
- const audit=v?await BSARA_OFFLINE_STORE.getMeta('first-start:'+eid+':SS'+(si+1)+':'+v.reservationId):null;
+ const si=Number(stage),shared=!window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&window.RaceOps?.modeB()?bs28ReadSharedVisit(eid,si):null;
+ const v=window.BSARA_MARSHAL_RESERVATIONS_ENABLED?await BSARA_OFFLINE_STORE.getReservation(eid,si):shared;
+ const audit=window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&v?
+  await BSARA_OFFLINE_STORE.getMeta('first-start:'+eid+':SS'+(si+1)+':'+v.reservationId):null;
  if(eid!==activeEventId()||si!==Number(stage))return;
- const shown=rows.filter(x=>x.stageIndex===si&&(v?x.reservationId===v.reservationId:x.epoch===String(data.raceResetId||'')));
+ const shown=rows.filter(x=>x.stageIndex===si&&(window.BSARA_MARSHAL_RESERVATIONS_ENABLED?
+  !!(v&&x.reservationId===v.reservationId):
+  (v?x.sessionId===v.sessionId&&x.groupId===v.groupId&&x.drawId===v.drawId&&x.epoch===v.epoch:
+   x.epoch===String(data.raceResetId||''))));
  if(serial!==visitRead)return;
  startPendingRows=rows.filter(row=>row.status!=='synced');startOutboxEvent=eid;
  updatePaperB(eid,si,shown,v);
  const prior=checkedVisit;
  checkedVisit=v;checkedAudit=audit;updateMarshalStart();
- if((prior?.reservationId!==v?.reservationId)&&!running&&!pendingRun)render();
+ if((prior?.reservationId!==v?.reservationId||prior?.requestId!==v?.requestId||prior?.drawId!==v?.drawId)&&!running&&!pendingRun)render();
  showVisit();
- BSARA_FLOW.render($('araStatus'),{plan:window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'B':'A',stage:si,group:v?.groupId||bs28Plan()?.stageOwners?.['SS'+(si+1)]||'',online:!!(navigator.onLine&&online&&connectedToServer&&marshalSessionVerified&&!marshalAccessRevoked),current:running||pendingRun,reserved:!!v,roster:v?Object.keys(v.drivers):pendingStageDriverIds(si),flight:shown.find(x=>x.id===replaying)?.runId,rows:shown.map(x=>({...x,verified:!!x.receipt?.verified}))});
+ BSARA_FLOW.render($('araStatus'),{plan:window.RaceOps?.modeB()||window.BSARA_MARSHAL_RESERVATIONS_ENABLED?'B':'A',stage:si,group:v?.groupId||bs28Plan()?.stageOwners?.['SS'+(si+1)]||'',online:!!(navigator.onLine&&online&&connectedToServer&&marshalSessionVerified&&!marshalAccessRevoked),current:running||pendingRun,reserved:!!v,roster:v?Object.keys(v.drivers||{}):pendingStageDriverIds(si),flight:shown.find(x=>x.id===replaying)?.runId,rows:shown.map(x=>({...x,verified:!!x.receipt?.verified}))});
  if(eid!==activeEventId())return;
  let bar=$('durableStatus');
  if(!bar){
@@ -3408,6 +3441,15 @@ function bs28RememberGroupCompletedHere(plan,assignment){
 }
 
 const bs28RequestKey=()=>'bs-style-v28-marshal-request:'+activeEventId();
+const bs28SharedVisitKey=(eid=activeEventId(),si=Number(stage))=>'bs-style-v28-shared-visit:'+eid+':'+Number(si);
+function bs28ReadSharedVisit(eid=activeEventId(),si=Number(stage)){
+ if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED||!window.RaceOps?.modeB())return null;
+ try{
+  const request=JSON.parse(localStorage.getItem(bs28SharedVisitKey(eid,si))||'null');
+  if(!request)return null;
+  return BSARA_REPLAY.sharedVisit(bs28Plan(),eid,si,request,auth?.currentUser?.uid,marshalSessionId,String(data.raceResetId||''));
+ }catch(e){return null}
+}
 const bs28CurrentStage=()=>bs28Core.ss(stage);
 const bs28CurrentAssignment=()=>bs28Core.groupForStage(bs28Plan(),bs28CurrentStage());
 // Observe the entire request inbox, not one group's previous request. A stale
@@ -3593,7 +3635,7 @@ function marshalStartState(id,si){
  if(faultReleaseBusy||releasing)return wait('RELEASING…');
  if(bs28Starting)return wait('STARTING…');
  const modeB=!!window.RaceOps?.modeB();
- if(savingResult||bs28Submitting||bs28Switching||(!modeB&&(replaying||flushing)))return wait('SYNCING…');
+ if(savingResult||bs28Submitting||bs28Switching||((!modeB||!window.BSARA_MARSHAL_RESERVATIONS_ENABLED)&&(replaying||flushing)))return wait('SYNCING…');
  if(!id||!data.drivers?.[id])return wait('SELECT DRIVER');
  if(!BS28_SCORING.normalizeFormat(data.scoringFormat))return wait('CHECK FORMAT');
  if(!marshalName)return wait('SAVE MARSHAL NAME');
@@ -3601,7 +3643,8 @@ function marshalStartState(id,si){
  if(marshalStageSaved(id,si))return wait('RESULT SAVED');
  if(startPendingRows.some(r=>r.stageIndex===si&&String(r.driverId)===id))return wait('CHECK SYNC');
  let mine=false;
- if(modeB){
+ if(modeB&&!window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&!planBReady())return wait('VERIFY SS');
+ if(modeB&&window.BSARA_MARSHAL_RESERVATIONS_ENABLED){
   if(!planBReady()||verifyingVisit||startOutboxEvent!==eid)return wait('VERIFY SS');
   if(checkedAudit?.status==='conflict')return wait('CHECK SS HISTORY');
   if(bs28LiveLocksReady&&bs28LockEventId===eid&&connectedToServer&&navigator.onLine&&
@@ -3917,6 +3960,12 @@ function bs28RenderMarshal(){
    // actual position-1 driver from the newly saved official order.
    localStorage.removeItem(selectedDriverKey);$('driver').value='';$('manualTime').value='';
    localStorage.setItem(lastClockKey,'0');$('clock').textContent='00:00:00';
+   if(window.RaceOps?.modeB()&&!window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&
+      remoteRequest?.requestId===confirmed.requestId&&remoteRequest.status==='accepted'){
+    const accepted=BSARA_REPLAY.sharedVisit(plan,activeEventId(),nextStage,remoteRequest,
+     auth?.currentUser?.uid,marshalSessionId,String(data.raceResetId||''));
+    if(accepted)localStorage.setItem(bs28SharedVisitKey(activeEventId(),nextStage),JSON.stringify(remoteRequest));
+   }
    localStorage.setItem(bs28AppliedRequestKey(),confirmed.requestId);
    localStorage.removeItem(bs28RequestKey());
    bs28StickyGroup=confirmed.groupId;
@@ -3925,7 +3974,7 @@ function bs28RenderMarshal(){
    bs28ShowAssignmentNotice(bs28GroupName(confirmed.groupId)+' ASSIGNED TO '+confirmed.destination+' — official draw saved. Check timer status before START.');
    status.textContent=confirmed.destination+' READY · Official running order saved. Timer is STOPPED.';
    if(pendingNotice)pendingNotice.style.display='none';
-   // The plan already has an accepted reservation AND saved official order.
+   // The plan already has Main's accepted request AND saved official order.
    // Updating Race Control now populates the driver dropdown immediately.
    render();
    verifySelectedVisit();
@@ -4011,6 +4060,11 @@ async function bs28RecordFirstStart(id,si){
  const eid=activeEventId(),st=bs28Core.ss(si),driverId=String(id),now=Date.now();
  const owned=localStageLock?{...localStageLock}:null;
  const path='events/'+eid+'/groupRotationV28';
+ if(window.RaceOps?.modeB()&&!window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&
+    (!online||!connectedToServer||navigator.onLine===false)){
+  bs28FirstStartError='Reconnect to Firebase to confirm the official first starter. The timer remains stopped.';
+  setMsg(bs28FirstStartError,true);return false;
+ }
  if(marshalLinkMode&&(owned?.offline||!online||!connectedToServer||navigator.onLine===false)){
   try{
    if(!owned||owned.offline!==true||owned.eventId!==eid||owned.stage!==st||owned.driverId!==driverId||!owned.reservationId)throw Error('The offline SS reservation does not match this driver.');
