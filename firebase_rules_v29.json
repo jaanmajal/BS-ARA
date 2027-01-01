@@ -147,7 +147,7 @@
     "marshalStageReservations": {
       "$eventId": {
         ".read": "(auth != null && auth.uid == 'cs3Papt9wmcoTCD92Vggf0xcvX02')",
-        ".write": "!root.child('events').child($eventId).child('planCFreeze484').exists() && root.child('events').child($eventId).child('planCPrimary47').child('active').val()!=true && (auth != null && auth.uid == 'cs3Papt9wmcoTCD92Vggf0xcvX02')",
+        ".write": "!root.child('events').child($eventId).child('planCFreeze484').exists() && root.child('events').child($eventId).child('planCPrimary47').child('active').val()!=true && (auth != null && auth.uid == 'cs3Papt9wmcoTCD92Vggf0xcvX02') && root.child('raceModes').child($eventId).child('mode').val() == 'B'",
         "_users": {
           ".validate": "newData.hasChildren()"
         },
