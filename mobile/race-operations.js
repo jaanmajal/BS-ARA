@@ -4,7 +4,7 @@ window.installRaceOps=host=>{
 const $=id=>document.getElementById(id),clone=structuredClone,phone=host.phone,store=window.BSARA_OFFLINE_STORE;
 const cache=id=>'bsara-mode:'+id;
 const ready=()=>window.BSARA_OPERATIONS_READY===true||!!(event&&localStorage.getItem('spark-ready:'+event)==='1');
-const pilot=()=>!ready()&&host.activeEventId()==='PLANB-TEST';
+const pilot=()=>false;
 let event='',sub,watch,primaryRef,primaryListener,state={mode:'A',version:0},loaded=false;
 const el=(tag,text,parent)=>{const n=document.createElement(tag);n.textContent=text;parent?.append(n);return n};
 const panel=el('section','');panel.id='raceOperations';panel.className='card';
