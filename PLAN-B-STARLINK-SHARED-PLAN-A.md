@@ -27,6 +27,7 @@ If internet connectivity is unavailable for the whole operation, stop using Plan
 ## Security and deployment
 
 - Plan B result and penalty writes use the same active-session and stage-lock authorization as Plan A; no separate per-SS reservation is required.
+- Before a Plan B stage lock is created, Firebase Rules require the accepted request to match the Marshal UID/session, race epoch, group visit, SS owner, and Main-saved driver allowlist.
 - Marshal SS requests are narrow, session-bound writes. Only Main Control writes the official Group Rotation plan.
 - Plan C freeze/primary guards, stage-unlock proof, and Plan A result/penalty rules remain unchanged.
 - Firebase Realtime Database Rules v30 is a candidate only in this branch. It must pass the emulator and regression suites before the owner publishes it.
