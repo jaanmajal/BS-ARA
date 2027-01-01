@@ -56,10 +56,13 @@ phone=setup+"""
  await marshalGateRef.set({marshalName:uid,token:'training',enabled:true,marshalSessionId});
  if(!await bounded(verifyMarshalSessionOnline(),'Marshal session verification'))throw new Error('Marshal session verification failed');
  bs28StartListeners();render();bs28RenderMarshal();
+ marshalGateRef.on('value',snap=>{startSession=snap.val();updateMarshalStart()});
+ await bounded(outboxStatus(),'Marshal outbox readiness');
  window.phone=()=>({stage,driver:selected(),ready:!$('start').disabled,running:!!running,
   pending:!!pendingRun,saving:savingResult,order:bs28Plan()?.orders?.G1?.[bs28Core.ss(stage)]?.order||[],
   group:bs28Plan()?.groups?.G1?.status,currentStage:bs28Plan()?.groups?.G1?.currentStage,live:bs28IsFirebaseLive(),
   visitIndex:bs28Plan()?.groups?.G1?.visitIndex,msg:$('bs28SwitchStatus').textContent,
+  startSession:!!startSession,outboxEvent:startOutboxEvent,locksReady:bs28LiveLocksReady,planReady:bs28LivePlanReady,resultsEvent:bs28ResultsEvent,gate:marshalStartState(selected(),stage),
   drivers:Object.keys(data.drivers||{}),draw:drawOrderState(stage),marshalReady:window.BS28_MARSHAL_READY,
   selected:$('driver').value,options:Array.from($('driver').options).map(o=>({value:o.value,text:o.text})),sync:$('syncMsg').textContent});
  window.flush=flushPending;window.store=()=>Promise.race([BSARA_OFFLINE_STORE.listAll('CAMP-77'),new Promise((_,reject)=>setTimeout(()=>reject(new Error('offline store timed out')),5000))]);
