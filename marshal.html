@@ -1908,10 +1908,11 @@ async function recoverOldFalseStart(lock,visit,d,s){
    pending.includes(item)&&item.value===null&&!pending.some(x=>queueEventId(x)===eid&&x.path==='results/'+d+'/'+s);
  if(!idle())return false;
  if(!online||!connectedToServer||!navigator.onLine){alert('Reconnect once to check this older false start.');return true}
- const [status,remote,rows]=await Promise.all([RaceOps.request('status'),dbRef.get(),BSARA_OFFLINE_STORE.listAll(eid)]);
- const event=remote.val(),held=status.held;
- if(!idle()||!connectedToServer||!navigator.onLine||status.retired||status.state?.mode!=='B'||
-   held?.reservationId!==lock.reservationId||held.drivers?.[d]!==true||!event||
+ const [remote,rows,held]=await Promise.all([dbRef.get(),BSARA_OFFLINE_STORE.listAll(eid),
+   BSARA_MARSHAL_RESERVATIONS.refresh({db:app.database(),eventId:eid,stageIndex:s,authUid:auth.currentUser.uid,sessionId:marshalSessionId,driverId:d})]);
+ const event=remote.val();
+ if(!idle()||!connectedToServer||!navigator.onLine||!window.RaceOps?.modeB()||
+   held?.reservationId!==lock.reservationId||held?.drivers?.[d]!==true||!event||
    !BSARA_MARSHAL_RESERVATIONS.valid(held,eid,s,auth.currentUser.uid,marshalSessionId,d,event)||
    event.results?.[d]?.[s]||event.penalties?.[d]?.[s]||rows.some(r=>r.stageIndex===s&&String(r.driverId)===d)){
   alert('Cannot confirm the original false start. Keep the phone backup and check with Main.');return true;
