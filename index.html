@@ -1000,89 +1000,12 @@ async function flushOne(owner,bound){try{if(!await checkRaceRestartBeforeSync())
 // reset/prepare passwords remain unchanged.
 function isUnlocked(){return true}
 const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.RaceOps?.pilot());
-// Show manual assignment controls only for an event in the verified Plan B mode.
-(function(){
+// Plan B uses the same Group Rotation workflow as Plan A.
+// Marshals submit a scoped SS request; Main Control validates it, reserves the
+// stage in the official Group Rotation plan, and generates the driver order.
+// There is deliberately no Main-to-Marshal manual assignment panel.
+const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.RaceOps?.pilot());
 
- const panel=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('div');
- panel.id='pilotControls';panel.hidden=true;title.textContent='Plan B · manual Marshal assignments';panel.append(title,body);
- document.querySelector('#marshalStageManagement details').append(panel);
- const onlineNow=()=>online&&connectedToServer&&navigator.onLine&&controlSessionOwner;
- function line(text){const p=document.createElement('p');p.textContent=text;body.append(p)}
- function button(label,f){
-  const b=document.createElement('button');b.textContent=label;b.type='button';body.append(b);
-  b.onclick=async()=>{b.disabled=true;try{if(!onlineNow())throw Error('Connect Main Control first.');await f();await refresh()}catch(e){line(e.message)}finally{b.disabled=false}};
- }
- let busy=false;
- async function refresh(){
-  if(!panel.open||busy)return;
-  busy=true;
-  try{
-   body.replaceChildren();
-   line('Firebase Rules bind each write to the assigned Marshal, reservation and run. They cannot execute the full scoring engine; review recorded times and penalty counts before releasing an SS.');
-   if(!onlineNow()){line('Offline · no verified connection. Keep all phone backups.');return}
-   const id=activeEventId(),db=app.database(),read=async path=>(await db.ref(path+'/'+id).get()).val()||{};
-   const locks=await read('stageLocks');
-   if(id!==activeEventId())return;
-   const pilot=isPlanBTest(id);
-   line('Connected · '+(pilot?'Plan B • manual assignment':'Plan A'));
-   for(const [stage,l] of Object.entries(locks))line(stage+' • '+l.marshalName+' • '+l.driverName+' • '+l.status);
-   if(!pilot)return;
-   const [v,sessions,registry,summaries,access]=await Promise.all(['events','marshalSessions','marshalStageReservations','marshalSyncStatus','marshalAccessControl'].map(read));const audits={};
-   if(id!==activeEventId())return;
-   if(v.planCFreeze484||v.planCPrimary47?.active===true){line('Plan C freeze/primary is active. Plan B assignments and releases are blocked.');return;}
-   if(!access.enabled){line('Marshal access is disabled. Enable Marshal access before assigning a visit.');return;}
-   const visits=Object.fromEntries(Object.entries(registry).filter(([k])=>/^SS[0-9]+$/.test(k)));
-   const R=BSARA_MARSHAL_RESERVATIONS,all=db.ref('marshalStageReservations/'+id);
-   function confirmHere(msg){if(!onlineNow()||id!==activeEventId()||!confirm(msg))throw Error('No change')}
-   for(const [uid,m] of Object.entries(sessions)){
-    if(!m.enabled||!m.marshalSessionId||m.token!==access.token)continue;
-    const z=summaries[uid];
-    line(m.marshalName+' • '+(z?z.pending+' pending / '+z.conflicts+' conflicts • last report '+new Date(z.at).toLocaleTimeString():'No phone report'));
-    if(z?.review)line('Review on phone • '+Object.values(z.review).join(', '));
-    if(m.activeLock){line('Not assignable • this Marshal session still has an active stage lock.');continue;}
-    if(z?.pending||z?.conflicts){line('Not assignable • clear pending results and conflicts first.');continue;}
-    button('Assign SS to '+m.marshalName,async()=>{
-     const s=Number(prompt('Assigned SS number'))-1,stage='SS'+(s+1);
-     if(!Number.isInteger(s)||s<0||s>=v.cutoffs.length||locks[stage]||visits[stage])throw Error('SS unavailable');
-     const a=BSARA_REPLAY.assignment(v,s),p=v.groupRotationV28;
-     if(p?.enabled)throw Error('This limited Spark Plan B release does not support Group Rotation yet. Keep this event on Plan A.');
-     if(!v.drawLocks?.[s]||!a.order.length)throw Error('Lock the manual driver draw for this SS first.');
-     const ids=a.order.filter(d=>v.drivers[d]&&!v.results?.[d]?.[s]);
-     if(!ids.length||Object.values(visits).some(x=>x.authUid===uid||ids.some(d=>x.drivers[d])))throw Error('Empty or overlapping roster');
-     confirmHere('Reserve '+stage+' for '+m.marshalName+' • '+ids.map(d=>v.drivers[d].name).join(', ')+'?');
-     const visit={...a,status:'active',eventId:id,stageIndex:s,drivers:Object.fromEntries(ids.map(d=>[d,true])),authUid:uid,sessionId:m.marshalSessionId,reservationId:crypto.randomUUID()};
-     const [latest,latestSessions,latestSummaries,latestAccess]=await Promise.all(['events','marshalSessions','marshalSyncStatus','marshalAccessControl'].map(read)),who=latestSessions[uid],summary=latestSummaries[uid];
-     if(!onlineNow()||activeEventId()!==id||latest.planCFreeze484||latest.planCPrimary47?.active===true||!latestAccess.enabled||!who?.enabled||who.token!==latestAccess.token||who.marshalSessionId!==m.marshalSessionId||who.activeLock||summary?.pending||summary?.conflicts||!latest.drawLocks?.[s]||
-       ids.some(d=>!latest.drivers?.[d]||latest.results?.[d]?.[s]||!BSARA_REPLAY.sameVisit({...visit,driverId:d},latest)))throw Error('Session, sync status, locked draw or event changed. Resolve locks and pending results, then refresh.');
-     const tx=await R.transact(all,x=>onlineNow()&&id===activeEventId()?R.book(x,visit):undefined);
-     if(!tx.committed)throw Error('Reservation not granted.');
-    });
-   }
-   for(const [stage,row] of Object.entries(visits)){
-    const s=row.stageIndex;
-    line(stage+' • '+(row.groupId||'Manual')+' • '+Object.keys(row.drivers).filter(d=>v.results?.[d]?.[s]).length+'/'+Object.keys(row.drivers).length+' received');
-    const audit=audits[row.reservationId],first=R.firstState(v,row,audit);
-    if(first!=='verified')line('First starter • '+first);
-    if(first==='review'&&v.results?.[audit.driverId]?.[s])button('Review first starter • '+stage+' • '+v.drivers[audit.driverId].name,async()=>{
-     confirmHere('Record '+v.drivers[audit.driverId].name+' as first starter for '+stage+'?');
-     if((await read('marshalStageReservations'))[stage]?.reservationId!==row.reservationId)throw Error('Reservation changed.');
-     const tx=await R.transact(db.ref('events/'+id),x=>x&&onlineNow()&&activeEventId()===id?R.approveFirst(x,row,audit):undefined);
-     if(!tx.committed)throw Error('Review changed first starter in Main.');
-    });
-    if(first==='verified'&&!locks[stage]&&!sessions[row.authUid]?.activeLock&&R.complete(v,row,summaries[row.authUid]))button('Verify and release '+stage,async()=>{
-     confirmHere('Approve progression after review?');
-     const [live,latest,latestSessions]=await Promise.all(['events','marshalSyncStatus','marshalSessions'].map(read));
-     if(live.planCFreeze484||live.planCPrimary47?.active===true||latestSessions[row.authUid]?.activeLock||R.firstState(live,row,undefined)!=='verified'||!R.complete(live,row,latest[row.authUid])||(await read('stageLocks'))[stage]||id!==activeEventId())throw Error('Plan C freeze, Marshal lock or stage state changed');
-     await all.get();
-     const tx=await R.transact(all,x=>onlineNow()&&id===activeEventId()?R.release(x,row):undefined);
-     if(!tx.committed)throw Error('Reservation changed. Refresh before releasing.');
-     bs28Schedule();
-    });
-   }
-  }catch(e){line(e.message)}finally{busy=false}
- }
- panel.ontoggle=refresh;setInterval(refresh,15000);
-})();
 function refreshAdmin(){
  const correct=$('correct');if(correct)correct.disabled=!!pendingRun;
  for(const id of ['addStage','removeStage','saveStageSetupAll']){const el=$(id);if(!el)continue;if(id==='removeStage'&&el.dataset.bs28Guard==='1')el.disabled=el.disabled||!!running||!!pendingRun;else el.disabled=!!running||!!pendingRun}
@@ -4101,7 +4024,6 @@ async function bs28ReleaseSavedRunLock(eid,ss,lock,event){
  }catch(e){console.warn('BS28: unable to clear verified completed-run lock',ss,e);return false}
 }
 async function bs28Pulse(){
- if(window.RaceOps?.modeB())return;
  if(clearRaceBusy||bs28PulseBusy||!bs28IsActive()||!online||!connectedToServer||!controlSessionOwner||!app||!dbRef)return;
  bs28PulseBusy=true;
  try{
