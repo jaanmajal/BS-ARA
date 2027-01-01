@@ -33,6 +33,7 @@ assert.match(marshal,/directResume/);
 assert.match(marshal,/BSARA_REPLAY\.sharedVisit\(livePlan,eid,si,liveRequest,uid,marshalSessionId,epoch\)/);
 assert.match(marshal,/bs28ReadSharedVisit\(eid,si\)/);
 assert.match(marshal,/modeB&&!window\.BSARA_MARSHAL_RESERVATIONS_ENABLED&&!planBReady\(\)/);
+assert.match(marshal,/!background&&!bs28IsActive\(\)&&window\.BS28_MARSHAL_READY/);
 assert.match(marshal,/OFFLINE · RECONNECT TO START/);
 assert.match(replaySource,/function sharedVisit\(plan,eventId,stageIndex,request,uid,sessionId,epoch\)/);
 assert.equal(typeof replay.sharedVisit,'function');
