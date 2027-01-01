@@ -20,6 +20,7 @@ The current Cloud Function implementation is in `operations/engine.cjs`; its HTT
 | `resolve` | Main resolves a sync conflict and archives the review | Possible only if the queue transition and official result decision share one enforceable transaction boundary. |
 | `recoverLock` | Main retires stale Marshal session and removes its active stage lock | Could be Main-authenticated and rules-authorised, but the current operation mutates multiple paths. Must be redesigned as idempotent state transition with exact run/session matching. |
 | `unlockStage` | Current trusted function verifies the existing secret PIN, rate-limits failures, compares exact lock snapshot, releases lock and clears matching pointer | **Keep the existing password and production verification path unchanged for now.** Do not implement browser-side password comparison, store a hash in public RTDB, or weaken rate limits. Spark-only replacement is deferred until a secure equivalent exists. |
+| `releaseMarshal` (separate UI handshake) | Main writes a nonce-bound `marshalSessions/$eventId/$uid/releaseRequest`; the original phone confirms only when idle, and Main waits for its response | This is a direct client-to-RTDB workflow, not a `raceOperations` action. It must be inventoried and tested separately. Preserve nonce, exact reservation/run identity, phone-idle confirmation, Plan C freeze, and session ownership. Do not mistake it for the trusted stale-lock recovery operation. |
 
 ## 2. Current data paths and coupling
 
@@ -35,7 +36,7 @@ The trusted engine reads/writes these paths under one Admin SDK root transaction
 - `raceOperations/$eventId`: review queue, retired sessions, operation log and history.
 - `marshalSyncStatus/$eventId` and `marshalRecoveryInbox/$eventId`: pending/conflicting sync state.
 
-The current server transaction can atomically read and mutate these paths. A Spark client cannot simply replace it with a root transaction: current Security Rules do not grant arbitrary root reads/writes, and broadening those rules would expose or weaken unrelated Plan A/Plan C paths.
+The current server transaction can atomically read and mutate these paths. The client UI also has separate direct Firebase workflows, including the Marshal release handshake at `marshalSessions/$eventId/$uid/releaseRequest` and the normal stage-lock/result writes. These are separate trust paths and must be mapped alongside the function actions. A Spark client cannot simply replace the server with a root transaction: current Security Rules do not grant arbitrary root reads/writes, and broadening those rules would expose or weaken unrelated Plan A/Plan C paths.
 
 ## 3. Critical security and consistency constraints
 
