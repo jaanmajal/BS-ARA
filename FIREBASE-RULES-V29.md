@@ -8,7 +8,7 @@
 - Prevent a Marshal from re-enabling a disabled session or changing its token/session identity.
 - Require an active reservation for Plan B stage locks; keep Plan A's unreserved lock path.
 - Permit a Marshal to release their own lock only after the matching official result exists.
-- Move the six-digit stage-reset PIN check to a trusted Cloud Function secret. No PIN hash is stored in public Rules or browser code.
+- Move the six-digit stage-reset PIN check to a trusted Cloud Function secret. No PIN hash is stored in public Rules or browser code. Incorrect attempts are rate-limited per Marshal and per event; rate-limit records are server-only.
 - Preserve Plan C freeze and primary-handover guards from v28.
 - Plan B2 reservation, rotation, sync and recovery actions use the authenticated `raceOperations` Cloud Function. Admin SDK operations bypass RTDB client rules only after the function validates the authenticated organiser/Marshal session and event state.
 
@@ -26,6 +26,7 @@ Run Node 22 and install:
 npm install --no-save firebase@10.12.5 @firebase/rules-unit-testing firebase-tools
 npx firebase emulators:exec --only database --project demo-bsara "node tests/reservation-emulator.cjs && node tests/firebase-rules-emulator.cjs"
 node tests/check-rules-v29.cjs
+node tests/unlock.test.cjs
 node tests/operations.cjs
 node tests/one-way-mode.cjs
 node tests/one-way-mode-rules.cjs
