@@ -108,7 +108,9 @@ async function main() {
     const asBrowser={ref:path=>({get:()=>get(ref(organiserDb,path)),update:values=>update(ref(organiserDb,path),values)})};
     await set(ref(organiserDb,'events/APP-MODE'),{cutoffs:[12000],drivers:{d:{name:'Driver'}},drawLocks:[true],drawOrders:[['d']]});
     await set(ref(organiserDb,'events/APP-GROUP'),{cutoffs:[12000],drivers:{d:{name:'Driver'}},groupRotationV28:{enabled:true}});
+    await set(ref(organiserDb,'events/APP-NODRAW'),{cutoffs:[12000],drivers:{d:{name:'Driver'}}});
     await set(ref(organiserDb,'controlSessions/APP-GROUP'),{activeSessionId:'main',runActive:false});
+    await set(ref(organiserDb,'controlSessions/APP-NODRAW'),{activeSessionId:'main',runActive:false});
     await set(ref(organiserDb,'controlSessions/APP-MODE'),{activeSessionId:'main',runActive:false});
     const mode=(m,version)=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},
       {action:'mode',event:'APP-MODE',session:'main',mode:m,version},()=>true);
@@ -122,6 +124,8 @@ async function main() {
     await assert.rejects(unsupported('sync'),/manual SS assignment/);
     const groupMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-GROUP',session:'main',mode:'B',version:0},()=>true);
     await assert.rejects(groupMode(),/Group Rotation/);
+    const noDrawMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-NODRAW',session:'main',mode:'B',version:0},()=>true);
+    await assert.rejects(noDrawMode(),/Lock at least one manual SS driver draw/);
     await assertFails(get(ref(accountantDb,'raceDesk/APP-MODE')));
     await assertFails(set(ref(assignedMarshalDb,'raceDesk/APP-MODE/seq'),2));
     await assertFails(set(ref(organiserDb,'raceDesk/FREEZE-TEST/seq'),1));
