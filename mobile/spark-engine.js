@@ -72,7 +72,7 @@ function apply(root,auth,p,now=Date.now()){
    devices:Object.entries(sessions).filter(([u,s])=>valid(u,s.marshalSessionId)&&!reg._users?.[u]&&!sessionBusy(u)).map(([uid,s])=>({uid,name:s.marshalName||uid,session:s.marshalSessionId})),
    review:Object.entries(queue).filter(([,x])=>x.status==='open').map(([key,x])=>({key,...x}))};
  }
- if(state.mode==='B'&&p.action!=='mode')check(false,'Limited Spark Plan B uses Main-assigned reservations and direct rules-checked result replay. Autonomous operations are disabled.');
+ if(state.mode==='B'&&!['mode','releaseMarshal','recoverLock','resolve'].includes(p.action))check(false,'Plan B uses the Plan A stage-lock and Main-coordinated rotation workflow; direct Spark reservation mutations are disabled.');
  if(p.action==='mode'){
   check(admin&&['A','B'].includes(p.mode)&&p.version===state.version,'Refresh Main before changing mode');
   check(!(state.mode==='B'&&p.mode==='A'),'Plan B is permanent for this event. Create a new event to use Plan A.');
@@ -130,7 +130,7 @@ function apply(root,auth,p,now=Date.now()){
   check(admin&&!ctl.runActive&&!blocked(ss)&&valid(owner,p.ownerSession)&&ack?.nonce===key(p.nonce)&&
     ack.status==='ready'&&ack.ss===ss&&ack.session===p.ownerSession&&ack.assignment===p.assignment&&
     ack.mode===state.mode&&ack.epoch===epoch,'Phone unavailable or assignment changed');
-  if(state.mode==='A'){
+  if(state.mode==='A'||(state.mode==='B'&&!v)){
    const l=locks[ss],marker=sessions[owner].activeLock;
    check(!v&&l?.eventId===id&&l.stage===ss&&l.authUid===owner&&l.marshalSessionId===p.ownerSession&&l.runId===key(p.assignment)&&
     (!marker||marker.runId===l.runId)&&(!result(l.driverId)||result(l.driverId).runId===l.runId)&&
@@ -145,7 +145,7 @@ function apply(root,auth,p,now=Date.now()){
  }
  if(p.action==='recoverLock'){
   const l=locks[ss],session=sessions[l?.authUid],active=session?.activeLock;
-  check(admin&&state.mode==='A'&&!ctl.runActive&&!v&&l?.eventId===id&&l.stage===ss&&l.runId===key(p.runId)&&l.authUid===p.owner&&l.marshalSessionId===p.ownerSession&&p.reason?.trim(),'Refresh the run lock');
+  check(admin&&(state.mode==='A'||state.mode==='B'&&!v)&&!ctl.runActive&&!v&&l?.eventId===id&&l.stage===ss&&l.runId===key(p.runId)&&l.authUid===p.owner&&l.marshalSessionId===p.ownerSession&&p.reason?.trim(),'Refresh the run lock');
   check(!active||(active.stageKey===String(i)&&active.stageName===ss&&active.runId===l.runId&&active.driverId===l.driverId&&active.authUid===l.authUid&&active.marshalSessionId===l.marshalSessionId),'Different active run');
   check(!result(l.driverId)||result(l.driverId).runId===l.runId,'Review different official result');
   check(result(l.driverId)||!penalties(l.driverId),'Review partial penalties before recovery');
