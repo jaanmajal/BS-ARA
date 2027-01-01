@@ -1036,6 +1036,8 @@ const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.R
     const z=summaries[uid];
     line(m.marshalName+' • '+(z?z.pending+' pending / '+z.conflicts+' conflicts • last report '+new Date(z.at).toLocaleTimeString():'No phone report'));
     if(z?.review)line('Review on phone • '+Object.values(z.review).join(', '));
+    if(m.activeLock){line('Not assignable • this Marshal session still has an active stage lock.');continue;}
+    if(z?.pending||z?.conflicts){line('Not assignable • clear pending results and conflicts first.');continue;}
     button('Assign SS to '+m.marshalName,async()=>{
      const s=Number(prompt('Assigned SS number'))-1,stage='SS'+(s+1);
      if(!Number.isInteger(s)||s<0||s>=v.cutoffs.length||locks[stage]||visits[stage])throw Error('SS unavailable');
@@ -1046,9 +1048,9 @@ const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.R
      if(!ids.length||Object.values(visits).some(x=>x.authUid===uid||ids.some(d=>x.drivers[d])))throw Error('Empty or overlapping roster');
      confirmHere('Reserve '+stage+' for '+m.marshalName+' • '+ids.map(d=>v.drivers[d].name).join(', ')+'?');
      const visit={...a,status:'active',eventId:id,stageIndex:s,drivers:Object.fromEntries(ids.map(d=>[d,true])),authUid:uid,sessionId:m.marshalSessionId,reservationId:crypto.randomUUID()};
-     const latest=await read('events'),who=(await read('marshalSessions'))[uid];
-     if(!onlineNow()||activeEventId()!==id||!who?.enabled||who.marshalSessionId!==m.marshalSessionId||
-       ids.some(d=>!latest.drivers?.[d]||latest.results?.[d]?.[s]||!BSARA_REPLAY.sameVisit({...visit,driverId:d},latest)))throw Error('Event changed. Refresh the roster.');
+     const [latest,latestSessions,latestSummaries]=await Promise.all(['events','marshalSessions','marshalSyncStatus'].map(read)),who=latestSessions[uid],summary=latestSummaries[uid];
+     if(!onlineNow()||activeEventId()!==id||!who?.enabled||who.marshalSessionId!==m.marshalSessionId||who.activeLock||summary?.pending||summary?.conflicts||
+       ids.some(d=>!latest.drivers?.[d]||latest.results?.[d]?.[s]||!BSARA_REPLAY.sameVisit({...visit,driverId:d},latest)))throw Error('Session, sync status or event changed. Resolve locks and pending results, then refresh.');
      const tx=await R.transact(all,x=>onlineNow()&&id===activeEventId()?R.book(x,visit):undefined);
      if(!tx.committed)throw Error('Reservation not granted.');
     });
@@ -1067,7 +1069,7 @@ const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.R
     if(first==='verified'&&!locks[stage]&&R.complete(v,row,summaries[row.authUid]))button('Verify and release '+stage,async()=>{
      confirmHere('Approve progression after review?');
      const live=await read('events'),latest=await read('marshalSyncStatus');
-     if(R.firstState(live,row,(await read('marshalFirstStarts'))[row.reservationId])!=='verified'||!R.complete(live,row,latest[row.authUid])||(await read('stageLocks'))[stage]||id!==activeEventId())throw Error('Stage changed');
+     if(R.firstState(live,row,undefined)!=='verified'||!R.complete(live,row,latest[row.authUid])||(await read('stageLocks'))[stage]||id!==activeEventId())throw Error('Stage changed');
      await all.get();
      const tx=await R.transact(all,x=>onlineNow()&&id===activeEventId()?R.release(x,row):undefined);
      if(!tx.committed)throw Error('Reservation changed. Refresh before releasing.');
