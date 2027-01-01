@@ -2406,7 +2406,7 @@ async function reconcileRuns(owner,bound){
       if(!ready()||!await acquireFirebaseStageLock(row.driverId,row.stageIndex,row.runId,row.reservationId||''))throw Error('Stage busy. Result retained.');
     },
     create:(p,value)=>BS28_SYNC.create(bound.child(p),value,sameValue),
-    createPair:r.reservationId&&window.BSARA_MARSHAL_RESERVATIONS_ENABLED?patch=>bound.update(patch):null,
+    createPair:null,
     release:async row=>{
       const stage='SS'+(row.stageIndex+1),match=x=>x&&x.runId===row.runId&&x.authUid===row.authUid&&x.marshalSessionId===row.sessionId&&x.driverId===row.driverId;
       for(const ref of [app.database().ref('stageLocks/'+owner+'/'+stage),marshalGateRef.child('activeLock')]){
