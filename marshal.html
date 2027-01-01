@@ -2247,7 +2247,7 @@ function showVisit(){
  verify.disabled=!live;verify.textContent='Retry '+ss;
  if(!idle)return;
  box.textContent='PLAN B · '+(ok?ss+(hold?' · '+gate.label:live?' · READY FOR OFFLINE':' · OFFLINE · READY'):
-  marshalStatus()||(!visitTarget?'Select SS below or complete the group draw':
+  marshalStatus()||(!visitTarget?'Ask Main Control to assign an SS, then select it below':
   ss+' · '+(error||(verifyingVisit?'Verifying '+ss+'…':visitTarget.tries?'Retrying verification…':'Waiting for official order and driver'))));
  if(!ok){
   for(const k of ['start','markDns','prepareManual'])$(k).disabled=true;
@@ -2392,7 +2392,7 @@ async function reconcileRuns(owner,bound){
   replaying=r.id;
   try{
    await outboxStatus();
-   if(r.reservationId&&!window.RaceOps?.pilot()){await RaceOps.send(r);continue}
+   if(r.reservationId&&!window.RaceOps?.pilot()&&!window.RaceOps?.modeB()){await RaceOps.send(r);continue}
    await BSARA_REPLAY.replay(r,{event:owner,uid:auth?.currentUser?.uid,session:marshalSessionId,ready,
     read:async()=>(await bound.get()).val(),equal:sameValue,normalize:normalizePenaltyList,
     claim:async row=>{
@@ -2425,7 +2425,7 @@ async function reconcileRuns(owner,bound){
   }finally{replaying=''}
  }
  await outboxStatus();
- if(window.RaceOps?.pilot()&&ready()){
+ if((window.RaceOps?.pilot()||window.RaceOps?.modeB())&&ready()){
   const all=await BSARA_OFFLINE_STORE.listAll(owner),uid=auth.currentUser.uid;
   const active=(await BSARA_OFFLINE_STORE.listReservations(owner)).filter(x=>x.authUid===uid&&x.sessionId===marshalSessionId);
   for(const v of active){
