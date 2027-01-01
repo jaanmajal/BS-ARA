@@ -149,7 +149,7 @@ async function send(row){
 }
 async function rotate(gid,dest){
  const id=host.activeEventId(),uid=String(host.auth?.currentUser?.uid||''),session=String(host.marshalSessionId||''),
-       epoch=String(host.data?.raceResetId||''),now=Date.now(),requestId=crypto.randomUUID();
+       epoch=host.data?.raceResetId===undefined?'':host.data.raceResetId,now=Date.now(),requestId=crypto.randomUUID();
  if(!modeB()||!loaded||!uid||!session||!host.online||!host.connectedToServer||!navigator.onLine)
   throw Error('Reconnect this Marshal to Firebase before requesting the next SS.');
  if(host.running||host.pendingRun||host.savingResult||host.bs28Submitting)
