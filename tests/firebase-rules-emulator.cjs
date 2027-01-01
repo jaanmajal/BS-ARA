@@ -86,6 +86,27 @@ async function main() {
     await assertFails(set(ref(assignedMarshalDb,'raceDesk/APP-MODE/seq'),2));
     await assertFails(set(ref(organiserDb,'raceDesk/FREEZE-TEST/seq'),1));
 
+    // A Marshal cannot re-enable a session that the organiser disabled.
+    await env.withSecurityRulesDisabled(async context => {
+      await set(ref(context.database(),'marshalSessions/PLAN-B-TEST/marshal-disabled'), {
+        enabled:false,token:'test-token',marshalSessionId:'disabled-session'
+      });
+    });
+    const disabledMarshalDb=env.authenticatedContext('marshal-disabled',{
+      firebase:{sign_in_provider:'anonymous'}
+    }).database();
+    await assertFails(set(ref(disabledMarshalDb,'marshalSessions/PLAN-B-TEST/marshal-disabled/enabled'),true));
+
+    // A Marshal cannot unlock an active run before its matching official result exists.
+    await assertFails(set(ref(assignedMarshalDb,'stageLocks/PLAN-B-TEST/SS1'),null));
+    await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-TEST/results/D1/0'),{
+      runId:'WRONG-RUN',status:'finish',source:'marshal',at:1000,ms:1234
+    }));
+    await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-TEST/dnfRosterCount'),2));
+    await assertFails(set(ref(assignedMarshalDb,'stageResetAuthorizations/PLAN-B-TEST/SS1'),{
+      authUid:'marshal-1',runId:'RUN-1',pinHash:'guess',issuedAt:Date.now()
+    }));
+
     // Plan A -> Plan B is permitted for the organiser.
     await assertSucceeds(set(ref(organiserDb, 'raceModes/PLAN-B-TEST'), { mode: 'B', version: 1 }));
 
