@@ -64,7 +64,7 @@ async function test(){
  assert.equal((await a.ref(ref+'/SS1').get()).val().reservationId,row.reservationId);
  await assert.rejects(BSARA_REPLAY.replay({...record,penalties:[]},context),err=>err.review);
  await assert.rejects(BSARA_REPLAY.replay({...record,result:{...record.result,ms:88}},context),err=>err.review);
- const summary={proofs:{d:R.proof(record.result,record.penalties)},sessionId:row.sessionId,reservationId:row.reservationId,runs:{d:'r1'},pending:0,conflicts:0};
+ const summary={at:Date.now(),proofs:{d:R.proof(record.result,record.penalties)},sessionId:row.sessionId,reservationId:row.reservationId,runs:{d:'r1'},pending:0,conflicts:0};
  assert.ok(!R.complete(saved,row,summary));
  assert.equal((await main.ref(ss).get()).val(),null);assert.equal((await main.ref(gate).get()).val(),null);
  console.log('PASS atomic timing + penalties, lost receipt, reconnect, duplicate, conflict, SS remains reserved');
@@ -93,7 +93,9 @@ async function test(){
  assert.equal((await main.ref(ref).get()).val(),null);
  await assertFails(a.ref(ss).set(lock));
  await a.ref(ss).set({...lock,reservationId:null,driverId:'f',runId:'online'});
+ await a.ref(gate).set({...active,driverId:'f',runId:'online',stageReservationId:null});
  await a.ref(ss).remove();
+ await a.ref(gate).remove();
  console.log('PASS next driver, DNS, immutable writes, organiser release and unreserved Plan A');
  global.BS28=require('../bs28-core.js');
  const plan={enabled:true,phase:'RACING',revision:1,stageOwners:{SS2:'G'},stages:{SS2:{included:true,open:true}},orders:{G:{SS2:{drawId:'round2',order:['f']}}},groups:{G:{currentStage:'SS2',members:['f'],status:'READY'}}};
