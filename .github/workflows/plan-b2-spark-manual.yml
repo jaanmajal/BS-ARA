@@ -28,6 +28,7 @@ on:
       - tests/ownership-model.cjs
       - tests/plan-b2-shared-flow.cjs
       - SPARK-ONLY-PLAN-B2-MANUAL-SCOPE.md
+      - PLAN-B-STARLINK-SHARED-PLAN-A.md
       - .github/workflows/plan-b2-spark-manual.yml
   workflow_dispatch:
 
