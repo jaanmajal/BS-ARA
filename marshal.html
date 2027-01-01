@@ -2238,7 +2238,7 @@ function visitAssignment(){
 }
 let transferBusy=false;
 $('requestHandover').onclick=async()=>{
- const target=visitTarget,eid=activeEventId(),ss=bs28CurrentStage(),si=Number(stage);
+ const target=visitTarget,eid=activeEventId(),ss=bs28CurrentStage();
  const valid=()=>target&&target===visitTarget&&target.key===visitKey()&&bs28IsFirebaseLive()&&
   RaceOps.modeB()&&!RaceOps.blocked()&&bs28RequestLoaded&&!marshalAccessRevoked&&!expiredMarshal()&&
   !running&&!pendingRun&&!savingResult&&!bs28Starting&&!bs28Submitting&&!replaying&&!flushing&&
@@ -4752,7 +4752,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  who.type='button';who.onclick=()=>tab('Event');who.title='Marshal details';
  const badge=el('img','mBadge');badge.alt='';badge.src='logo.png';
  badge.onerror=()=>{badge.onerror=()=>badge.hidden=true;badge.src='mobile/marshal192.png'};
- logo.append(el('small','','RC CRAWLER · MARSHAL v22.9'));
+ logo.append(el('small','','RC CRAWLER · MARSHAL v23.1'));
  head.append(badge,logo,who);dock.before(head);
  function measureDock(){
   body.style.setProperty('--dockHeight',dock.getBoundingClientRect().height+'px');
@@ -4782,7 +4782,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  outcomes.before(options);options.append(el('summary','','Driver options'),outcomes);
  $('saveResult').parentElement.after(recover);
  const mode=()=>{const name=body.dataset.plan?.split(' · ')[0]||'BS-ARA';
-  const label=name+' · MARSHAL v22.9';if(logo.lastChild.textContent!==label)logo.lastChild.textContent=label};
+  const label=name+' · MARSHAL v23.1';if(logo.lastChild.textContent!==label)logo.lastChild.textContent=label};
  mode();new MutationObserver(mode).observe(body,{attributes:true,attributeFilter:['data-plan']});
  link.after($('refreshMarshal'));
  const mini=$('araMini'),quick=el('button','mQuick','STOP');quick.type='button';
