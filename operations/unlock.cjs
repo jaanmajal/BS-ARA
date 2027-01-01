@@ -33,11 +33,11 @@ module.exports=async function unlockStage(db,actor,body,pinSecret){
    (!lock.runId||String(saved.runId||'')===String(lock.runId)));
  const tx=await lockRef.transaction(current=>stable(current)===stable(expected)?null:undefined,undefined,false);
  if(!tx.committed)throw Error('Stage lock changed during unlock. Nothing was deleted.');
- if(lock.authUid&&lock.runId){
+ if(lock.authUid){
   const activeRef=db.ref('marshalSessions/'+id+'/'+lock.authUid+'/activeLock');
   await activeRef.transaction(current=>{
-   if(current&&String(current.runId||'')===String(lock.runId)&&
-     String(current.stageName||'')===stage&&String(current.driverId||'')===String(lock.driverId)&&
+   if(current&&String(current.runId||'')===String(lock.runId||'')&&
+     String(current.stageName||'')===stage&&String(current.driverId||'')===String(lock.driverId||'')&&
      String(current.marshalSessionId||'')===String(lock.marshalSessionId||''))return null;
    return;
   },undefined,false);
