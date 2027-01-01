@@ -4101,7 +4101,7 @@ async function bs28ReleaseSavedRunLock(eid,ss,lock,event){
  }catch(e){console.warn('BS28: unable to clear verified completed-run lock',ss,e);return false}
 }
 async function bs28Pulse(){
- if(window.RaceOps?.modeB())return;
+ // Plan B uses the same Plan A coordinator; Starlink keeps Main online.
  if(clearRaceBusy||bs28PulseBusy||!bs28IsActive()||!online||!connectedToServer||!controlSessionOwner||!app||!dbRef)return;
  bs28PulseBusy=true;
  try{
@@ -4110,11 +4110,13 @@ async function bs28Pulse(){
   if(session.runActive){bs28CoordinatorWarning='Main Control has an unfinished run; finish and SAVE it first';bs28RenderMain();return}
   bs28CoordinatorWarning='';
   const db=app.database(),registry=db.ref('marshalStageReservations/'+eid);
+  const raceMode=(await db.ref('raceModes/'+eid+'/mode').once('value')).val()||'A';
   const planBPilot=isPlanBTest(eid);
   const blocked=async ss=>planBPilot&&(await registry.child(ss).get()).exists();
   const valid=()=>activeEventId()===eid&&controlSessionOwner&&connectedToServer&&online;
   const change=(ref,update)=>planBPilot?BSARA_MARSHAL_RESERVATIONS.transact(ref,x=>valid()?update(x):undefined):ref.transaction(update,undefined,false);
-  const event=(await dbRef.once('value')).val();if(!event?.groupRotationV28?.enabled)return;
+  const event=(await dbRef.once('value')).val();
+  if(!event||event.planCFreeze484||event.planCPrimary47?.active||!event.groupRotationV28?.enabled)return;
   const locks=(await app.database().ref('stageLocks/'+eid).once('value')).val()||{};
   const inbox=(await app.database().ref('marshalRecoveryInbox/'+eid).once('value')).val()||{};
   const pendingTickets=Object.values(inbox).flatMap(x=>Object.values(x||{})).filter(x=>x?.status==='pending');
@@ -4159,11 +4161,12 @@ async function bs28Pulse(){
       const session=uid?(await app.database().ref('marshalSessions/'+eid+'/'+uid).once('value')).val():null;
       const access=(await app.database().ref('marshalAccessControl/'+eid).once('value')).val();
       if(!uid||!session?.enabled||!access?.enabled||session.token!==access.token)reason='Marshal session no longer authorized';
+      else if(raceMode==='B'&&(!req.sessionId||session.marshalSessionId!==req.sessionId||String(snapshot.raceResetId||'')!==String(req.epoch||'')))reason='Marshal session or race epoch changed';
     }
     // These checks must execute AFTER a valid marshal session, rather
     // than being attached as else-if branches to a failed access check.
     if(!reason&&(!g||g.status!=='CHOOSING'||g.currentStage||Number(g.visitIndex)!==Number(req.visitIndex)))reason='Group not yet released by Main Control';
-    const liveLocks=planBPilot?(await db.ref('stageLocks/'+eid).get()).val()||{}:{};
+    const liveLocks=(await db.ref('stageLocks/'+eid).get()).val()||{};
     if(!reason&&planBPilot){
       const current=(await db.ref('marshalSessions/'+eid+'/'+req.authUid).get()).val();
       if(!req.sessionId||current?.marshalSessionId!==req.sessionId||String(snapshot.raceResetId||'')!==req.epoch)reason='Session or event changed';
