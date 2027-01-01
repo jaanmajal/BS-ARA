@@ -81,8 +81,25 @@ async function main() {
       await seedEvent('HANDOVER-TEST', false);
       await seedEvent('FREEZE-TEST', false);
       await seedEvent('UNLOCK-TEST', false);
-      await set(ref(db, 'events/GROUP-BLOCK-TEST'), { groupRotationV28: { enabled: true } });
+      await set(ref(db, 'events/GROUP-BLOCK-TEST'), {
+        raceResetId:'epoch-1',
+        groupRotationV28:{
+          enabled:true,phase:'RACING',
+          groups:{G1:{status:'CHOOSING',visitIndex:0},G2:{status:'CHOOSING',visitIndex:0}},
+          stages:{SS1:{open:true,included:true},SS2:{open:true,included:true}},
+          stageOwners:{}
+        }
+      });
+      await set(ref(db, 'marshalAccessControl/GROUP-BLOCK-TEST'), {enabled:true,token:'test-token'});
+      await set(ref(db, 'marshalSessions/GROUP-BLOCK-TEST/marshal-1'), {enabled:true,token:'test-token',marshalSessionId:'marshal-session-1'});
       await set(ref(db, 'raceModes/GROUP-BLOCK-TEST'), { mode: 'A', version: 0 });
+      await set(ref(db, 'events/BOOK-UNRESERVED-B-TEST'), {
+        drivers:{D1:{name:'Test driver'}},cutoffs:[60000],drawLocks:[true],
+        drawOrders:[['D1']],raceResetId:'one',results:{},penalties:{}
+      });
+      await set(ref(db,'marshalAccessControl/BOOK-UNRESERVED-B-TEST'),{enabled:true,token:'test-token'});
+      await set(ref(db,'marshalSessions/BOOK-UNRESERVED-B-TEST/marshal-1'),{enabled:true,token:'test-token',marshalSessionId:'marshal-session-1'});
+      await set(ref(db,'raceModes/BOOK-UNRESERVED-B-TEST'),{mode:'B',version:1});
       for (const [eventId, mode] of [['BOOK-TEST','B'],['BOOK-A-TEST','A'],['BOOK-UNLOCKED-TEST','B'],['BOOK-STALE-LOCK-TEST','B']]) {
         await set(ref(db,'events/'+eventId),{drivers:{D1:{name:'Test driver'}},cutoffs:[60000],drawLocks:[eventId==='BOOK-UNLOCKED-TEST'?false:true],drawOrders:[['D1']],raceResetId:'one',results:{},penalties:{}});
         await set(ref(db,'marshalAccessControl/'+eventId),{enabled:true,token:'test-token'});
@@ -195,8 +212,19 @@ async function main() {
     await assertSucceeds(set(ref(organiserDb,'events/BOOK-TEST/drawLocks/0'),false));
     await assertFails(get(ref(assignedMarshalDb,'marshalStageReservations/BOOK-TEST/SS1')));
 
-    // Rules also block B for events whose group-rotation workflow is unsupported.
-    await assertFails(set(ref(organiserDb,'raceModes/GROUP-BLOCK-TEST'),{mode:'B',version:1}));
+    // Plan B is a connectivity mode and remains available to Group Rotation events.
+    await assertSucceeds(set(ref(organiserDb,'raceModes/GROUP-BLOCK-TEST'),{mode:'B',version:1}));
+
+    // A Marshal can submit a scoped Group Rotation request; Main remains the
+    // only actor that writes the authoritative groupRotationV28 plan/order.
+    await assertSucceeds(set(ref(assignedMarshalDb,'rotationRequests/GROUP-BLOCK-TEST/G1'),{
+      status:'pending',authUid:'marshal-1',sessionId:'marshal-session-1',epoch:'epoch-1',
+      groupId:'G1',destination:'SS1',visitIndex:0,requestId:'req-valid',at:Date.now()
+    }));
+    await assertFails(set(ref(assignedMarshalDb,'rotationRequests/GROUP-BLOCK-TEST/G2'),{
+      status:'pending',authUid:'marshal-1',sessionId:'wrong-session',epoch:'epoch-1',
+      groupId:'G2',destination:'SS2',visitIndex:0,requestId:'req-wrong-session',at:Date.now()
+    }));
 
     // Plan A -> Plan B is permitted for the organiser.
     await assertSucceeds(set(ref(organiserDb, 'raceModes/PLAN-B-TEST'), { mode: 'B', version: 1 }));
@@ -218,6 +246,22 @@ async function main() {
     }));
     await assertFails(set(ref(assignedMarshalDb, 'events/PLAN-B-TEST/results/D1/0'), {
       runId: 'RUN-1', status: 'finish', source: 'timer', marshalName: 'Test Marshal', at: 1001, ms: 2345
+    }));
+
+    // Plan B without a legacy SS reservation uses the same stage-lock,
+    // active-session and result/penalty paths as Plan A.
+    await assertSucceeds(set(ref(assignedMarshalDb,'stageLocks/BOOK-UNRESERVED-B-TEST/SS1'),{
+      status:'running',eventId:'BOOK-UNRESERVED-B-TEST',stage:'SS1',
+      authUid:'marshal-1',marshalSessionId:'marshal-session-1',
+      driverId:'D1',runId:'RUN-UNRESERVED'
+    }));
+    await assertSucceeds(set(ref(assignedMarshalDb,'marshalSessions/BOOK-UNRESERVED-B-TEST/marshal-1/activeLock'),{
+      authUid:'marshal-1',driverId:'D1',stageKey:'0',stageName:'SS1',
+      runId:'RUN-UNRESERVED',marshalSessionId:'marshal-session-1'
+    }));
+    await assertSucceeds(set(ref(assignedMarshalDb,'events/BOOK-UNRESERVED-B-TEST/penalties/D1/0'),[{name:'Penalty',count:1}]));
+    await assertSucceeds(set(ref(assignedMarshalDb,'events/BOOK-UNRESERVED-B-TEST/results/D1/0'),{
+      runId:'RUN-UNRESERVED',status:'finish',source:'timer',marshalName:'Test Marshal',at:1001,ms:1234
     }));
 
     // Preserve the existing six-digit stage unlock proof, bound to the exact live run.
