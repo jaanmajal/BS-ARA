@@ -97,7 +97,7 @@ def tab(uid,i):
   elif path in ('bs28-core.js','bs28-sync.js','bs28-scoring.js') or (path.startswith('mobile/') and f.is_file()):r.fulfill(path=f)
   else:r.fulfill(body='',content_type='application/javascript')
  t.route('**/*',route)
- t.goto('http://localhost/'+file+('' if i<0 else '?event=CAMP-77&marshal=1&token=training'))
+ t.goto('http://127.0.0.1/'+file+('' if i<0 else '?event=CAMP-77&marshal=1&token=training'))
  t.evaluate('a=>connectFixture(...a)',[uid,i])
  t.evaluate('RaceOps.observe()')
  t.wait_for_function('connected()===true',timeout=15000)
