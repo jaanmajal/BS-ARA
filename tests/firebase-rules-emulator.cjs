@@ -151,8 +151,14 @@ async function main() {
     const asBrowser={ref:path=>({get:()=>get(ref(organiserDb,path)),update:values=>update(ref(organiserDb,path),values)})};
     await set(ref(organiserDb,'events/APP-MODE'),{cutoffs:[12000],drivers:{d:{name:'Driver'}},groupRotationV28:{enabled:true,phase:'RACING'}});
     await set(ref(organiserDb,'events/APP-GROUP'),{cutoffs:[12000],drivers:{d:{name:'Driver'}},groupRotationV28:{enabled:true,phase:'RACING'}});
+    await set(ref(organiserDb,'events/APP-ASSIGNED'),{cutoffs:[12000],drivers:{d:{name:'Driver'}},groupRotationV28:{
+      enabled:true,phase:'RACING',stages:{SS1:{included:true,open:true}},
+      groups:{G:{status:'READY',currentStage:'SS1',visitIndex:0,members:['d']}},
+      stageOwners:{SS1:'G'}
+    }});
     await set(ref(organiserDb,'events/APP-NODRAW'),{cutoffs:[12000],drivers:{d:{name:'Driver'}}});
     await set(ref(organiserDb,'controlSessions/APP-GROUP'),{activeSessionId:'main',runActive:false});
+    await set(ref(organiserDb,'controlSessions/APP-ASSIGNED'),{activeSessionId:'main',runActive:false});
     await set(ref(organiserDb,'controlSessions/APP-NODRAW'),{activeSessionId:'main',runActive:false});
     await set(ref(organiserDb,'controlSessions/APP-MODE'),{activeSessionId:'main',runActive:false});
     const mode=(m,version)=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},
@@ -167,6 +173,8 @@ async function main() {
     await assert.rejects(unsupported('sync'),/Legacy manual-reservation operations are disabled|Autonomous operations are disabled/);
     const groupMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-GROUP',session:'main',mode:'B',version:0},()=>true);
     assert.equal((await groupMode()).state.mode,'B','Plan B must permit the shared Plan A Group Rotation workflow');
+    const assignedMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-ASSIGNED',session:'main',mode:'B',version:0},()=>true);
+    await assert.rejects(assignedMode(),/Complete or reset the current SS assignment before switching to Plan B/);
     const noDrawMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-NODRAW',session:'main',mode:'B',version:0},()=>true);
     await assert.rejects(noDrawMode(),/Start Group Rotation before switching to Plan B/);
     await assertFails(get(ref(accountantDb,'raceDesk/APP-MODE')));
