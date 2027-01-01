@@ -152,10 +152,10 @@
         ".read": "(auth != null && auth.uid == 'cs3Papt9wmcoTCD92Vggf0xcvX02')",
         ".write": "!root.child('events').child($eventId).child('planCFreeze484').exists() && root.child('events').child($eventId).child('planCPrimary47').child('active').val()!=true && (auth != null && auth.uid == 'cs3Papt9wmcoTCD92Vggf0xcvX02') && root.child('raceModes').child($eventId).child('mode').val() == 'B'",
         "_users": {
-          ".validate": "newData.hasChildren()"
+          ".validate": "!newData.exists() || newData.hasChildren()"
         },
         "_drivers": {
-          ".validate": "newData.hasChildren()"
+          ".validate": "!newData.exists() || newData.hasChildren()"
         },
         "$stage": {
           ".read": "$stage.matches(/^SS[0-9]+$/) && auth != null && auth.token.firebase.sign_in_provider == 'anonymous' && root.child('marshalAccessControl').child($eventId).child('enabled').val() == true && (!root.child('events').child($eventId).child('marshalFinishedAt').exists() || now < root.child('events').child($eventId).child('marshalFinishedAt').val() + 86400000) && root.child('marshalSessions').child($eventId).child(auth.uid).child('enabled').val() == true && root.child('marshalSessions').child($eventId).child(auth.uid).child('token').val() == root.child('marshalAccessControl').child($eventId).child('token').val() && data.child('authUid').val() == auth.uid && data.child('sessionId').val() == root.child('marshalSessions').child($eventId).child(auth.uid).child('marshalSessionId').val()",
