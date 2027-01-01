@@ -128,7 +128,11 @@ with sync_playwright() as w:
   t.evaluate('v=>v?db.goOnline():db.goOffline()',on)
   t.wait_for_function('v=>connected()===v',arg=on)
  def start(driver):
-  p.wait_for_function('d=>phone().driver===d&&phone().ready',arg=driver)
+  try:
+   p.wait_for_function('d=>phone().driver===d&&phone().ready',arg=driver)
+  except Exception:
+   print('START DEBUG',p.evaluate("""()=>({phone:phone(),drivers:Object.keys(data.drivers||{}),draw:drawOrderState(stage),marshalReady:window.BS28_MARSHAL_READY,plan:bs28Plan(),selected:$('driver').value,options:Array.from($('driver').options).map(o=>({value:o.value,text:o.text})),sync:$('syncMsg').textContent})"""))
+   raise
   press(p,'#start')
   p.wait_for_function('phone().running',timeout=5000)
  def save(driver,offline=False):
