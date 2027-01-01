@@ -85,7 +85,7 @@ assert.equal(replay.sharedVisit(sharedPlan,'EVENT1',0,{...acceptedRequest,destin
  'marshal-uid','marshal-session','reset-7'),null,'wrong SS is rejected');
 assert.equal(replay.sharedVisit({...sharedPlan,orders:{G1:{SS1:{drawId:'G1:SS1:2',order:['D2','D1'],drivers:{D1:true}}}}},
  'EVENT1',0,acceptedRequest,'marshal-uid','marshal-session','reset-7'),null,'draw allowlist must include every official driver');
-assert.match(marshal,/MARSHAL v23\.0/);
+assert.match(marshal,/MARSHAL v23\.1/);
 assert.match(marshal,/planb-shared-20270101/);
 
 assert.match(ops,/PLAN B  \/  STARLINK SMART SYNC/);
@@ -107,6 +107,7 @@ assert.doesNotMatch(rules.events.$eventId.results.$driverId.$stage['.write'],/ma
 assert.doesNotMatch(rules.events.$eventId.penalties.$driverId.$stage['.write'],/marshalStageReservations/);
 assert.deepEqual(rules.events.$eventId.planCPrimary47,oldRules.events.$eventId.planCPrimary47);
 assert.equal(rules.events.$eventId['.write'],oldRules.events.$eventId['.write']);
-assert.match(sw,/v23\.0/);
+assert.match(sw,/v23\.1/);
 
 console.log('PASS Plan B shares Plan A rotation, Main approval, stage locks and result sync; Plan C guards unchanged.');
+require('./plan-b-handover.cjs');

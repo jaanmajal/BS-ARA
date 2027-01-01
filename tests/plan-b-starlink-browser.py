@@ -9,6 +9,9 @@ rules=subprocess.check_output(['node','tests/plan-b-starlink-fixture.cjs'])
 def seed(path,body):
  url='http://127.0.0.1:9000/'+path+'.json?ns=demo-bsara'
  http.urlopen(http.Request(url,method='PUT',data=body,headers={'Authorization':'Bearer owner','Content-Type':'application/json'}),timeout=15).read()
+def read_event():
+ # Read the committed state independently of all three browser caches.
+ return json.load(http.urlopen('http://127.0.0.1:9000/events/CAMP-77.json?ns=demo-bsara',timeout=5))
 if json.load(http.urlopen('http://127.0.0.1:9000/.json?ns=demo-bsara',timeout=15)) is not None:
  raise RuntimeError('Use a fresh disposable emulator only')
 seed('.settings/rules',rules)
@@ -46,7 +49,7 @@ setup="""window.connectFixture=async(uid,si)=>{
 main=setup+"""
  controlSessionOwner=true; // controlSessionId is already set by the mocked MainDevice.id.
  window.pulse=bs28Pulse;
- window.diag=()=>({controlSessionId,controlSessionOwner,bs28PulseBusy,online,connectedToServer});
+ window.diag=()=>({controlSessionId,controlSessionOwner,bs28PulseBusy,online,connectedToServer,canWrite:bs28CanWrite(),pending:hasPendingForEvent(),status:$('handoverStatus').textContent});
  dbRef.on('value',s=>{data=normalizeData(s.val());bs28WatchInbox();bs28RenderMain()});
  bs28WatchInbox();bs28RenderMain();
 }"""
@@ -187,6 +190,24 @@ with sync_playwright() as w:
   order=m.evaluate("snapshot('events/CAMP-77/groupRotationV28').then(x=>x.orders.G1[%s].order)"%json.dumps(stage))
   assert set(order)=={'a','b'},order
   return order
+ def handover(uid,old_uid):
+  p.eval_on_selector('#stageSelect',"(el)=>{el.value='0';el.dispatchEvent(new Event('change',{bubbles:true}))}")
+  until(lambda:p.evaluate("!document.getElementById('requestHandover').hidden"),'handover available on assigned SS')
+  assert not p.evaluate("phone().ready")
+  p.locator('#requestHandover').click()
+  until(lambda:m.evaluate("uid=>snapshot('marshalSessions/CAMP-77/'+uid+'/planBHandover').then(x=>!!x?.id)",uid),'phone request')
+  assert not p.evaluate("phone().ready")
+  assert m.evaluate("snapshot('rotationRequests/CAMP-77/G1').then(x=>x?.authUid||null)")==old_uid
+  m.wait_for_function("!document.getElementById('planBTransfers').hidden")
+  m.locator('#reviewHandovers').click()
+  m.wait_for_function("!document.getElementById('reviewHandovers').disabled")
+  assert m.locator('[data-handover="SS1"]').count()==1, m.evaluate('diag()')
+  m.locator('[data-handover="SS1"]').click()
+  m.wait_for_function("document.getElementById('handoverStatus').textContent.startsWith('Approved')||!document.getElementById('reviewHandovers').disabled")
+  report=m.locator('#handoverStatus').inner_text()
+  print('HANDOVER:',report,flush=True)
+  assert report.startswith('Approved'),report
+  until(lambda:p.evaluate("phone().ready"),'replacement is ready')
  m.wait_for_selector('#raceOperations',state='attached')
  m.wait_for_function('RaceOps.modeLoaded()',timeout=15000)
  m.click('[data-tab="Race"]')
@@ -197,6 +218,22 @@ with sync_playwright() as w:
  order1=move('G1','SS1')
  print('Plan B first official order',order1)
  start(order1[0]);save(order1[0])
+ # Replacement Marshal joins mid-stage. No redraw, no first-starter reset.
+ prior=p
+ until(lambda:bool(read_event().get('results',{}).get(order1[0])),'first result committed')
+ before=read_event()
+ p=tab('marshal-2',0)
+ p.wait_for_function("RaceOps.modeB()&&phone().currentStage==='SS1'&&phone().order.length===2")
+ handover('marshal-2','marshal-1')
+ until(lambda:prior.evaluate("!phone().ready&&!phone().sharedVisit"),'old session revoked')
+ after=read_event()
+ assert before['results']==after['results'] and before.get('penalties')==after.get('penalties')
+ assert before['groupRotationV28']['orders']==after['groupRotationV28']['orders']
+ assert before['groupRotationV28']['groups']==after['groupRotationV28']['groups']
+ assert before['groupRotationV28']['stageOwners']==after['groupRotationV28']['stageOwners']
+ assert p.evaluate("phone().driver")==order1[1],'next unsaved driver must be selected'
+ assert p.evaluate("!phone().running"),'handover must not start a timer'
+ print('PASS replacement phone can resume SS1 with the original order, first start and results',flush=True)
  start(order1[1]);link(p,False);save(order1[1],offline=True)
  assert p.evaluate("d=>snapshot('events/CAMP-77/results').then(x=>!x?.[d]?.[0])",order1[1]),'offline result reached Firebase before reconnection'
  link(p,True)
@@ -211,6 +248,32 @@ with sync_playwright() as w:
  print('Plan B next official order',order2)
  assert m.evaluate("snapshot('marshalStageReservations/CAMP-77')") is None
  assert m.evaluate("snapshot('raceModes/CAMP-77').then(x=>x.mode==='B')") is True
+ # Reproduce a legacy, partially timed Pure Time Attack draw. Emulator only.
+ prior.close();p.close()
+ ids='abcdefghi'
+ first=before['groupRotationV28']['groups']['G1']['firstStartByStage']['SS1'].copy()
+ first.update(driverId='a',runId='past-a')
+ plan.update(groups={'G1':dict(members={d:True for d in ids},status='READY',currentStage='SS1',
+  visitIndex=0,firstStartByStage={'SS1':first})},stageOwners={'SS1':'G1'},
+  orders={'G1':{'SS1':dict(drawId='G1:SS1:0',order=list(ids),createdAt=123456)}},
+  stages={'SS1':dict(open=True,included=True),'SS2':dict(open=False,included=True),
+          'SS3':dict(open=False,included=False,cancelled=True)})
+ event.update(scoringFormat='pure_time_attack',raceResetId='legacy',cutoffs=[600000]*3,gateTotals=[10]*3,
+  drivers={d:dict(name='Driver '+d,num=str(101+i)) for i,d in enumerate(ids)},
+  results={d:[dict(status='finish',ms=30000,at=234567,runId='past-'+d)] for d in ids[:3]})
+ seed('rotationRequests/CAMP-77',b'null')
+ seed('events/CAMP-77',json.dumps(event).encode())
+ p=tab('marshal-3',0)
+ p.wait_for_function("RaceOps.modeB()&&phone().order.length===9&&phone().currentStage==='SS1'")
+ handover('marshal-3',None)
+ assert p.evaluate("phone().driver==='d'&&phone().options.length===6&&!phone().running"),p.evaluate('phone()')
+ start('d')
+ assert m.evaluate("snapshot('stageLocks/CAMP-77/SS1').then(x=>x.driverId==='d'&&x.authUid==='marshal-3'&&x.status==='running')")
+ after=read_event()
+ assert after['results']==event['results']
+ assert after['groupRotationV28']['orders']['G1']['SS1']['order']==list(ids)
+ assert after['groupRotationV28']['groups']['G1']['firstStartByStage']['SS1']==first
+ print('PASS legacy Pure Time Attack SS1, 9 drivers, 3 results, 6 remaining, #104 starts on replacement phone',flush=True)
  assert not errors,errors
  print('PASS Plan B: Marshal selects SS, Main generates driver order, results queue offline and sync on reconnect, Main releases the group, next SS is selectable.')
  browser.close()

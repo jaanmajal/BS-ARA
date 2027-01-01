@@ -1283,7 +1283,8 @@ body.marshal-view #raceControlPanel .driver-only>div{padding:0;border:0}
 #refreshMarshal{width:100%;min-height:48px;background:#1d3451;color:#fff;border:1px solid #547397;border-radius:13px;font-weight:750;margin:10px 0}
 body:not(.marshal-view) #refreshMarshal{display:none!important}
 #verifyVisit{width:100%;margin-top:6px;background:#2456ce;color:white;font-weight:800;min-height:46px}
-#verifyVisit[hidden],#visitState[hidden]{display:none!important}
+#requestHandover{width:100%;min-height:46px;margin:8px 0;background:#ffcf69;color:#111a23;font-weight:750}
+#requestHandover[hidden],#verifyVisit[hidden],#visitState[hidden]{display:none!important}
 @media(max-width:800px),(max-width:960px) and (pointer:coarse) and (max-height:540px){
  body.araMobile.marshal-view[data-ara-tab=Timer]{display:flex;flex-direction:column}
  body.araMobile.marshal-view[data-ara-tab=Timer] #raceControlPanel{order:-1;margin-top:0!important;min-width:0}
@@ -1375,7 +1376,7 @@ body.marshal-view #raceControlPanel #start:is([data-gate=locked],[data-gate=rese
 body.marshal-view #raceControlPanel #start[data-gate=waiting]{background:#223144!important;color:#bbcadc!important}
 body.marshal-view #raceControlPanel #faultReleaseButton{background:#ffca69;color:#38240a;min-height:46px}
 </style></head><body class="marshal-view">
-<header><div class="brand"><img src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER" class="brand-logo"><div><h1>RC CRAWLER</h1><small>MARSHAL v23.0 · POINT &amp; TIME ATTACK SYSTEM · TEC-ARTS CRAWLER</small></div></div><span class="pill" id="status">Local mode</span></header>
+<header><div class="brand"><img src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER" class="brand-logo"><div><h1>RC CRAWLER</h1><small>MARSHAL v23.1 · POINT &amp; TIME ATTACK SYSTEM · TEC-ARTS CRAWLER</small></div></div><span class="pill" id="status">Local mode</span></header>
 <div id="marshalScoringFormatBanner" class="sync-health" role="status" style="margin:8px 0 12px">FORMAT: NOT SELECTED</div>
 <div id="syncHealth" class="sync-health offline" role="status" aria-live="polite">OFFLINE</div>
 <section class="card firebase-offline" id="raceControlPanel">
@@ -1383,6 +1384,7 @@ body.marshal-view #raceControlPanel #faultReleaseButton{background:#ffca69;color
 
 <div class="marshal-clock-stage"><div class="marshal-clock-caption">RACE TIME · HH:MM:SS</div><div class="clock" id="clock">00:00:00</div></div>
 <div id="visitState" role="status" hidden></div>
+<button type="button" id="requestHandover" hidden>Request handover</button>
 <div class="row buttons marshal-primary-controls"><button class="start" id="start">▶ START</button><button class="stop" id="stop" disabled>■ STOP</button></div>
 <div class="row marshal-outcome-controls"><button class="warn" id="dnf" disabled title="DNF">DNF</button><button class="dns-tab" id="markDns" type="button" title="DNS">DNS</button></div>
 <div class="row resume-row hidden" id="resumeRow"><button class="resume-run" id="resumeRun" type="button">↩ RESUME RUN</button></div>
@@ -1524,7 +1526,7 @@ body.marshal-view #raceControlPanel #faultReleaseButton{background:#ffca69;color
   if(syncMsg)host.appendChild(syncMsg);
 })();
 </script>
-<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/race-operations.js?v=planb-shared-20270101"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=director484"></script><script src="mobile/marshal-reservations.js?v=planb-shared-20270101"></script><script src="mobile/spark-engine.js?v=planb-shared-20270101"></script><script src="mobile/spark-db.js?v=484"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
+<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/plan-b-handover.js?v=1"></script><script src="mobile/race-operations.js?v=planb-shared-20270101"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=director484"></script><script src="mobile/marshal-reservations.js?v=planb-shared-20270101"></script><script src="mobile/spark-engine.js?v=planb-shared-20270101"></script><script src="mobile/spark-db.js?v=484"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
 (()=>{'use strict';
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
 function hideConnectionToast(){if(connectionToastTimer){clearTimeout(connectionToastTimer);connectionToastTimer=null}if(connectionToastNode){connectionToastNode.classList.remove('visible');const old=connectionToastNode;setTimeout(()=>old.remove(),220);connectionToastNode=null}}
@@ -2234,6 +2236,37 @@ function visitKey(uid=auth?.currentUser?.uid){
 function visitAssignment(){
  return BSARA_REPLAY.assignment({...data,groupRotationV28:bs28Plan()},Number(stage));
 }
+let transferBusy=false;
+$('requestHandover').onclick=async()=>{
+ const target=visitTarget,eid=activeEventId(),ss=bs28CurrentStage();
+ const valid=()=>target&&target===visitTarget&&target.key===visitKey()&&bs28IsFirebaseLive()&&
+  RaceOps.modeB()&&!RaceOps.blocked()&&bs28RequestLoaded&&!marshalAccessRevoked&&!expiredMarshal()&&
+  !running&&!pendingRun&&!savingResult&&!bs28Starting&&!bs28Submitting&&!replaying&&!flushing&&
+  !localStageLock&&!startSession?.activeLock&&!bs28Locks?.[ss]&&!pending.length&&!$('manualTime').value.trim();
+ if(transferBusy||!target)return;
+ transferBusy=true;
+ try{
+  if(!valid())throw Error('Finish all runs and sync pending results before requesting a handover.');
+  const name=String(marshalName||'').trim();
+  if(!name)throw Error('Save your Marshal name first.');
+  const assignment=BSARA_HANDOVER.signature(bs28Plan(),ss),gid=visitAssignment().groupId;
+  const old=bs28Requests[gid];
+  if(old?.status==='pending')throw Error('Main is still processing a request for this group.');
+  if(!confirm('Request '+ss+' · '+bs28GroupName(gid)+' on this phone? Main must approve. The driver order and results will stay unchanged.'))return;
+  const rows=await BSARA_OFFLINE_STORE.listAll(eid);
+  if(rows.some(r=>r.status!=='synced')||!await verifyMarshalSessionOnline()||!valid()||
+     BSARA_HANDOVER.signature(bs28Plan(),ss)!==assignment)throw Error('Check sync and session, then retry.');
+  const id=crypto.randomUUID();
+  const ticket={id,stage:ss,assignment,name:name.slice(0,60),sessionId:marshalSessionId,
+   epoch:String(data.raceResetId||''),previousId:old?.requestId||'',at:firebase.database.ServerValue.TIMESTAMP};
+  await marshalGateRef.child('planBHandover').set(ticket);
+  if(target===visitTarget){
+   target.error='Waiting for Main · Code '+id.slice(-6).toUpperCase()+' · Race → Marshals → Review Plan B handovers (5 min).';
+   target.waitUntil=Date.now()+300000;
+  }
+ }catch(e){target.error=e.message}
+ finally{transferBusy=false;showVisit()}
+};
 function showVisit(){
  const box=$('visitState'),verify=$('verifyVisit'),picker=$('stageSelect');
  if(!box||!verify)return;
@@ -2256,10 +2289,16 @@ function showVisit(){
  const hold=gate&&gate.state!=='ready';
  box.hidden=!idle;box.dataset.ok=String(!!idle&&ok&&!hold);
  verify.hidden=!idle||ok||!error||verifyingVisit;
- verify.disabled=!live;verify.textContent='Retry '+ss;
+ verify.disabled=!live||transferBusy;verify.textContent='Retry '+ss;
+ const handover=$('requestHandover');
+ const waiting=visitTarget?.waitUntil>Date.now();
+ handover.hidden=!idle||ok||!error||!visitTarget?.handover||waiting||verifyingVisit;
+ handover.disabled=!live||transferBusy||!bs28RequestLoaded||!!bs28Locks?.[ss];
+ handover.textContent='Request '+ss+' handover';
+ if(waiting)verify.hidden=true;
  if(!idle)return;
  box.textContent='PLAN B · '+(ok?ss+(hold?' · '+gate.label:live?' · READY':window.BSARA_MARSHAL_RESERVATIONS_ENABLED?' · OFFLINE · READY':' · OFFLINE · RECONNECT TO START'):
-  marshalStatus()||(!visitTarget?'Ask Main Control to assign an SS, then select it below':
+  marshalStatus()||(!visitTarget?'Select your assigned SS, or choose a new group and SS in Groups.':
   ss+' · '+(error||(verifyingVisit?'Verifying '+ss+'…':visitTarget.tries?'Retrying verification…':'Waiting for official order and driver'))));
  if(!ok){
   for(const k of ['start','markDns','prepareManual'])$(k).disabled=true;
@@ -2290,15 +2329,20 @@ async function processVisit(){
    await RaceOps.downloadVisit(()=>visitTarget===t&&visitKey()===t.key&&JSON.stringify(visitAssignment())===t.order);
   }else if(window.RaceOps?.modeB()){
    const eid=activeEventId(),si=Number(stage),uid=String(auth?.currentUser?.uid||''),epoch=String(data.raceResetId||'');
-   const saved=JSON.parse(localStorage.getItem(bs28SharedVisitKey(eid,si))||'null');
-   if(!saved?.requestId||!saved.groupId)throw Error('Main approval is not saved on this phone. Select the group and SS again.');
+   // A valid server approval survives cache loss. Never copy another session's visit.
+   if(!a.groupId)throw Error('Select an assigned group stage.');
    const [requestSnap,planSnap]=await Promise.all([
-    app.database().ref('rotationRequests/'+eid+'/'+saved.groupId).get(),
+    app.database().ref('rotationRequests/'+eid+'/'+a.groupId).get(),
     dbRef.child('groupRotationV28').get()
    ]);
    const liveRequest=requestSnap.val(),livePlan=planSnap.val();
    const visit=BSARA_REPLAY.sharedVisit(livePlan,eid,si,liveRequest,uid,marshalSessionId,epoch);
-   if(!visit||visit.requestId!==saved.requestId||!current())throw Error('Main approval or official draw changed. Do not start this SS.');
+   if(!current())throw Error('The draw changed. Select this SS again.');
+   if(!visit){
+    BSARA_HANDOVER.describe(livePlan,'SS'+(si+1));
+    t.handover=true;
+    throw Error('This phone needs Main approval. Request a handover to keep the existing order.');
+   }
    bs28LivePlan=livePlan;bs28LivePlanEvent=eid;bs28LivePlanReady=true;
    localStorage.setItem(bs28SharedVisitKey(eid,si),JSON.stringify(liveRequest));
    checkedVisit=visit;checkedAudit=null;
@@ -3263,6 +3307,8 @@ function bs28RenderLiveStageBoard(plan,selectedGroupId,availableSS){
  const host=$('bs28StageBoard'),bar=$('bs28StageLiveBar'),title=$('bs28LiveFirebaseState'),hint=$('bs28StageBoardHint'),mini=$('bs28StageMini');
  if(!host||!bar||!title||!hint)return;
  const onlineState=bs28IsFirebaseLive(),connected=!!(online&&connectedToServer&&navigator.onLine!==false);
+ const subtitle=document.querySelector('#bs28StageLiveBar .bs28-independent-subtitle');
+ if(subtitle)subtitle.textContent=window.RaceOps?.modeB()?'MAIN CONTROL APPROVES ASSIGNMENTS':'INDEPENDENT DRAW · MAIN CONTROL NOT REQUIRED';
  bar.className=onlineState?'is-online':connected?'is-syncing':'is-offline';
  title.textContent=onlineState?(window.RaceOps?.modeB()?'FIREBASE LIVE · MAIN DRAW REQUEST READY':'FIREBASE LIVE · DIRECT DRAW READY'):connected?'SYNCING / VERIFYING FIREBASE':'FIREBASE OFFLINE · DRAW LOCKED';
  const list=plan?bs28Core.stageNames(plan):[];
@@ -3446,7 +3492,10 @@ const bs28SharedVisitKey=(eid=activeEventId(),si=Number(stage))=>'bs-style-v28-s
 function bs28ReadSharedVisit(eid=activeEventId(),si=Number(stage)){
  if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED||!window.RaceOps?.modeB())return null;
  try{
-  const request=JSON.parse(localStorage.getItem(bs28SharedVisitKey(eid,si))||'null');
+  const gid=bs28Plan()?.stageOwners?.['SS'+(Number(si)+1)];
+  // Once hydrated, the live request is authoritative, including revocation.
+  const request=bs28RequestLoaded&&bs28RequestEventId===eid?bs28Requests[gid]:
+   JSON.parse(localStorage.getItem(bs28SharedVisitKey(eid,si))||'null');
   if(!request)return null;
   return BSARA_REPLAY.sharedVisit(bs28Plan(),eid,si,request,auth?.currentUser?.uid,marshalSessionId,String(data.raceResetId||''));
  }catch(e){return null}
@@ -3507,7 +3556,11 @@ function bs28StartListeners(){
   if(bs28RequestRef&&bs28RequestListener)bs28RequestRef.off('value',bs28RequestListener);
   bs28Requests={};bs28RequestLoaded=false;bs28RequestEventId=eid;
   bs28RequestRef=app.database().ref('rotationRequests/'+eid);
-  bs28RequestListener=snapshot=>{bs28Requests=snapshot.val()||{};bs28RequestLoaded=true;bs28RenderMarshal()};
+  bs28RequestListener=snapshot=>{
+   if(eid!==activeEventId())return;
+   bs28Requests=snapshot.val()||{};bs28RequestLoaded=true;bs28RenderMarshal();
+   if(window.RaceOps?.modeB()){showVisit();updateMarshalStart()}
+  };
   bs28RequestRef.on('value',bs28RequestListener);
  }
  if(!bs28DriverRef||bs28DriverEventId!==eid){
@@ -3943,6 +3996,7 @@ function bs28RenderMarshal(){
   const recent=Object.entries(bs28Requests).filter(([gid,req])=>
     req?.status==='accepted'&&req?.authUid===auth.currentUser.uid&&
     (!(window.RaceOps?.modeB()||window.BSARA_MARSHAL_RESERVATIONS_ENABLED)||(req.sessionId===marshalSessionId&&req.epoch===String(data.raceResetId||'')))&&
+    (!req.handoverId||plan.processedRequests?.[req.requestId]?.status==='accepted')&&
     req.requestId!==applied&&Date.now()-Number(req.decidedAt||0)<120000&&
     plan.groups?.[gid]?.currentStage===req.destination&&
     plan.orders?.[gid]?.[req.destination]?.order?.length
@@ -3981,6 +4035,11 @@ function bs28RenderMarshal(){
    // Updating Race Control now populates the driver dropdown immediately.
    render();
    verifySelectedVisit();
+   if(acceptedRequest?.handoverId){
+    bs28ShowAssignmentNotice(bs28GroupName(confirmed.groupId)+' · '+confirmed.destination+' HANDOVER APPROVED · Original order preserved.');
+    bs28Switching=false;
+    return;
+   }
    // Display a purely visual auto-draw animation, then reveal the actual
    // saved first driver and official order. Never rerandomize the Firebase draw.
    bs28ShowAutoDrawReveal(confirmed.groupId,confirmed.destination,
@@ -4693,7 +4752,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  who.type='button';who.onclick=()=>tab('Event');who.title='Marshal details';
  const badge=el('img','mBadge');badge.alt='';badge.src='logo.png';
  badge.onerror=()=>{badge.onerror=()=>badge.hidden=true;badge.src='mobile/marshal192.png'};
- logo.append(el('small','','RC CRAWLER · MARSHAL v22.9'));
+ logo.append(el('small','','RC CRAWLER · MARSHAL v23.1'));
  head.append(badge,logo,who);dock.before(head);
  function measureDock(){
   body.style.setProperty('--dockHeight',dock.getBoundingClientRect().height+'px');
@@ -4723,7 +4782,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  outcomes.before(options);options.append(el('summary','','Driver options'),outcomes);
  $('saveResult').parentElement.after(recover);
  const mode=()=>{const name=body.dataset.plan?.split(' · ')[0]||'BS-ARA';
-  const label=name+' · MARSHAL v22.9';if(logo.lastChild.textContent!==label)logo.lastChild.textContent=label};
+  const label=name+' · MARSHAL v23.1';if(logo.lastChild.textContent!==label)logo.lastChild.textContent=label};
  mode();new MutationObserver(mode).observe(body,{attributes:true,attributeFilter:['data-plan']});
  link.after($('refreshMarshal'));
  const mini=$('araMini'),quick=el('button','mQuick','STOP');quick.type='button';
