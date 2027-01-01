@@ -168,6 +168,7 @@ with sync_playwright() as w:
   if offline:
    row=p.evaluate('d=>store().then(rows=>rows.find(r=>r.driverId===d&&r.stageIndex===phone().stage))',driver)
    assert row['status']!='synced',row
+   assert not p.evaluate('phone().ready'),'Plan B must wait for reconnection before starting another run'
   else:
    p.wait_for_function('d=>store().then(rows=>rows.some(r=>r.driverId===d&&r.stageIndex===phone().stage&&r.status==="synced"))',arg=driver)
  def move(group,stage):
