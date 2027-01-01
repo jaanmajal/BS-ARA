@@ -10,6 +10,13 @@ on:
       - mobile/race-operations.js
       - firebase_rules_v28.json
       - firebase_rules_v28_copy_paste.txt
+      - firebase_rules_v29.json
+      - firebase_rules_v29_copy_paste.txt
+      - firebase.json
+      - tests/ownership-model.cjs
+      - tests/check-rules-v29.cjs
+      - tests/reservation-emulator.cjs
+      - tests/firebase-rules-emulator.cjs
       - tests/operations.cjs
       - tests/plan-b2-autonomous.cjs
       - PLAN-B2-AUTONOMOUS.md
@@ -29,13 +36,22 @@ jobs:
           node --check mobile/spark-engine.js
           node --check operations/engine.cjs
           node --check mobile/race-operations.js
+          node --check operations/index.cjs
+          node --check operations/unlock.cjs
       - name: Test Plan A to Plan B is one-way
         run: |
           node tests/operations.cjs
           node tests/plan-b2-autonomous.cjs
           node tests/one-way-mode.cjs
           node tests/one-way-mode-rules.cjs
+          node tests/check-rules-v29.cjs
+      - name: Test Firebase Rules v29 in Realtime Database Emulator
+        run: |
+          npm install --no-save firebase@10.12.5 @firebase/rules-unit-testing firebase-tools
+          npx firebase emulators:exec --only database --project demo-bsara "node tests/reservation-emulator.cjs && node tests/firebase-rules-emulator.cjs"
       - name: Validate Firebase Rules JSON
         run: |
           node -e "JSON.parse(require('fs').readFileSync('firebase_rules_v28.json','utf8'))"
           node -e "JSON.parse(require('fs').readFileSync('firebase_rules_v28_copy_paste.txt','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('firebase_rules_v29.json','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('firebase_rules_v29_copy_paste.txt','utf8'))"
