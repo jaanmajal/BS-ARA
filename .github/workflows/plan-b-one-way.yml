@@ -19,7 +19,6 @@ on:
       - firebase_rules_v29.json
       - firebase_rules_v29_copy_paste.txt
       - firebase.json
-      - tests/ownership-model.cjs
       - tests/check-rules-v29.cjs
       - tests/reservation-emulator.cjs
       - tests/firebase-rules-emulator.cjs
