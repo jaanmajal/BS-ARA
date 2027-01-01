@@ -11,6 +11,7 @@ on:
     paths:
       - index.html
       - marshal.html
+      - marshal-sw.js
       - mobile/race-operations.js
       - mobile/spark-engine.js
       - mobile/spark-db.js
@@ -25,6 +26,9 @@ on:
       - tests/firebase-rules-emulator.cjs
       - tests/firebase-rules-v30-emulator.cjs
       - tests/reservation-emulator.cjs
+      - tests/plan-b-starlink-browser.py
+      - tests/plan-b-starlink-fixture.cjs
+      - tests/operations-bridge.cjs
       - tests/ownership-model.cjs
       - tests/plan-b-starlink-fixture.cjs
       - tests/plan-b-starlink-browser.py
@@ -101,3 +105,15 @@ jobs:
         env:
           NODE_PATH: ${{ github.workspace }}/operations/node_modules
         run: operations/node_modules/.bin/firebase emulators:exec --only database --project demo-bsara-plan-c "node tests/reservation-emulator.cjs"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright Chromium
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Test Plan B Starlink workflow in browser
+        env:
+          NODE_PATH: ${{ github.workspace }}/operations/node_modules
+        run: operations/node_modules/.bin/firebase emulators:exec --only database --project demo-bsara-plan-b "python tests/plan-b-starlink-browser.py"
