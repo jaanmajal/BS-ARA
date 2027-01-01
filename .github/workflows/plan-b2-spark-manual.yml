@@ -1,9 +1,9 @@
-name: BS-ARA Plan B2 Spark manual release
+name: BS-ARA Plan B shared Plan A workflow
 
 on:
   push:
     branches:
-      - feature/plan-b2-spark-manual
+      - feature/plan-b2-shared-plan-a-flow
   pull_request:
     branches:
       - main
@@ -15,12 +15,13 @@ on:
       - mobile/spark-db.js
       - mobile/marshal-replay.js
       - mobile/marshal-reservations.js
-      - firebase_rules_v29.json
-      - firebase_rules_v29_copy_paste.txt
-      - tests/check-rules-v29.cjs
+      - firebase_rules_v30.json
+      - firebase_rules_v30_copy_paste.txt
+      - tests/check-rules-v30.cjs
       - tests/firebase-rules-emulator.cjs
       - tests/reservation-emulator.cjs
       - tests/ownership-model.cjs
+      - tests/plan-b2-shared-flow.cjs
       - SPARK-ONLY-PLAN-B2-MANUAL-SCOPE.md
       - .github/workflows/plan-b2-spark-manual.yml
   workflow_dispatch:
@@ -46,14 +47,17 @@ jobs:
           node --check mobile/marshal-replay.js
           node --check mobile/marshal-reservations.js
           node --check mobile/marshal-reservations.js
-          node --check tests/check-rules-v29.cjs
+          node --check tests/check-rules-v30.cjs
           node --check tests/firebase-rules-emulator.cjs
           node --check tests/reservation-emulator.cjs
           node --check tests/ownership-model.cjs
+          node --check tests/check-rules-v30.cjs
+          node --check tests/plan-b2-shared-flow.cjs
       - name: Validate candidate Rules and copy-paste parity
         run: |
-          node tests/check-rules-v29.cjs
-          node -e "const fs=require('fs'); const a=JSON.parse(fs.readFileSync('firebase_rules_v29.json','utf8')); const b=JSON.parse(fs.readFileSync('firebase_rules_v29_copy_paste.txt','utf8')); if(JSON.stringify(a)!==JSON.stringify(b)) throw new Error('Rules v29 files differ');"
+          node tests/check-rules-v30.cjs
+          node tests/plan-b2-shared-flow.cjs
+          node -e "const fs=require('fs'); const a=JSON.parse(fs.readFileSync('firebase_rules_v30.json','utf8')); const b=JSON.parse(fs.readFileSync('firebase_rules_v30_copy_paste.txt','utf8')); if(JSON.stringify(a)!==JSON.stringify(b)) throw new Error('Rules v29 files differ');"
       - name: Run Plan C and existing scoring regression suites
         run: |
           node v30/test.cjs
@@ -68,7 +72,7 @@ jobs:
           node tests/emergency484.cjs
       - name: Install Firebase emulator test tools
         run: npm install --prefix operations --no-save firebase-tools @firebase/rules-unit-testing firebase
-      - name: Test candidate v29 Rules in the Realtime Database emulator
+      - name: Test candidate v30 Rules in the Realtime Database emulator
         env:
           NODE_PATH: ${{ github.workspace }}/operations/node_modules
         run: operations/node_modules/.bin/firebase emulators:exec --only database --project demo-bsara-plan-c "node tests/firebase-rules-emulator.cjs"
