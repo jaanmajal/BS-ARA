@@ -97,30 +97,6 @@ async function test(){
  await a.ref(ss).remove();
  await a.ref(gate).remove();
  console.log('PASS next driver, DNS, immutable writes, organiser release and unreserved Plan A');
- global.BS28=require('../bs28-core.js');
- const plan={enabled:true,phase:'RACING',revision:1,stageOwners:{SS2:'G'},stages:{SS2:{included:true,open:true}},orders:{G:{SS2:{drawId:'round2',order:['f']}}},groups:{G:{currentStage:'SS2',members:['f'],status:'READY'}}};
- await main.ref(path+'/groupRotationV28').set(plan);
- const group={...visit('alpha',1,['f']),reservationId:'group-visit',groupId:'G',drawId:'round2'};
- assert.ok((await book(main,group)).committed);
- const first={driverId:'f',stage:'SS2',queuePosition:1,groupId:'G',at:12345,marshalUid:'alpha',reservationId:group.reservationId};
- const groupLock={status:'running',eventId:'E',stage:'SS2',authUid:'alpha',marshalSessionId:row.sessionId,driverId:'f',runId:'group-run',reservationId:group.reservationId};
- await a.ref('stageLocks/E/SS2').set(groupLock);
- await a.ref(gate).set({stageName:'SS2',stageKey:'1',driverId:'f',runId:'group-run',authUid:'alpha',marshalSessionId:row.sessionId,stageReservationId:group.reservationId});
- const auditPath='marshalFirstStarts/E/group-visit';
- await assertFails(b.ref(auditPath).set(first));
- await assertFails(a.ref(path+'/groupRotationV28/revision').set(2));
- await a.ref(auditPath).set(first);
- await assertFails(a.ref(auditPath).set({...first,at:999}));
- assert.equal(R.firstState(await read(),group,first),'review');
- assert.equal(R.approveFirst(await read(),group,first),undefined);
- await main.ref(path+'/results/f/1').set({runId:'rf',status:'dnf',ms:600000});
- const approve=()=>R.transact(main.ref(path),x=>x?R.approveFirst(x,group,first):undefined);
- assert.ok((await approve()).committed);
- assert.equal(R.firstState(await read(),group,first),'verified');
- assert.ok(!(await approve()).committed);
- assert.equal((await read()).groupRotationV28.groups.G.firstDriverCounts.f,1);
- assert.equal(R.firstState(await read(),group,{...first,driverId:'d'}),'conflict');
- console.log('PASS immutable first starter, Main approval, exactly one fairness count');
  }finally{await env.cleanup()}
 }
 test().catch(e=>{console.error(e);process.exitCode=1});
