@@ -84,16 +84,24 @@ async function main() {
       await set(ref(db, 'events/GROUP-BLOCK-TEST'), { groupRotationV28: { enabled: true, phase: 'RACING' } });
       await set(ref(db, 'raceModes/GROUP-BLOCK-TEST'), { mode: 'A', version: 0 });
       await set(ref(db, 'events/PLAN-B-GROUP-LOCK-TEST'), {
-        drivers: { D1: { name: 'Test driver' } }, cutoffs: [60000], results: {}, penalties: {}, raceResetId: 'epoch-1',
+        drivers: { D1: { name: 'Test driver 1' }, D2: { name: 'Test driver 2' } }, cutoffs: [60000], results: {}, penalties: {}, raceResetId: 'epoch-1',
         groupRotationV28: {
           enabled: true, phase: 'RACING',
           stages: { SS1: { included: true, open: true } },
           groups: { G: { status: 'RACING', currentStage: 'SS1', visitIndex: 1, members: { D1: true }, completedStages: {} } },
-          stageOwners: { SS1: 'G' }, orders: { G: { SS1: { order: ['D1'] } } }
+          stageOwners: { SS1: 'G' },
+          orders: { G: { SS1: { drawId: 'G:SS1:1', order: ['D1'], drivers: { D1: true } } } },
+          processedRequests: { 'plan-b-request-1': { status: 'accepted', groupId: 'G', stage: 'SS1' } }
         }
       });
       await set(ref(db, 'marshalAccessControl/PLAN-B-GROUP-LOCK-TEST'), { enabled: true, token: 'test-token' });
       await set(ref(db, 'marshalSessions/PLAN-B-GROUP-LOCK-TEST/marshal-1'), { enabled: true, token: 'test-token', marshalSessionId: 'marshal-session-1' });
+      await set(ref(db, 'marshalSessions/PLAN-B-GROUP-LOCK-TEST/marshal-2'), { enabled: true, token: 'test-token', marshalSessionId: 'marshal-session-2' });
+      await set(ref(db, 'rotationRequests/PLAN-B-GROUP-LOCK-TEST/G'), {
+        requestId: 'plan-b-request-1', groupId: 'G', destination: 'SS1', visitIndex: 1,
+        authUid: 'marshal-1', sessionId: 'marshal-session-1', epoch: 'epoch-1',
+        status: 'accepted', requestedAt: 1000, decidedAt: 1100
+      });
       await set(ref(db, 'raceModes/PLAN-B-GROUP-LOCK-TEST'), { mode: 'B', version: 1 });
       await set(ref(db, 'events/PLAN-B-REQUEST-TEST'), {
         drivers: { D1: { name: 'Test driver' } }, raceResetId: 'epoch-1',
@@ -160,7 +168,7 @@ async function main() {
     const groupMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-GROUP',session:'main',mode:'B',version:0},()=>true);
     assert.equal((await groupMode()).state.mode,'B','Plan B must permit the shared Plan A Group Rotation workflow');
     const noDrawMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-NODRAW',session:'main',mode:'B',version:0},()=>true);
-    await assert.rejects(noDrawMode(),/Start Group Rotation or lock at least one manual SS driver draw/);
+    await assert.rejects(noDrawMode(),/Start Group Rotation before switching to Plan B/);
     await assertFails(get(ref(accountantDb,'raceDesk/APP-MODE')));
     await assertFails(set(ref(assignedMarshalDb,'raceDesk/APP-MODE/seq'),2));
     await assertFails(set(ref(organiserDb,'raceDesk/FREEZE-TEST/seq'),1));
@@ -173,6 +181,8 @@ async function main() {
     // Plan B uses the same Plan A stage lock/result flow without a separate reservation.
     const planBGroupLock={status:'running',eventId:'PLAN-B-GROUP-LOCK-TEST',stage:'SS1',authUid:'marshal-1',marshalSessionId:'marshal-session-1',driverId:'D1',runId:'PLAN-B-GROUP-RUN'};
     await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/groupRotationV28'),{enabled:true,phase:'RACING'}),'Marshal cannot write the official Group Rotation plan directly');
+    await assertFails(set(ref(unassignedMarshalDb,'stageLocks/PLAN-B-GROUP-LOCK-TEST/SS1'),{...planBGroupLock,authUid:'marshal-2',marshalSessionId:'marshal-session-2',runId:'UNAUTHORISED-RUN'}),'A different Marshal session cannot claim another Marshal\'s accepted SS request');
+    await assertFails(set(ref(assignedMarshalDb,'stageLocks/PLAN-B-GROUP-LOCK-TEST/SS1'),{...planBGroupLock,driverId:'D2',runId:'OUTSIDE-DRAW'}),'A Marshal cannot claim a driver outside Main\'s official draw');
     await assertSucceeds(set(ref(assignedMarshalDb,'stageLocks/PLAN-B-GROUP-LOCK-TEST/SS1'),planBGroupLock));
     await assertSucceeds(set(ref(assignedMarshalDb,'marshalSessions/PLAN-B-GROUP-LOCK-TEST/marshal-1/activeLock'),{authUid:'marshal-1',driverId:'D1',stageKey:'0',stageName:'SS1',runId:'PLAN-B-GROUP-RUN',marshalSessionId:'marshal-session-1'}));
     await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/penalties/D1/0'),[{name:'Plan B penalty',count:1}]));
