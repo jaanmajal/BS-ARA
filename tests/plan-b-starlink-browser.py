@@ -35,8 +35,9 @@ setup="""window.connectFixture=async(uid,si)=>{
  app=firebase.initializeApp({databaseURL:'http://127.0.0.1:9000?ns=demo-bsara',projectId:'demo-bsara',apiKey:'demo'});
  const db=app.database();window.db=db;
  db.useEmulator('127.0.0.1',9000,{mockUserToken:{sub:uid,user_id:uid,firebase:{sign_in_provider:si<0?'password':'anonymous'}}});
+ const bounded=(promise,label)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+' timed out')),10000))]);
  auth={currentUser:{uid,getIdToken:async()=>uid,isAnonymous:si>=0}};dbRef=db.ref('events/CAMP-77');
- data=normalizeData((await dbRef.get()).val());online=true;connectedToServer=true;
+ data=normalizeData((await bounded(dbRef.get(),'event read')).val());online=true;connectedToServer=true;
  window.snapshot=async(path='events/CAMP-77')=>Promise.race([db.ref(path).get().then(s=>s.val()),new Promise((_,reject)=>setTimeout(()=>reject(new Error('snapshot timed out: '+path)),5000))]);
  db.ref('.info/connected').on('value',s=>{connectedToServer=s.val()===true});
  window.connected=()=>connectedToServer;
@@ -52,7 +53,7 @@ phone=setup+"""
  stage=0;marshalName=uid;localStorage.setItem(marshalNameKey,uid);$('marshalNameInput').value=uid;
  marshalGateRef=db.ref('marshalSessions/CAMP-77/'+uid);
  await marshalGateRef.set({marshalName:uid,token:'training',enabled:true,marshalSessionId});
- await verifyMarshalSessionOnline();
+ if(!await bounded(verifyMarshalSessionOnline(),'Marshal session verification'))throw new Error('Marshal session verification failed');
  bs28StartListeners();render();bs28RenderMarshal();
  window.phone=()=>({stage,driver:selected(),ready:!$('start').disabled,running:!!running,
   pending:!!pendingRun,saving:savingResult,order:bs28Plan()?.orders?.G1?.[bs28Core.ss(stage)]?.order||[],
