@@ -74,6 +74,8 @@ async function main() {
       await seedEvent('HANDOVER-TEST', false);
       await seedEvent('FREEZE-TEST', false);
       await seedEvent('UNLOCK-TEST', false);
+      await set(ref(db, 'events/GROUP-BLOCK-TEST'), { groupRotationV28: { enabled: true } });
+      await set(ref(db, 'raceModes/GROUP-BLOCK-TEST'), { mode: 'A', version: 0 });
       await set(ref(db, 'events/FREEZE-TEST/planCFreeze484'), { takeoverId: 'example' });
       await set(ref(db, 'controlSessions/HANDOVER-TEST'), { activeSessionId: 'old-device', runActive: false });
       await set(ref(db, 'raceModes/PLAN-A-TEST'), { mode: 'A', version: 0 });
@@ -122,6 +124,9 @@ async function main() {
     await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-A-TEST/penalties/D1/0'),[{name:'Penalty',count:1}]));
     await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-A-TEST/penalties/D1/0'),[{name:'Penalty',count:2}]));
     await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-A-TEST/dnfRosterCount'),1));
+
+    // Rules also block B for events whose group-rotation workflow is unsupported.
+    await assertFails(set(ref(organiserDb,'raceModes/GROUP-BLOCK-TEST'),{mode:'B',version:1}));
 
     // Plan A -> Plan B is permitted for the organiser.
     await assertSucceeds(set(ref(organiserDb, 'raceModes/PLAN-B-TEST'), { mode: 'B', version: 1 }));
