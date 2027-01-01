@@ -8,7 +8,7 @@ assert.equal(typeof clientApply,'function','Main/Marshal shared client engine lo
 const event='ONEWAY-TEST',session='organiser-session';
 const organiser={uid:'test-organiser',admin:true};
 function fixture(){return {
- events:{[event]:{cutoffs:[60000],drivers:{d1:{name:'Test driver'}},drawLocks:[true],drawOrders:[['d1']]}},
+ events:{[event]:{cutoffs:[60000],drivers:{d1:{name:'Test driver'}},groupRotationV28:{enabled:true,phase:'RACING'}}},
  controlSessions:{[event]:{activeSessionId:session}},
  marshalSessions:{[event]:{}},
  marshalAccessControl:{[event]:{enabled:true,token:'test-token'}},
