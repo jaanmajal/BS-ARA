@@ -7,6 +7,12 @@ on:
     paths:
       - mobile/spark-engine.js
       - operations/engine.cjs
+      - operations/index.cjs
+      - operations/unlock.cjs
+      - operations/stage.sh
+      - marshal.html
+      - FIREBASE-RULES-V29.md
+      - tests/unlock.test.cjs
       - mobile/race-operations.js
       - firebase_rules_v28.json
       - firebase_rules_v28_copy_paste.txt
@@ -45,6 +51,7 @@ jobs:
           node tests/one-way-mode.cjs
           node tests/one-way-mode-rules.cjs
           node tests/check-rules-v29.cjs
+          node tests/unlock.test.cjs
       - name: Test Firebase Rules v29 in Realtime Database Emulator
         run: |
           npm install --no-save firebase@10.12.5 @firebase/rules-unit-testing firebase-tools
