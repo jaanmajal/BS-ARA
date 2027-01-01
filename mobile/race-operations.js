@@ -112,12 +112,16 @@ async function downloadVisit(current=()=>true){
  const rows=await store.listAll(id);
  if(rows.some(x=>x.status==='conflict'||x.status==='pending'&&x.stageIndex!==s))throw Error('Finish syncing or review conflicts first.');
  for(const old of await store.listReservations(id)){
-  const live=(await host.app.database().ref(BSARA_MARSHAL_RESERVATIONS.pathFor(id,old.stageIndex)).get()).val();
+  let live=null;
+  try{live=(await host.app.database().ref(BSARA_MARSHAL_RESERVATIONS.pathFor(id,old.stageIndex)).get()).val();}
+  catch(e){if(e?.code!=='PERMISSION_DENIED')throw e;}
   if(live?.reservationId!==old.reservationId)await store.clearReservation(id,old.stageIndex,old.reservationId,true);
  }
  const a=BSARA_REPLAY.assignment({...host.data,groupRotationV28:host.bs28Plan()},s);
  if(!current()||!modeB()||host.running||host.pendingRun||host.savingResult||String(host.selected())!==d||!a.order.includes(d))throw Error('Selection changed. Select SS again.');
- const visit=await BSARA_MARSHAL_RESERVATIONS.refresh({db:host.app.database(),eventId:id,stageIndex:s,authUid:host.auth.currentUser.uid,sessionId:host.marshalSessionId,driverId:d});
+ let visit=null;
+ try{visit=await BSARA_MARSHAL_RESERVATIONS.refresh({db:host.app.database(),eventId:id,stageIndex:s,authUid:host.auth.currentUser.uid,sessionId:host.marshalSessionId,driverId:d});}
+ catch(e){if(e?.code==='PERMISSION_DENIED')throw Error('Main has not assigned this SS to your current Marshal session. Ask Main to assign it, then retry.');throw e;}
  if(!visit||!current()||!modeB()||id!==host.activeEventId()||s!==Number(host.stage)||!BSARA_MARSHAL_RESERVATIONS.valid(visit,id,s,host.auth.currentUser.uid,host.marshalSessionId,d,{...host.data,groupRotationV28:host.bs28Plan()}))throw Error('Main has not assigned this SS to your current Marshal session. Ask Main to assign it, then retry.');
  await store.saveReservation(visit);
  host.persist();
