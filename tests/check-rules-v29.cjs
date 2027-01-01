@@ -7,6 +7,8 @@ const copy=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'../fi
 assert.deepEqual(copy,v29,'Copy/paste Rules must exactly match canonical v29');
 assert.ok(!JSON.stringify(v29).includes('8d969eef'),'Public stage-reset PIN hashes must not appear in Rules v29');
 assert.equal(v29.stageResetAuthorizations.$eventId.$stage['.write'],'false','Client PIN proof writes are disabled');
+assert.equal(v29.stageUnlockAttempts.$eventId['.read'],'false','PIN attempt counters are server-only');
+assert.equal(v29.stageUnlockAttempts.$eventId['.write'],'false','PIN attempt counters are server-only');
 assert.match(v29.marshalSessions.$eventId.$uid['.write'],/data.child\('enabled'\).val\(\)==true/,'Disabled Marshal sessions cannot self-enable');
 assert.match(v29.stageLocks.$eventId.$stage['.write'],/activeLock/,'Stage locks are bound to the exact active session lock');
 assert.match(v29.stageLocks.$eventId.$stage['.write'],/marshalStageReservations/,'Plan B locks are bound to reservations');
