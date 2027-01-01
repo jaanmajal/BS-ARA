@@ -1375,7 +1375,7 @@ body.marshal-view #raceControlPanel #start:is([data-gate=locked],[data-gate=rese
 body.marshal-view #raceControlPanel #start[data-gate=waiting]{background:#223144!important;color:#bbcadc!important}
 body.marshal-view #raceControlPanel #faultReleaseButton{background:#ffca69;color:#38240a;min-height:46px}
 </style></head><body class="marshal-view">
-<header><div class="brand"><img src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER" class="brand-logo"><div><h1>RC CRAWLER</h1><small>MARSHAL v23.0 · POINT &amp; TIME ATTACK SYSTEM · TEC-ARTS CRAWLER</small></div></div><span class="pill" id="status">Local mode</span></header>
+<header><div class="brand"><img src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER" class="brand-logo"><div><h1>RC CRAWLER</h1><small>MARSHAL v23.1 · POINT &amp; TIME ATTACK SYSTEM · TEC-ARTS CRAWLER</small></div></div><span class="pill" id="status">Local mode</span></header>
 <div id="marshalScoringFormatBanner" class="sync-health" role="status" style="margin:8px 0 12px">FORMAT: NOT SELECTED</div>
 <div id="syncHealth" class="sync-health offline" role="status" aria-live="polite">OFFLINE</div>
 <section class="card firebase-offline" id="raceControlPanel">
@@ -4577,7 +4577,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  who.type='button';who.onclick=()=>tab('Event');who.title='Marshal details';
  const badge=el('img','mBadge');badge.alt='';badge.src='logo.png';
  badge.onerror=()=>{badge.onerror=()=>badge.hidden=true;badge.src='mobile/marshal192.png'};
- logo.append(el('small','','RC CRAWLER · MARSHAL v23.0'));
+ logo.append(el('small','','RC CRAWLER · MARSHAL v23.1'));
  head.append(badge,logo,who);dock.before(head);
  function measureDock(){
   body.style.setProperty('--dockHeight',dock.getBoundingClientRect().height+'px');
@@ -4607,7 +4607,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  outcomes.before(options);options.append(el('summary','','Driver options'),outcomes);
  $('saveResult').parentElement.after(recover);
  const mode=()=>{const name=body.dataset.plan?.split(' · ')[0]||'BS-ARA';
-  const label=name+' · MARSHAL v23.0';if(logo.lastChild.textContent!==label)logo.lastChild.textContent=label};
+  const label=name+' · MARSHAL v23.1';if(logo.lastChild.textContent!==label)logo.lastChild.textContent=label};
  mode();new MutationObserver(mode).observe(body,{attributes:true,attributeFilter:['data-plan']});
  link.after($('refreshMarshal'));
  const mini=$('araMini'),quick=el('button','mQuick','STOP');quick.type='button';
