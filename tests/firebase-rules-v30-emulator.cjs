@@ -262,6 +262,14 @@ async function main() {
     await assertSucceeds(set(ref(assignedMarshalDb,'rotationRequests/'+collisionEvent+'/G1'),requestA));
     await assertSucceeds(set(ref(unassignedMarshalDb,'rotationRequests/'+collisionEvent+'/G2'),requestB));
     const collisionRef=ref(organiserDb,'events/'+collisionEvent);
+    const collisionSnapshot=(await get(collisionRef)).val();
+    const previewGroup=collisionSnapshot.groupRotationV28.groups.G1;
+    const previewDraw=BS28.nextStartingOrder(collisionSnapshot.groupRotationV28,'G1',collisionSnapshot,null);
+    const preview=BS28.reserveForRequest(collisionSnapshot.groupRotationV28,{
+      requestId:'collision-preview',groupId:'G1',destination:'SS1',visitIndex:previewGroup.visitIndex
+    },previewDraw.order,{},Date.now());
+    assert.ok(preview,'Shared Plan A rotation engine should produce a reservation for the available SS1');
+    assert.equal(preview.stageOwners.SS1,'G1');
     const reserveForMain=(groupId,requestId)=>runTransaction(collisionRef,current=>{
       const plan=current?.groupRotationV28,group=plan?.groups?.[groupId];
       if(!plan||!group)return;
