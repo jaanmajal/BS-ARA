@@ -45,6 +45,7 @@ jobs:
           node --check mobile/spark-db.js
           node --check mobile/marshal-replay.js
           node --check mobile/marshal-reservations.js
+          node --check mobile/marshal-reservations.js
           node --check tests/check-rules-v29.cjs
           node --check tests/firebase-rules-emulator.cjs
           node --check tests/reservation-emulator.cjs
