@@ -4,6 +4,10 @@
 
 Plan B is a connectivity profile, not a separate race-management engine. It uses the existing Plan A Group Rotation, stage selection, driver-order generation, timer, scoring, and result model. The difference is the network path: Main Control is online through Starlink; Marshal phones connect through Main Wi-Fi or their own 4G/5G connection.
 
+## Safe mode switch
+
+Enable Plan B while Group Rotation is active and before any SS is assigned. If a group already owns an SS, finish or reset that assignment before switching; this avoids carrying a Plan A assignment into a session-bound Plan B request.
+
 ## Normal online flow
 
 1. Marshal selects a READY group and an OPEN/AVAILABLE SS.
