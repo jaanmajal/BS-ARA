@@ -38,7 +38,7 @@ assert.equal(v29.stageUnlockAttempts.$eventId['.write'],'false','PIN attempt cou
 assert.match(v29.marshalSessions.$eventId.$uid['.write'],/data.child\('enabled'\).val\(\)==true/,'Disabled Marshal sessions cannot self-enable');
 assert.match(v29.stageLocks.$eventId.$stage['.write'],/activeLock/,'Stage locks are bound to the exact active session lock');
 assert.match(v29.stageLocks.$eventId.$stage['.write'],/marshalStageReservations/,'Plan B locks are bound to reservations');
-assert.match(v29.stageLocks.$eventId.$stage['.write'],/mode').val\(\)=='B'/,'Plan B allows the same unreserved stage-lock workflow as Plan A');
+assert.ok(v29.stageLocks.$eventId.$stage['.write'].includes("root.child('raceModes').child($eventId).child('mode').val()=='B'"),'Plan B allows the same unreserved stage-lock workflow as Plan A');
 assert.match(v29.rotationRequests.$eventId.$groupId['.write'],/sessionId/,'Group Rotation requests are bound to the active Marshal session');
 assert.match(v29.rotationRequests.$eventId.$groupId['.write'],/raceResetId/,'Group Rotation requests are bound to the current race epoch');
 assert.match(v29.stageLocks.$eventId.$stage['.write'],/planCFreeze484/,'Plan C freeze blocks stage-lock child writes');
