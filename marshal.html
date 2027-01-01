@@ -1623,7 +1623,7 @@ function showStageLockConflictModal(stageName,lock,driverId,driver){
     const code=String(e?.code||e?.name||'ERROR').toUpperCase();
     const detail=String(e?.message||e||'unknown error');
     if(/PERMISSION_DENIED|PERMISSION DENIED/.test(code+' '+detail)){
-      return step+' — PERMISSION_DENIED. The marshal Firebase account is not authorized for this operation. Confirm Firebase Realtime Database Rules v7 is published (not Firestore Rules), and Main Control has the marshal link OPEN.';
+      return step+' — PERMISSION_DENIED. The marshal Firebase account is not authorized for this operation. Confirm the raceOperations Cloud Function is deployed, its unlock PIN secret is configured, and Marshal access remains OPEN.';
     }
     return step+' — '+code+': '+detail;
   };
@@ -1637,16 +1637,7 @@ function showStageLockConflictModal(stageName,lock,driverId,driver){
     if(!online||!connectedToServer||!app||navigator.onLine===false){
       feedback.textContent='OFFLINE: Connect to Firebase first. No lock was changed.';return;
     }
-    let digest;
-    try{
-      const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(entered));
-      digest=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
-    }catch(e){feedback.textContent='PIN check unavailable. Open the HTTPS marshal link in Safari or Chrome.';return;}
-    if(digest!=='8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92'){
-      feedback.textContent='INCORRECT PIN. Stage remains locked.';pin.focus();return;
-    }
     busy=true;unlock.disabled=true;retry.disabled=true;close.disabled=true;closeX.disabled=true;
-    let proofRef=null,proofWritten=false;
     const eventId=activeEventId();
     const show=(step,extra='')=>{feedback.textContent=step+(extra?' — '+extra:'');};
     try{
@@ -1695,67 +1686,14 @@ function showStageLockConflictModal(stageName,lock,driverId,driver){
       if(runIsActive&&!resultConfirmed&&!confirm('FINAL CHECK: No vehicle is running '+stageName+'. Release this lock even though the result may be unsaved?')){
         show('Cancelled. Lock unchanged.');return;
       }
-      // Rules v7 require a short-lived PIN proof. We must not attempt the
-      // privileged reset directly with an anonymous Firebase session.
-      show('3/5 Authorizing admin PIN with Firebase');
-      proofRef=app.database().ref('stageResetAuthorizations/'+eventId+'/'+stageName);
-      const runId=exactLock.runId===null||exactLock.runId===undefined?'__LEGACY__':exactLock.runId;
-      const proof={authUid:String(auth?.currentUser?.uid||''),runId,pinHash:digest,issuedAt:firebase.database.ServerValue.TIMESTAMP};
-      if(!proof.authUid)throw Error('FIREBASE SIGN-IN MISSING: Reconnect the marshal session.');
-      try{await proofRef.set(proof);proofWritten=true;}
-      catch(e){throw Error(describeError('PIN AUTHORIZATION WRITE',e))}
-      // Verify that the PIN proof was actually stored on the server and matches
-      // our current anonymous session before trying the protected deletion.
-      let storedProof;
-      try{storedProof=(await proofRef.once('value')).val()}
-      catch(e){throw Error(describeError('PIN AUTHORIZATION READ',e))}
-      if(!storedProof||storedProof.authUid!==proof.authUid||storedProof.pinHash!==digest||String(storedProof.runId)!==String(runId)){
-        throw Error('PIN PROOF NOT CONFIRMED. The lock was NOT reset. Retry after checking Firebase synchronization.');
-      }
-      show('4/5 Checking that this is still the approved run');
-      let currentLock;
-      try{currentLock=(await lockRef.once('value')).val()}
-      catch(e){throw Error(describeError('LATEST STAGE LOCK READ',e))}
-      if(currentLock){
-        // A runId is unique per attempt. The Firebase Rules v7 delete permission
-        // ALSO checks proof.runId against the CURRENT server data.runId, so a new
-        // run cannot be deleted even if it starts after this final read.
-        const approvedRunId=exactLock.runId==null?'':String(exactLock.runId);
-        const currentRunId=currentLock.runId==null?'':String(currentLock.runId);
-        if(approvedRunId && currentRunId!==approvedRunId){
-          throw Error('STAGE WAS TAKEN OVER BEFORE UNLOCK: Another run now owns '+stageName+'. Nothing was deleted. Close this popup and retry.');
-        }
-        if(!approvedRunId && stableStringify(currentLock)!==stableStringify(exactLock)){
-          throw Error('LEGACY STAGE LOCK CHANGED: The existing lock has no run ID and its contents changed. Nothing was deleted. Inspect the current driver and try again.');
-        }
-        if(approvedRunId){
-          // IMPORTANT: Do not use transaction(current => current === null ?
-          // undefined : ...) here. The Realtime Database SDK can first invoke
-          // a transaction with an empty LOCAL cache, aborting it even though a
-          // matching lock exists on the server. Rules v7 provides an atomic,
-          // run-ID-bound delete guard, so remove() is both safer and reliable.
-          show('4/5 Force unlocking the approved run in Firebase');
-          try{await lockRef.remove()}
-          catch(e){throw Error(describeError('SERVER-PROTECTED STAGE LOCK REMOVE',e))}
-        }else{
-          // Older locks without a run ID have no unique server-side identity.
-          // Preserve Main Control's exact-lock transaction safety for these.
-          // On a missing initial local cache, return null (not undefined) so
-          // Firebase can do a server compare-and-set / retry with server data.
-          show('4/5 Resetting legacy lock with an exact-match transaction');
-          let tx;
-          try{
-            tx=await lockRef.transaction(current=>{
-              if(current===null)return null;
-              if(stableStringify(current)!==stableStringify(exactLock))return;
-              return null;
-            },undefined,false);
-          }catch(e){throw Error(describeError('LEGACY STAGE LOCK RESET',e))}
-          if(!tx.committed){
-            throw Error('LEGACY STAGE LOCK CHANGED during the reset. No different run was deleted. Use Main Control to clear a lock that keeps changing.');
-          }
-        }
-      }
+      show('3/5 Authorising the organiser PIN with the trusted Firebase service');
+      let unlockResult;
+      try{
+        unlockResult=await window.BSARA_OPERATIONS_REQUEST(app,{
+          action:'unlockStage',event:eventId,stage:stageName,pin:entered,expectedLock:exactLock
+        });
+      }catch(e){throw Error(describeError('TRUSTED STAGE UNLOCK',e))}
+      if(!unlockResult?.unlocked)throw Error('The trusted service did not confirm the unlock.');
       show('5/5 Confirming stage is unlocked');
       let remaining;
       try{remaining=(await lockRef.once('value')).val()}
@@ -1778,10 +1716,6 @@ function showStageLockConflictModal(stageName,lock,driverId,driver){
       show('UNLOCK FAILED',message);
       setMsg('Stage '+stageName+' unlock failed: '+message,true);
     }finally{
-      if(proofWritten&&proofRef){
-        try{await proofRef.remove()}
-        catch(e){console.warn('Could not remove expiring stage reset proof:',e?.code||e?.message||e)}
-      }
       busy=false;unlock.disabled=false;retry.disabled=false;close.disabled=false;closeX.disabled=false;
     }
   };
