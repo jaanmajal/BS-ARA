@@ -12,6 +12,7 @@ assert.equal(v29.stageUnlockAttempts.$eventId['.write'],'false','PIN attempt cou
 assert.match(v29.marshalSessions.$eventId.$uid['.write'],/data.child\('enabled'\).val\(\)==true/,'Disabled Marshal sessions cannot self-enable');
 assert.match(v29.stageLocks.$eventId.$stage['.write'],/activeLock/,'Stage locks are bound to the exact active session lock');
 assert.match(v29.stageLocks.$eventId.$stage['.write'],/marshalStageReservations/,'Plan B locks are bound to reservations');
+assert.match(v29.stageLocks.$eventId.$stage['.write'],/raceModes/,'Unreserved locks are Plan A-only');
 assert.match(v29.stageLocks.$eventId.$stage['.write'],/planCFreeze484/,'Plan C freeze blocks stage-lock child writes');
 assert.match(v29.marshalStageReservations.$eventId['.write'],/planCFreeze484/,'Plan C freeze blocks reservation writes');
 assert.match(v29.events.$eventId.results.$driverId.$stage['.write'],/!data.exists\(\)/,'Marshal result writes are one-time');
