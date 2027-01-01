@@ -14,8 +14,9 @@ Plan B is a connectivity profile, not a separate race-management engine. It uses
 
 ## Result synchronisation
 
-- An already assigned SS can continue on a Marshal phone during a temporary internet outage.
-- The existing Plan A local result queue is retained. On reconnection, pending penalties/results are replayed and verified automatically.
+- If connectivity drops during an active run, the Marshal can stop and save that result to the existing local outbox.
+- A new run requires a live Firebase connection and the normal Plan A stage-lock/session check. After reconnecting, pending results replay automatically; the Marshal can then continue.
+- The existing Plan A local result queue is retained. Pending penalties/results are replayed and verified automatically on reconnection.
 - Main only completes/releases a group stage after the official results are present in Firebase and the stage lock/recovery checks pass.
 - A Marshal cannot select a new SS while disconnected because the next assignment must be checked against the shared event state.
 
