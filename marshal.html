@@ -4062,7 +4062,7 @@ async function bs28RecordFirstStart(id,si){
  const eid=activeEventId(),st=bs28Core.ss(si),driverId=String(id),now=Date.now();
  const owned=localStageLock?{...localStageLock}:null;
  const path='events/'+eid+'/groupRotationV28';
- if(window.RaceOps?.modeB()&&!window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&
+ if(typeof window!=='undefined'&&window.RaceOps?.modeB()&&!window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&
     (!online||!connectedToServer||navigator.onLine===false)){
   bs28FirstStartError='Reconnect to Firebase to confirm the official first starter. The timer remains stopped.';
   setMsg(bs28FirstStartError,true);return false;
