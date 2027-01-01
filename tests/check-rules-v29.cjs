@@ -16,6 +16,8 @@ assert.match(v29.stageLocks.$eventId.$stage['.write'],/planCFreeze484/,'Plan C f
 assert.match(v29.marshalStageReservations.$eventId['.write'],/planCFreeze484/,'Plan C freeze blocks reservation writes');
 assert.match(v29.events.$eventId.results.$driverId.$stage['.write'],/!data.exists\(\)/,'Marshal result writes are one-time');
 assert.match(v29.events.$eventId.results.$driverId.$stage['.write'],/activeLock/,'Marshal result writes are bound to active run');
+assert.match(v29.events.$eventId.results.$driverId.$stage['.validate'],/cutoffs/,'Marshal result times are bounded by event cutoffs');
+assert.match(v29.events.$eventId.results.$driverId.$stage['.validate'],/marshalName/,'Marshal result identity is validated');
 assert.match(v29.raceModes.$eventId['.write'],/data.child\('mode'\).val\(\) != 'B'/,'Plan B remains one-way');
 assert.match(v29.events.$eventId['.write'],/planCFreeze484/,'Plan C freeze remains in place');
 assert.match(v29.events.$eventId.planCPrimary47['.validate'],/eventId/,'Plan C primary marker retains event binding');
