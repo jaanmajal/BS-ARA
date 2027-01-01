@@ -12,6 +12,7 @@ assert.equal(v29.events.$eventId.dnfRosterCount['.write'],v28.events.$eventId.dn
 assert.ok(v29.events.$eventId.results.$driverId.$stage['.write'].startsWith(v28.events.$eventId.results.$driverId.$stage['.write']),'Plan A result authorization baseline must be retained');
 assert.ok(v29.events.$eventId.penalties.$driverId.$stage['.write'].startsWith(v28.events.$eventId.penalties.$driverId.$stage['.write']),'Plan A penalty authorization baseline must be retained');
 assert.match(v29.events.$eventId.results.$driverId.$stage['.write'],/raceModes/,'Plan B result writes must be mode-gated');
+assert.match(v29.raceModes.$eventId['.write'],/groupRotationV28/,'Group Rotation events must be blocked from the limited Spark Plan B mode');
 assert.match(v29.events.$eventId.penalties.$driverId.$stage['.write'],/raceModes/,'Plan B penalty writes must be mode-gated');
 assert.match(v29.marshalStageReservations.$eventId.$stage['.read'],/data.child\('authUid'\).val\(\) == auth.uid/,'Only the assigned Marshal can read their reservation');
 assert.equal(v29.stageUnlockAttempts.$eventId['.read'],'false','PIN attempt counters are server-only');
