@@ -1,8 +1,8 @@
 'use strict';
 const CACHE_PREFIX='bsara-marshal-shell-';
-const CACHE_NAME=CACHE_PREFIX+'v23.1';
+const CACHE_NAME=CACHE_PREFIX+'v23.1-pin-9667a17';
 const CORE_FILES=[
- './mobile/plan-b-handover.js',
+ './mobile/plan-b-handover.js','./mobile/ss-reset.js','./mobile/plan-b-pin.js',
  './mobile/plan-c-switch.js','./mobile/plan-c-qr.js',
  './mobile/spark-engine.js','./mobile/spark-db.js',
  './mobile/race-operations.js','./mobile/race-operations.css',
