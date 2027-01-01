@@ -15,6 +15,11 @@ on:
       - mobile/spark-db.js
       - mobile/marshal-replay.js
       - mobile/marshal-reservations.js
+      - firebase.json
+      - marshal-sw.js
+      - tests/one-way-mode.cjs
+      - tests/one-way-mode-rules.cjs
+      - tests/emergency484.cjs
       - firebase_rules_v30.json
       - firebase_rules_v30_copy_paste.txt
       - tests/check-rules-v30.cjs
@@ -46,18 +51,15 @@ jobs:
           node --check mobile/spark-db.js
           node --check mobile/marshal-replay.js
           node --check mobile/marshal-reservations.js
-          node --check mobile/marshal-reservations.js
-          node --check tests/check-rules-v30.cjs
           node --check tests/firebase-rules-emulator.cjs
           node --check tests/reservation-emulator.cjs
           node --check tests/ownership-model.cjs
-          node --check tests/check-rules-v30.cjs
           node --check tests/plan-b2-shared-flow.cjs
       - name: Validate candidate Rules and copy-paste parity
         run: |
           node tests/check-rules-v30.cjs
           node tests/plan-b2-shared-flow.cjs
-          node -e "const fs=require('fs'); const a=JSON.parse(fs.readFileSync('firebase_rules_v30.json','utf8')); const b=JSON.parse(fs.readFileSync('firebase_rules_v30_copy_paste.txt','utf8')); if(JSON.stringify(a)!==JSON.stringify(b)) throw new Error('Rules v29 files differ');"
+          node -e "const fs=require('fs'); const a=JSON.parse(fs.readFileSync('firebase_rules_v30.json','utf8')); const b=JSON.parse(fs.readFileSync('firebase_rules_v30_copy_paste.txt','utf8')); if(JSON.stringify(a)!==JSON.stringify(b)) throw new Error('Rules v30 files differ');"
       - name: Run Plan C and existing scoring regression suites
         run: |
           node v30/test.cjs
