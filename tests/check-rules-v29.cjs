@@ -7,6 +7,8 @@ const copy=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'../fi
 const firebaseConfig=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'../firebase.json'),'utf8'));
 assert.equal(firebaseConfig.database.rules,'firebase_rules_v28.json','Production Firebase configuration must remain on v28 until explicit approval');
 assert.ok(!firebaseConfig.functions,'Spark-only release must not configure Firebase Functions');
+const runtime= ['index.html','marshal.html','mobile/race-operations.js','mobile/spark-engine.js'].map(p=>fs.readFileSync(require('node:path').join(__dirname,'..',p),'utf8')).join('\\n');
+assert.doesNotMatch(runtime,/cloudfunctions\\.net|httpsCallable|firebase-functions/,'Plan B runtime must not call Firebase Functions or paid server endpoints');
 assert.deepEqual(copy,v29,'Copy/paste Rules must exactly match canonical v29');
 assert.equal(v29.stageResetAuthorizations.$eventId.$stage['.write'],v28.stageResetAuthorizations.$eventId.$stage['.write'],'Existing stage-unlock proof flow must remain unchanged');
 assert.equal(v29.stageResetAuthorizations.$eventId.$stage['.read'],v28.stageResetAuthorizations.$eventId.$stage['.read'],'Existing stage-unlock proof read scope must remain unchanged');
