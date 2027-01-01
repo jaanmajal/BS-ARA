@@ -152,11 +152,11 @@ async function rotate(gid,dest){
        epoch=String(host.data?.raceResetId||''),now=Date.now(),requestId=crypto.randomUUID();
  if(!modeB()||!loaded||!uid||!session||!host.online||!host.connectedToServer||!navigator.onLine)
   throw Error('Reconnect this Marshal to Firebase before requesting the next SS.');
+ if(host.running||host.pendingRun||host.savingResult||host.bs28Submitting)
+  throw Error('Finish and save the current run before selecting the next SS.');
  if(!confirm('Move '+gid+' to '+dest+'? Main Control will generate and publish the official driver order.'))return;
  host.bs28Submitting=true;
  try{
- if(host.running||host.pendingRun||host.savingResult||host.bs28Submitting)
-  throw Error('Finish and save the current run before selecting the next SS.');
  if(!await host.verifyMarshalSessionOnline())throw Error('Marshal session is no longer authorised.');
  const db=host.app?.database();if(!db)throw Error('Firebase is not ready.');
  const [eventSnap,locksSnap,sessionSnap,accessSnap]=await Promise.all([
