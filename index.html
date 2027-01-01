@@ -999,7 +999,7 @@ async function flushOne(owner,bound){try{if(!await checkRaceRestartBeforeSync())
 // Firebase organiser authentication, active-run guards and separate destructive
 // reset/prepare passwords remain unchanged.
 function isUnlocked(){return true}
-const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.RaceOps?.pilot());
+const isPlanBMode=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.RaceOps?.pilot());
 // Plan B uses the same Group Rotation workflow as Plan A.
 // Marshals submit a scoped SS request; Main Control validates it, reserves the
 // stage in the official Group Rotation plan, and generates the driver order.
@@ -4031,10 +4031,10 @@ async function bs28Pulse(){
   if(session.runActive){bs28CoordinatorWarning='Main Control has an unfinished run; finish and SAVE it first';bs28RenderMain();return}
   bs28CoordinatorWarning='';
   const db=app.database(),registry=db.ref('marshalStageReservations/'+eid);
-  const planBPilot=isPlanBTest(eid);
-  const blocked=async ss=>planBPilot&&(await registry.child(ss).get()).exists();
+  const planBMode=isPlanBMode(eid);
+  const blocked=async ss=>planBMode&&(await registry.child(ss).get()).exists();
   const valid=()=>activeEventId()===eid&&controlSessionOwner&&connectedToServer&&online;
-  const change=(ref,update)=>planBPilot?BSARA_MARSHAL_RESERVATIONS.transact(ref,x=>valid()?update(x):undefined):ref.transaction(update,undefined,false);
+  const change=(ref,update)=>planBMode?BSARA_MARSHAL_RESERVATIONS.transact(ref,x=>valid()?update(x):undefined):ref.transaction(update,undefined,false);
   const event=(await dbRef.once('value')).val();if(!event?.groupRotationV28?.enabled)return;
   const locks=(await app.database().ref('stageLocks/'+eid).once('value')).val()||{};
   const inbox=(await app.database().ref('marshalRecoveryInbox/'+eid).once('value')).val()||{};
@@ -4050,12 +4050,12 @@ async function bs28Pulse(){
      if(!cleared)continue; // Live/unknown run: NEVER advance this group.
      delete locks[ss];
     }
-    if(planBPilot){
+    if(planBMode){
       const fresh=(await dbRef.get()).val(),latest=fresh?.groupRotationV28?.groups?.[groupId];
       if(!latest||latest.currentStage!==ss||!bs28Core.allResultsConfirmed(latest,fresh,ss)||await blocked(ss))continue;
     }
     await change(bs28EventRef(),p=>{
-      if(planBPilot&&(p?.orders?.[groupId]?.[ss]?.drawId!==event.groupRotationV28.orders?.[groupId]?.[ss]?.drawId||Number(p?.groups?.[groupId]?.visitIndex||0)!==Number(group.visitIndex||0)))return;
+      if(planBMode&&(p?.orders?.[groupId]?.[ss]?.drawId!==event.groupRotationV28.orders?.[groupId]?.[ss]?.drawId||Number(p?.groups?.[groupId]?.visitIndex||0)!==Number(group.visitIndex||0)))return;
       if(!p?.enabled||p.groups?.[groupId]?.currentStage!==ss||p.stageOwners?.[ss]!==groupId)return;
       const v=JSON.parse(JSON.stringify(p)),g=v.groups[groupId];g.currentStage=null;g.lastStage=ss;g.completedStages=g.completedStages||{};g.completedStages[ss]=true;g.visitIndex=(g.visitIndex||0)+1;delete v.stageOwners[ss];
       if(g.type==='CATCHUP'){g.status='FINISHED';const who=bs28Core.memberIds(g.members)[0];if(v.lateCatchup?.[who]?.[ss])v.lateCatchup[who][ss].status='DONE'}
@@ -4084,8 +4084,8 @@ async function bs28Pulse(){
     // These checks must execute AFTER a valid marshal session, rather
     // than being attached as else-if branches to a failed access check.
     if(!reason&&(!g||g.status!=='CHOOSING'||g.currentStage||Number(g.visitIndex)!==Number(req.visitIndex)))reason='Group not yet released by Main Control';
-    const liveLocks=planBPilot?(await db.ref('stageLocks/'+eid).get()).val()||{}:{};
-    if(!reason&&planBPilot){
+    const liveLocks=planBMode?(await db.ref('stageLocks/'+eid).get()).val()||{}:{};
+    if(!reason&&planBMode){
       const current=(await db.ref('marshalSessions/'+eid+'/'+req.authUid).get()).val();
       if(!req.sessionId||current?.marshalSessionId!==req.sessionId||String(snapshot.raceResetId??'')!==String(req.epoch??''))reason='Session or event changed';
       else if(await blocked(destination)||(await registry.child('_users/'+req.authUid).get()).exists())reason='Reservation still active';
