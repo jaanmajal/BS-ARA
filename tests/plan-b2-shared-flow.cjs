@@ -18,6 +18,17 @@ const planBStageLockWrite=rules.stageLocks.$eventId.$stage['.write'];
 assert.match(planBStageLockWrite,/rotationRequests/);
 assert.match(planBStageLockWrite,/child\('drivers'\)/);
 assert.match(planBStageLockWrite,/child\('authUid'\)\.val\(\)==auth\.uid/);
+const oldResultWrite=oldRules.events.$eventId.results.$driverId.$stage['.write'];
+const newResultWrite=rules.events.$eventId.results.$driverId.$stage['.write'];
+const resultPlanBGuard="&& (!(root.child('raceModes').child($eventId).child('mode').val() == 'B')";
+const resultPlanBGuardAt=oldResultWrite.indexOf(resultPlanBGuard);
+assert.ok(resultPlanBGuardAt>0,'v29 result rule has a distinct Plan B branch');
+assert.equal(newResultWrite.slice(0,resultPlanBGuardAt),oldResultWrite.slice(0,resultPlanBGuardAt),
+ 'Plan A result authorization prefix remains unchanged');
+const oldPenaltyWrite=oldRules.events.$eventId.penalties.$driverId.$stage['.write'];
+const newPenaltyWrite=rules.events.$eventId.penalties.$driverId.$stage['.write'];
+assert.equal(newPenaltyWrite,oldPenaltyWrite.slice(0,newPenaltyWrite.length),
+ 'Plan A penalty authorization prefix remains unchanged');
 assert.match(main,/async function bs28Pulse\(\)\{\s*\/\/ Plan B uses the same Plan A coordinator/);
 assert.doesNotMatch(main,/async function bs28Pulse\(\)\{\s*if\(window\.RaceOps\?\.modeB\(\)\)return;/);
 assert.ok(main.includes("rotationRequests/'+eid"),'Main watches the shared Marshal rotation request path');
