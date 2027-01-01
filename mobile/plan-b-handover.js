@@ -73,7 +73,7 @@ async function approve({db,eid,uid,ticket,controlId,valid}){
  const names=['controlSessions','marshalAccessControl','marshalSessions','raceModes','stageLocks',
   'marshalRecoveryInbox','marshalStageReservations','marshalSyncStatus','rotationRequests','events'];
  const load=async()=>Object.fromEntries(await Promise.all(names.map(async k=>[k==='events'?'event':k,await read(k)])));
- const offset=(await db.ref('.info/serverTimeOffset').get()).val()||0,now=()=>Date.now()+offset;
+ const offset=(await db.ref('.info/serverTimeOffset').once('value')).val()||0,now=()=>Date.now()+offset;
  const guard=()=>check(valid(),'Main session changed or disconnected. Refresh before retrying.');
  guard();
  const {visit,prior}=validate(await load(),uid,ticket,now(),controlId);

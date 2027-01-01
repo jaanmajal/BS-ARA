@@ -110,3 +110,4 @@ assert.equal(rules.events.$eventId['.write'],oldRules.events.$eventId['.write'])
 assert.match(sw,/v23\.1/);
 
 console.log('PASS Plan B shares Plan A rotation, Main approval, stage locks and result sync; Plan C guards unchanged.');
+require('./plan-b-handover.cjs');

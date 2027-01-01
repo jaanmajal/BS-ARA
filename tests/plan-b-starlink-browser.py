@@ -46,7 +46,7 @@ setup="""window.connectFixture=async(uid,si)=>{
 main=setup+"""
  controlSessionOwner=true; // controlSessionId is already set by the mocked MainDevice.id.
  window.pulse=bs28Pulse;
- window.diag=()=>({controlSessionId,controlSessionOwner,bs28PulseBusy,online,connectedToServer});
+ window.diag=()=>({controlSessionId,controlSessionOwner,bs28PulseBusy,online,connectedToServer,canWrite:bs28CanWrite(),pending:hasPendingForEvent(),status:$('handoverStatus').textContent});
  dbRef.on('value',s=>{data=normalizeData(s.val());bs28WatchInbox();bs28RenderMain()});
  bs28WatchInbox();bs28RenderMain();
 }"""
@@ -211,7 +211,8 @@ with sync_playwright() as w:
  assert m.evaluate("snapshot('rotationRequests/CAMP-77/G1').then(x=>x.authUid)")=='marshal-1'
  m.wait_for_function("!document.getElementById('planBTransfers').hidden")
  press(m,'#reviewHandovers')
- until(lambda:m.locator('[data-handover="SS1"]').count()==1,'Main saw replacement phone')
+ m.wait_for_function("!document.getElementById('reviewHandovers').disabled")
+ assert m.locator('[data-handover="SS1"]').count()==1, m.evaluate('diag()')
  press(m,'[data-handover="SS1"]')
  m.wait_for_function("document.getElementById('handoverStatus').textContent.startsWith('Approved')||!document.getElementById('reviewHandovers').disabled")
  report=m.locator('#handoverStatus').inner_text()

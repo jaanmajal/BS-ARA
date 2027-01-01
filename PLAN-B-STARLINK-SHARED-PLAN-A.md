@@ -24,6 +24,18 @@ Enable Plan B while Group Rotation is active and before any SS is assigned. If a
 - Main only completes/releases a group stage after the official results are present in Firebase and the stage lock/recovery checks pass.
 - A Marshal cannot select a new SS while disconnected because the next assignment must be checked against the shared event state.
 
+## Resume an assigned stage on Plan B
+
+Use this when an SS already belongs to a group and a new phone needs to continue the same order. Keep Main and the replacement phone online. Update both apps before attempting a handover. The Marshal header should show v23.1 or later.
+
+1. Confirm the outgoing phone has stopped timing and synced its results. Preserve any pending results before changing phones. Leave the SS assigned.
+2. Open the event link on the replacement phone, save the Marshal name and select the assigned SS in Timer. The original authorised session can resume without another approval.
+3. If the phone needs approval, press **Request SS1 handover** (or the corresponding SS number). Read the six-character code to Main. Requests expire after five minutes.
+4. On Main, open **Race → Marshals → Review Plan B handovers**. Verify the event, group, stage, Marshal name and code. Approve only the matching request. A fresh request is required if the order or owner changes.
+5. Check the next unsaved driver on the replacement phone and press **START** when ready. Approval does not start the clock.
+
+Main preserves the original draw, first starter, group visit and results. Any active run, unresolved recovery ticket for that stage or conflicting sync status blocks approval. If connection drops during approval, reconnect and verify the phone. If it still needs approval, send a fresh request and review it again. Do not reset the race or clear phone storage.
+
 ## Plan C fallback
 
 If internet connectivity is unavailable for the whole operation, stop using Plan B and follow the existing Plan C local-router workflow and controlled Main/R5 handover. Plan C freeze and primary-control guards are preserved.
@@ -34,7 +46,7 @@ If internet connectivity is unavailable for the whole operation, stop using Plan
 - Before a Plan B stage lock is created, Firebase Rules require the accepted request to match the Marshal UID/session, race epoch, group visit, SS owner, and Main-saved driver allowlist.
 - Marshal SS requests are narrow, session-bound writes. Only Main Control writes the official Group Rotation plan.
 - Plan C freeze/primary guards, stage-unlock proof, and Plan A result/penalty rules remain unchanged.
-- Firebase Realtime Database Rules v30 is a candidate only in this branch. It must pass the emulator and regression suites before the owner publishes it.
+- This handover uses the deployed Firebase Realtime Database Rules v30. Only Main can issue an accepted rotation request and its matching receipt. A phone can request approval through its own session without gaining START permission.
 - Firebase Spark only. No Cloud Functions, Cloud Run, Secret Manager, or paid backend is introduced.
 - No production event records are migrated or reset by this change.
 

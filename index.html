@@ -4691,8 +4691,11 @@ installRegistration();
   try{
    if(!valid())throw Error('Connect as active Main Control and finish all saves first.');
    status.textContent='Checking handovers…';
-   const [sessions,requests,offset]=await Promise.all(['marshalSessions/'+eid,'rotationRequests/'+eid,'.info/serverTimeOffset']
-    .map(async path=>(await db.ref(path).get()).val()));
+   const [sessions,requests,offset]=await Promise.all([
+    db.ref('marshalSessions/'+eid).get().then(s=>s.val()),
+    db.ref('rotationRequests/'+eid).get().then(s=>s.val()),
+    db.ref('.info/serverTimeOffset').once('value').then(s=>s.val())
+   ]);
    if(!valid())return;
    for(const [uid,session] of Object.entries(sessions||{})){
     const ticket=session?.planBHandover;
