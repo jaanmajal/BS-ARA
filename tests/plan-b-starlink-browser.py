@@ -8,8 +8,8 @@ sdk=Path(os.environ['NODE_PATH'])/'firebase'
 rules=subprocess.check_output(['node','tests/plan-b-starlink-fixture.cjs'])
 def seed(path,body):
  url='http://127.0.0.1:9000/'+path+'.json?ns=demo-bsara'
- http.urlopen(http.Request(url,method='PUT',data=body,headers={'Authorization':'Bearer owner','Content-Type':'application/json'})).read()
-if json.load(http.urlopen('http://127.0.0.1:9000/.json?ns=demo-bsara')) is not None:
+ http.urlopen(http.Request(url,method='PUT',data=body,headers={'Authorization':'Bearer owner','Content-Type':'application/json'}),timeout=15).read()
+if json.load(http.urlopen('http://127.0.0.1:9000/.json?ns=demo-bsara',timeout=15)) is not None:
  raise RuntimeError('Use a fresh disposable emulator only')
 seed('.settings/rules',rules)
 event=dict(eventName='Starlink test',scoringFormat='modified_bs',raceResetId='demo',
@@ -37,7 +37,7 @@ setup="""window.connectFixture=async(uid,si)=>{
  db.useEmulator('127.0.0.1',9000,{mockUserToken:{sub:uid,user_id:uid,firebase:{sign_in_provider:si<0?'password':'anonymous'}}});
  auth={currentUser:{uid,getIdToken:async()=>uid,isAnonymous:si>=0}};dbRef=db.ref('events/CAMP-77');
  data=normalizeData((await dbRef.get()).val());online=true;connectedToServer=true;
- window.snapshot=async(path='events/CAMP-77')=>(await db.ref(path).get()).val();
+ window.snapshot=async(path='events/CAMP-77')=>Promise.race([db.ref(path).get().then(s=>s.val()),new Promise((_,reject)=>setTimeout(()=>reject(new Error('snapshot timed out: '+path)),5000))]);
  db.ref('.info/connected').on('value',s=>{connectedToServer=s.val()===true});
  window.connected=()=>connectedToServer;
  """
@@ -58,7 +58,7 @@ phone=setup+"""
   pending:!!pendingRun,saving:savingResult,order:bs28Plan()?.orders?.G1?.[bs28Core.ss(stage)]?.order||[],
   group:bs28Plan()?.groups?.G1?.status,currentStage:bs28Plan()?.groups?.G1?.currentStage,live:bs28IsFirebaseLive(),
   visitIndex:bs28Plan()?.groups?.G1?.visitIndex,msg:$('bs28SwitchStatus').textContent});
- window.flush=flushPending;window.store=()=>BSARA_OFFLINE_STORE.listAll('CAMP-77');
+ window.flush=flushPending;window.store=()=>Promise.race([BSARA_OFFLINE_STORE.listAll('CAMP-77'),new Promise((_,reject)=>setTimeout(()=>reject(new Error('offline store timed out')),5000))]);
 }"""
 errors=[]
 def tab(uid,i):
