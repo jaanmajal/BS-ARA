@@ -197,6 +197,36 @@ with sync_playwright() as w:
  order1=move('G1','SS1')
  print('Plan B first official order',order1)
  start(order1[0]);save(order1[0])
+ # Replacement Marshal joins mid-stage. No redraw, no first-starter reset.
+ prior=p
+ before=m.evaluate("snapshot()")
+ p=tab('marshal-2',0)
+ p.wait_for_function("RaceOps.modeB()&&phone().currentStage==='SS1'&&phone().order.length===2")
+ p.eval_on_selector('#stageSelect',"(el)=>{el.value='0';el.dispatchEvent(new Event('change',{bubbles:true}))}")
+ until(lambda:p.evaluate("!document.getElementById('requestHandover').hidden"),'handover available on assigned SS')
+ assert not p.evaluate("phone().ready")
+ press(p,'#requestHandover')
+ until(lambda:m.evaluate("snapshot('marshalSessions/CAMP-77/marshal-2/planBHandover').then(x=>!!x?.id)"),'phone request')
+ assert not p.evaluate("phone().ready")
+ assert m.evaluate("snapshot('rotationRequests/CAMP-77/G1').then(x=>x.authUid)")=='marshal-1'
+ m.wait_for_function("!document.getElementById('planBTransfers').hidden")
+ press(m,'#reviewHandovers')
+ until(lambda:m.locator('[data-handover="SS1"]').count()==1,'Main saw replacement phone')
+ press(m,'[data-handover="SS1"]')
+ m.wait_for_function("document.getElementById('handoverStatus').textContent.startsWith('Approved')||!document.getElementById('reviewHandovers').disabled")
+ report=m.locator('#handoverStatus').inner_text()
+ print('HANDOVER:',report,flush=True)
+ assert report.startswith('Approved'),report
+ until(lambda:p.evaluate("phone().ready"),'replacement is ready')
+ until(lambda:prior.evaluate("!phone().ready&&!phone().sharedVisit"),'old session revoked')
+ after=m.evaluate("snapshot()")
+ assert before['results']==after['results'] and before.get('penalties')==after.get('penalties')
+ assert before['groupRotationV28']['orders']==after['groupRotationV28']['orders']
+ assert before['groupRotationV28']['groups']==after['groupRotationV28']['groups']
+ assert before['groupRotationV28']['stageOwners']==after['groupRotationV28']['stageOwners']
+ assert p.evaluate("phone().driver")==order1[1],'next unsaved driver must be selected'
+ assert p.evaluate("!phone().running"),'handover must not start a timer'
+ print('PASS replacement phone can resume SS1 with the original order, first start and results',flush=True)
  start(order1[1]);link(p,False);save(order1[1],offline=True)
  assert p.evaluate("d=>snapshot('events/CAMP-77/results').then(x=>!x?.[d]?.[0])",order1[1]),'offline result reached Firebase before reconnection'
  link(p,True)
