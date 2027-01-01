@@ -274,23 +274,21 @@ async function main() {
     // not the whole event record. This mirrors the real single-writer path and
     // makes both concurrent requests contend on the same atomic plan.
     const collisionPlanRef=ref(organiserDb,'events/'+collisionEvent+'/groupRotationV28');
-    const transactionTrace=[];
-    const reserveForMain=(groupId,requestId)=>runTransaction(collisionPlanRef,plan=>{
+    const reserveForMain=(groupId,requestId)=>globalThis.BSARA_MARSHAL_RESERVATIONS.transact(collisionPlanRef,plan=>{
       const group=plan?.groups?.[groupId];
-      if(!plan||!group){transactionTrace.push({groupId,reason:'missing-plan-or-group',planType:typeof plan});return;}
+      if(!plan||!group)return;
       const draw=BS28.nextStartingOrder(plan,groupId,collisionSnapshot,null);
-      if(!Array.isArray(draw?.order)||!draw.order.length){transactionTrace.push({groupId,reason:'missing-draw-order',draw});return;}
-      const next=BS28.reserveForRequest(plan,{
+      if(!Array.isArray(draw?.order)||!draw.order.length)return;
+      return BS28.reserveForRequest(plan,{
         requestId,groupId,destination:'SS1',visitIndex:group.visitIndex
-      },draw.order,{},Date.now());
-      transactionTrace.push({groupId,reason:next?'candidate':'not-available',status:group.status,visitIndex:group.visitIndex,owners:plan.stageOwners,draw:draw.order});
-      return next||undefined;
+      },draw.order,{},Date.now())||undefined;
     });
-    // Main is the single writer and processes its inbox sequentially. The
-    // second pending Marshal request must observe the first reservation.
+    // Match Main's listener-backed conditional transaction exactly. Main is
+    // the single writer and processes its inbox sequentially, so the second
+    // pending request must observe the first reservation.
     const first=await reserveForMain('G1','collision-req-a');
     const second=await reserveForMain('G2','collision-req-b');
-    assert.equal(first.committed,true,'Main must reserve the first valid SS1 request; trace='+JSON.stringify(transactionTrace)+'; first='+JSON.stringify({committed:first.committed,value:first.snapshot.val()}));
+    assert.equal(first.committed,true,'Main must reserve the first valid SS1 request');
     assert.equal(second.committed,false,'A second pending request cannot take an already-owned SS1');
     const collisionPlan=(await get(collisionPlanRef)).val();
     const winner=collisionPlan.stageOwners.SS1,loser=winner==='G1'?'G2':'G1';
