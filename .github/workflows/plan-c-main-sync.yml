@@ -63,7 +63,7 @@ jobs:
         run: |
           node -e "const fs=require('fs'); const a=JSON.parse(fs.readFileSync('firebase_rules_v28.json','utf8')); const b=JSON.parse(fs.readFileSync('firebase_rules_v28_copy_paste.txt','utf8')); if(JSON.stringify(a)!==JSON.stringify(b)) throw new Error('Firebase rules files differ');"
       - name: Install Firebase emulator test tools
-        run: npm install --prefix operations --no-save firebase-tools @firebase/rules-unit-testing firebase
+        run: npm install --prefix operations --no-save firebase-tools@13.35.1 @firebase/rules-unit-testing@3.0.3 firebase@10.12.5
       - name: Test Firebase Realtime Database rules in emulator
         env:
           NODE_PATH: ${{ github.workspace }}/operations/node_modules
