@@ -2404,7 +2404,7 @@ async function reconcileRuns(owner,bound){
   }finally{replaying=''}
  }
  await outboxStatus();
- if((window.RaceOps?.pilot()||window.RaceOps?.modeB())&&ready()){
+ if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&ready()){
   const all=await BSARA_OFFLINE_STORE.listAll(owner),uid=auth.currentUser.uid;
   const active=(await BSARA_OFFLINE_STORE.listReservations(owner)).filter(x=>x.authUid===uid&&x.sessionId===marshalSessionId);
   for(const v of active){
@@ -3567,59 +3567,37 @@ function marshalStartState(id,si){
  const ss=bs28Core.ss(si),eid=activeEventId();
  if(faultReleaseBusy||releasing)return wait('RELEASING…');
  if(bs28Starting)return wait('STARTING…');
- const modeB=!!window.RaceOps?.modeB();
- if(savingResult||bs28Submitting||bs28Switching||(!modeB&&(replaying||flushing)))return wait('SYNCING…');
+ if(savingResult||bs28Submitting||bs28Switching||replaying||flushing)return wait('SYNCING…');
  if(!id||!data.drivers?.[id])return wait('SELECT DRIVER');
  if(!BS28_SCORING.normalizeFormat(data.scoringFormat))return wait('CHECK FORMAT');
  if(!marshalName)return wait('SAVE MARSHAL NAME');
  if(expiredMarshal()||marshalAccessRevoked||window.RaceOps?.blocked?.())return wait('CHECK ACCESS');
  if(marshalStageSaved(id,si))return wait('RESULT SAVED');
  if(startPendingRows.some(r=>r.stageIndex===si&&String(r.driverId)===id))return wait('CHECK SYNC');
- let mine=false;
- if(modeB){
-  if(!planBReady()||verifyingVisit||startOutboxEvent!==eid)return wait('VERIFY SS');
-  if(checkedAudit?.status==='conflict')return wait('CHECK SS HISTORY');
-  if(bs28LiveLocksReady&&bs28LockEventId===eid&&connectedToServer&&navigator.onLine&&
-     Object.entries(bs28Locks).some(([st,l])=>l&&(st===ss||String(l.driverId)===id)))return wait('CHECK SS LOCK');
-  try{
-   const saved=JSON.parse(localStorage.getItem(stageLockLocalKey(eid))||'null');
-   if(localStorage.getItem(activeRunKey)||localStorage.getItem(pendingRunKey))return wait('CHECK SAVED RUN');
-   if(saved||localStageLock){
-    mine=!!(saved?.offline&&localStageLock?.offline&&saved.reservationId===checkedVisit.reservationId&&
-     localStageLock.reservationId===saved.reservationId&&sameRunLock(saved,id,si,saved.resetRunId)&&
-     sameRunLock(localStageLock,id,si,saved.runId)&&localStageLock.resetRunId===saved.runId);
-    if(!mine){
-     if(saved?.offline&&!saved.resetRunId&&saved.reservationId===checkedVisit.reservationId&&
-        sameRunLock(saved,id,si,saved.runId)&&JSON.stringify(saved)===JSON.stringify(localStageLock))
-      return {state:'recover',label:'CHECK LOCAL RUN'};
-     return wait('CHECK LOCAL RUN');
-    }
-   }
-  }catch{return wait('CHECK STORAGE')}
- }else{
-  if(!online||!connectedToServer||!navigator.onLine)return wait('OFFLINE · RECONNECT');
-  if(connecting||disconnecting||!marshalSessionVerified||!auth?.currentUser?.uid||!marshalGateRef||!dbRef||!startSession||
-     !bs28LiveLocksReady||bs28LockEventId!==eid||!bs28LivePlanReady||bs28LivePlanEvent!==eid||
-     window.RaceOps?.modeLoaded?.()===false||startOutboxEvent!==eid)return wait('CHECKING…');
-  if(!startSession.enabled||startSession.token!==marshalLinkToken||startSession.marshalSessionId!==marshalSessionId)
-   return wait('CHECK SESSION');
-  const pointer=startSession.activeLock;
-  if(pointer&&(pointer.authUid!==auth.currentUser.uid||pointer.marshalSessionId!==marshalSessionId||!/^SS[1-9]\d*$/.test(pointer.stageName)))
-   return wait('CHECK SESSION LOCK');
-  const lock=bs28Locks[ss];
-  mine=!!(lock&&lock.status==='running'&&sameRunLock(localStageLock,id,si,lock.runId)&&
-   lock.authUid===localStageLock.authUid&&lock.marshalSessionId===marshalSessionId&&lock.driverId===id);
-  if(lock&&!mine)return {state:'locked',label:ss+' LOCKED · CHECK'};
-  for(const [other,l] of Object.entries(bs28Locks)){
-   if(other===ss||!l)continue;
-   if(String(l.driverId)===id)return wait('DRIVER ON '+other);
-   if(l.authUid===auth.currentUser.uid&&l.marshalSessionId===marshalSessionId)return wait('FINISH '+other);
-  }
+ // Plan A and Plan B use the same verified Firebase stage-lock workflow.
+ // Plan B only adds durable local result storage when a phone briefly disconnects.
+ if(!online||!connectedToServer||!navigator.onLine)return wait('OFFLINE · RECONNECT');
+ if(connecting||disconnecting||!marshalSessionVerified||!auth?.currentUser?.uid||!marshalGateRef||!dbRef||!startSession||
+    !bs28LiveLocksReady||bs28LockEventId!==eid||!bs28LivePlanReady||bs28LivePlanEvent!==eid||
+    window.RaceOps?.modeLoaded?.()===false||startOutboxEvent!==eid)return wait('CHECKING…');
+ if(!startSession.enabled||startSession.token!==marshalLinkToken||startSession.marshalSessionId!==marshalSessionId)
+  return wait('CHECK SESSION');
+ const pointer=startSession.activeLock;
+ if(pointer&&(pointer.authUid!==auth.currentUser.uid||pointer.marshalSessionId!==marshalSessionId||!/^SS[1-9]\d*$/.test(pointer.stageName)))
+  return wait('CHECK SESSION LOCK');
+ const lock=bs28Locks[ss];
+ const mine=!!(lock&&lock.status==='running'&&sameRunLock(localStageLock,id,si,lock.runId)&&
+  lock.authUid===localStageLock.authUid&&lock.marshalSessionId===marshalSessionId&&lock.driverId===id);
+ if(lock&&!mine)return {state:'locked',label:ss+' LOCKED · CHECK'};
+ for(const [other,l] of Object.entries(bs28Locks)){
+  if(other===ss||!l)continue;
+  if(String(l.driverId)===id)return wait('DRIVER ON '+other);
+  if(l.authUid===auth.currentUser.uid&&l.marshalSessionId===marshalSessionId)return wait('FINISH '+other);
  }
  const draw=drawOrderState(si);
  if(draw.exists&&(!draw.locked||!draw.current||!draw.order.includes(id)))return wait('CHECK DRAW');
  if(bs28IsActive()){
-  if(!modeB&&(!bs28IsFirebaseLive()||bs28ResultsEvent!==eid))return wait('CHECKING…');
+  if(!bs28IsFirebaseLive()||bs28ResultsEvent!==eid)return wait('CHECKING…');
   const plan=bs28Plan(),gid=plan.stageOwners?.[ss],g=plan.groups?.[gid],info=plan.stages?.[ss];
   if(plan.phase!=='RACING'||!info?.included||!info.open||info.cancelled)return wait(ss+' CLOSED');
   const order=Object.values(plan.orders?.[gid]?.[ss]?.order||{}).map(String);
@@ -3630,11 +3608,7 @@ function marshalStartState(id,si){
    return wait('CATCH UP ON '+catchup.currentStage);
   if(g.type==='CATCHUP'&&(plan.lateCatchup?.[id]?.[ss]?.status!=='IN_PROGRESS'||plan.groups?.[g.baseGroupId]?.currentStage===ss))
    return wait('CHECK CATCH-UP');
-  if(modeB&&!BSARA_REPLAY.sameVisit({...checkedVisit,driverId:id},{...data,groupRotationV28:plan}))return wait('VERIFY SS');
-  try{
-   const first=bs28ConfirmedFirstStarter(g,ss,order);
-   if(modeB&&first&&checkedAudit&&checkedAudit.driverId!==first)return wait('CHECK SS HISTORY');
-  }catch(e){return wait('CHECK SS HISTORY')}
+  try{bs28ConfirmedFirstStarter(g,ss,order)}catch(e){return wait('CHECK SS HISTORY')}
  }
  return mine?{state:'reserved',label:'RESTART · RESERVED'}:{state:'ready',label:'START · READY'};
 }
