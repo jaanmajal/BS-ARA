@@ -20,6 +20,7 @@ assert.ok(v29.events.$eventId.results.$driverId.$stage['.write'].startsWith(v28.
 assert.ok(v29.events.$eventId.penalties.$driverId.$stage['.write'].startsWith(v28.events.$eventId.penalties.$driverId.$stage['.write']),'Plan A penalty authorization baseline must be retained');
 assert.doesNotMatch(v29.events.$eventId.results.$driverId.$stage['.write'],/marshalStageReservations/,'Plan B results reuse the Plan A active stage-lock authorization');
 assert.match(v29.events.$eventId.results.$driverId.$stage['.write'],/!data.exists\(\)/,'Plan B Marshal results remain one-time writes');
+assert.ok(v29.events.$eventId.results.$driverId.$stage['.write'].includes("newData.child('runId').val() == root.child('marshalSessions').child($eventId).child(auth.uid).child('activeLock').child('runId').val()"),'Plan B result runId must match the active Marshal run lock');
 assert.doesNotMatch(v29.raceModes.$eventId['.write'],/groupRotationV28/,'Plan B must remain available for Group Rotation events');
 assert.doesNotMatch(v29.events.$eventId.penalties.$driverId.$stage['.write'],/marshalStageReservations/,'Plan B penalties reuse the Plan A active stage-lock authorization');
 assert.match(v29.events.$eventId.penalties.$driverId.$stage['.write'],/!data.exists\(\)/,'Plan B penalties remain one-time writes');
