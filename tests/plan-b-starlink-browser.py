@@ -63,6 +63,8 @@ phone=setup+"""
   group:bs28Plan()?.groups?.G1?.status,currentStage:bs28Plan()?.groups?.G1?.currentStage,live:bs28IsFirebaseLive(),
   visitIndex:bs28Plan()?.groups?.G1?.visitIndex,msg:$('bs28SwitchStatus').textContent,
   startSession:!!startSession,outboxEvent:startOutboxEvent,locksReady:bs28LiveLocksReady,planReady:bs28LivePlanReady,resultsEvent:bs28ResultsEvent,gate:marshalStartState(selected(),stage),
+   liveLocks:bs28Locks,localStageLock,activeLock:startSession?.activeLock||null,
+   localResult:data.results?.[selected()]?.[stage]||null,liveResult:bs28LiveResults?.[selected()]?.[stage]||null,
   drivers:Object.keys(data.drivers||{}),draw:drawOrderState(stage),marshalReady:window.BS28_MARSHAL_READY,
   selected:$('driver').value,options:Array.from($('driver').options).map(o=>({value:o.value,text:o.text})),sync:$('syncMsg').textContent});
  window.flush=flushPending;window.store=()=>Promise.race([BSARA_OFFLINE_STORE.listAll('CAMP-77'),new Promise((_,reject)=>setTimeout(()=>reject(new Error('offline store timed out')),5000))]);
@@ -146,6 +148,7 @@ with sync_playwright() as w:
    print('START BUTTON',p.locator('#start').evaluate('(e)=>({disabled:e.disabled,text:e.textContent,gate:e.dataset.gate})'),flush=True)
    print('START STATUS',p.locator('#syncMsg').inner_text() if p.locator('#syncMsg').count() else '',flush=True)
    print('RUN INFO',p.locator('#runInfo').inner_text() if p.locator('#runInfo').count() else '',flush=True)
+   print('REMOTE LOCKS',p.evaluate("Promise.all([snapshot('stageLocks/CAMP-77'),snapshot('marshalSessions/CAMP-77/marshal-1')])"),flush=True)
    print('PAGE TEXT',p.locator('body').inner_text()[-2500:],flush=True)
    raise
  def save(driver,offline=False):
