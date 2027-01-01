@@ -83,10 +83,11 @@ async function main() {
       await seedEvent('UNLOCK-TEST', false);
       await set(ref(db, 'events/GROUP-BLOCK-TEST'), { groupRotationV28: { enabled: true } });
       await set(ref(db, 'raceModes/GROUP-BLOCK-TEST'), { mode: 'A', version: 0 });
-      for (const [eventId, mode] of [['BOOK-TEST','B'],['BOOK-A-TEST','A'],['BOOK-UNLOCKED-TEST','B']]) {
+      for (const [eventId, mode] of [['BOOK-TEST','B'],['BOOK-A-TEST','A'],['BOOK-UNLOCKED-TEST','B'],['BOOK-STALE-LOCK-TEST','B']]) {
         await set(ref(db,'events/'+eventId),{drivers:{D1:{name:'Test driver'}},cutoffs:[60000],drawLocks:[eventId==='BOOK-UNLOCKED-TEST'?false:true],drawOrders:[['D1']],raceResetId:'one',results:{},penalties:{}});
         await set(ref(db,'marshalAccessControl/'+eventId),{enabled:true,token:'test-token'});
         await set(ref(db,'marshalSessions/'+eventId+'/marshal-1'),{enabled:true,token:'test-token',marshalSessionId:'marshal-session-1'});
+        if(eventId==='BOOK-STALE-LOCK-TEST')await set(ref(db,'marshalSessions/'+eventId+'/marshal-1/activeLock'),{authUid:'marshal-1',driverId:'D1',stageKey:'0',stageName:'SS1',runId:'STALE-RUN',marshalSessionId:'marshal-session-1'});
         await set(ref(db,'marshalSessions/'+eventId+'/marshal-2'),{enabled:true,token:'test-token',marshalSessionId:'marshal-session-2'});
         await set(ref(db,'raceModes/'+eventId),{mode,version:1});
       }
@@ -165,6 +166,7 @@ async function main() {
     await assertFails(set(ref(organiserDb,'events/BOOK-TEST/drawLocks/0'),false));
     const unassignedVisit={...manualVisit,eventId:'BOOK-UNLOCKED-TEST',reservationId:'unlocked-visit'};
     await assertFails(set(ref(organiserDb,'marshalStageReservations/BOOK-UNLOCKED-TEST'),{_users:{'marshal-1':'SS1'},_drivers:{D1:'SS1'},SS1:unassignedVisit}));
+    await assertFails(set(ref(organiserDb,'marshalStageReservations/BOOK-STALE-LOCK-TEST'),{_users:{'marshal-1':'SS1'},_drivers:{D1:'SS1'},SS1:{...manualVisit,eventId:'BOOK-STALE-LOCK-TEST',reservationId:'stale-lock-visit'}}));
     await assertSucceeds(get(ref(assignedMarshalDb,'marshalStageReservations/BOOK-TEST/SS1')));
     await assertFails(get(ref(unassignedMarshalDb,'marshalStageReservations/BOOK-TEST/SS1')));
     await assertFails(set(ref(assignedMarshalDb,'marshalStageReservations/BOOK-TEST/SS2'),manualVisit));
