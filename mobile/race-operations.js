@@ -100,10 +100,11 @@ async function auditFor(v){
  return store.getMeta('first-start:'+v.eventId+':SS'+(v.stageIndex+1)+':'+v.reservationId);
 }
 async function reconcileClosed(id){
- const cached=await store.listReservations(id);
- if(cached.length){
-  const status=await request('status');
-  for(const v of cached)if(status.closed.includes(v.reservationId))await store.clearReservation(id,v.stageIndex,v.reservationId,true);
+ for(const v of await store.listReservations(id)){
+  let live=null;
+  try{live=(await host.app.database().ref(BSARA_MARSHAL_RESERVATIONS.pathFor(id,v.stageIndex)).get()).val();}
+  catch(e){if(e?.code!=='PERMISSION_DENIED')throw e;}
+  if(live?.reservationId!==v.reservationId)await store.clearReservation(id,v.stageIndex,v.reservationId,true);
  }
 }
 async function downloadVisit(current=()=>true){
