@@ -152,6 +152,9 @@ async function rotate(gid,dest){
        epoch=String(host.data?.raceResetId||''),now=Date.now(),requestId=crypto.randomUUID();
  if(!modeB()||!loaded||!uid||!session||!host.online||!host.connectedToServer||!navigator.onLine)
   throw Error('Reconnect this Marshal to Firebase before requesting the next SS.');
+ if(!confirm('Move '+gid+' to '+dest+'? Main Control will generate and publish the official driver order.'))return;
+ host.bs28Submitting=true;
+ try{
  if(host.running||host.pendingRun||host.savingResult||host.bs28Submitting)
   throw Error('Finish and save the current run before selecting the next SS.');
  if(!await host.verifyMarshalSessionOnline())throw Error('Marshal session is no longer authorised.');
@@ -186,6 +189,7 @@ async function rotate(gid,dest){
  }));
  host.bs28NextGroupChoice='';host.bs28NextSSChoice='';host.bs28GroupUserChosen=false;
  host.bs28RenderMarshal();host.render();
+ }finally{host.bs28Submitting=false;host.bs28RenderMarshal()}
 }
 async function backup(){
  const id=host.activeEventId(),runs=await store.listAll(id),audits={};
@@ -351,7 +355,7 @@ if(phone){
  if(document.readyState==='complete')loadBackup();
  else window.addEventListener('load',loadBackup,{once:true});
  for(const mode of ['A','B']){
-  button(controls,mode==='A'?'Plan A · Online':'Plan B · Manual',async()=>{
+  button(controls,mode==='A'?'Plan A · Online':'Plan B · Starlink / Auto Sync',async()=>{
    if(!loaded||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave||host.hasPendingForEvent(event)||host.flushing)throw Error('Finish all timers, saves and sync first.');
    if(state.mode==='B'&&mode==='A')throw Error('Plan B is permanent for this event. Create a new event to use Plan A.');
    if(state.mode===mode)return;
