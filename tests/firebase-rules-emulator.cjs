@@ -201,11 +201,11 @@ async function main() {
     await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/results/D1/0'),{runId:'PLAN-B-GROUP-RUN',status:'finish',source:'timer',marshalName:'Test Marshal',at:1000,ms:1234}));
     await assertSucceeds(set(ref(assignedMarshalDb,'stageLocks/PLAN-B-GROUP-LOCK-TEST/SS1'),null));
     await assertSucceeds(set(ref(assignedMarshalDb,'marshalSessions/PLAN-B-GROUP-LOCK-TEST/marshal-1/activeLock'),null));
-    await update(ref(db,'events/PLAN-B-GROUP-LOCK-TEST/groupRotationV28/groups/G'),{
+    await update(ref(organiserDb,'events/PLAN-B-GROUP-LOCK-TEST/groupRotationV28/groups/G'),{
       status:'CHOOSING',currentStage:null,visitIndex:2,completedStages:{SS1:true}
     });
-    await set(ref(db,'events/PLAN-B-GROUP-LOCK-TEST/groupRotationV28/stageOwners'),{});
-    await set(ref(db,'events/PLAN-B-GROUP-LOCK-TEST/groupRotationV28/stages/SS2'),{included:true,open:true});
+    await set(ref(organiserDb,'events/PLAN-B-GROUP-LOCK-TEST/groupRotationV28/stageOwners'),{});
+    await set(ref(organiserDb,'events/PLAN-B-GROUP-LOCK-TEST/groupRotationV28/stages/SS2'),{included:true,open:true});
     await assertSucceeds(set(ref(unassignedMarshalDb,'rotationRequests/PLAN-B-GROUP-LOCK-TEST/G'),{
       requestId:'plan-b-request-2',groupId:'G',destination:'SS2',visitIndex:2,authUid:'marshal-2',
       sessionId:'marshal-session-2',epoch:'epoch-1',status:'pending',requestedAt:2000
