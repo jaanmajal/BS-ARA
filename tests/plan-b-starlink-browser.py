@@ -77,7 +77,9 @@ def tab(uid,i):
  mark='async function bs28Pulse()' if i<0 else 'async function bs28SelectSS()'
  html=html.replace(mark,(main if i<0 else phone)+';\n'+mark)
  def route(r):
-  path=urlparse(r.request.url).path.lstrip('/')
+  parsed=urlparse(r.request.url)
+  if parsed.hostname in ('127.0.0.1','localhost') and parsed.port==9000:return r.continue_()
+  path=parsed.path.lstrip('/')
   if path=='raceOperations':
    if r.request.method=='OPTIONS':return r.fulfill(status=204,headers={'access-control-allow-origin':'*','access-control-allow-methods':'POST','access-control-allow-headers':'authorization,content-type'})
    bridge.stdin.write(json.dumps([uid,r.request.post_data_json])+'\n');bridge.stdin.flush()
