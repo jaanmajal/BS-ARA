@@ -109,7 +109,7 @@ function snap(root,path=[]){
   hasChildren:ks=>ks.every(k=>value?.[k]!=null)};
 }
 function evaluate(rule,root,next,path,who='new'){
- return vm.runInNewContext(rule.replace('$stage.matches(', 'pattern('),{
+ return vm.runInNewContext("String.prototype.matches=function(re){return re.test(this)};("+rule.replace('$stage.matches(', 'pattern(')+")",{
   auth:{uid:who,token:{firebase:{sign_in_provider:'anonymous'}}},now:100000,root:snap(root),
   data:snap(root,path),newData:snap(next,path),$uid:'a',$stage:'SS1',$groupId:'g',$eventId:id,
   pattern:regex=>regex.test('SS1')},{timeout:500});
@@ -118,7 +118,7 @@ const wrap=s=>Object.fromEntries(Object.entries(s).map(([k,x])=>[k,{[id]:x}]));
 for(const mode of ['A','B'])test(mode+' PIN proof, stale attempt, paired delete and next START predicates',()=>{
  const s=fixture(mode);
  s.marshalSessions.new={enabled:true,token:'old',marshalSessionId:'phone'};
- s.stageResetAuthorizations={SS1:{nonce:'unique',authUid:'new',issuedAt:99999,runId:'first'}};
+ s.ssPinConfig={hash:'configured'};s.stageResetAuthorizations={SS1:{session:'phone',pinHash:'configured',nonce:'unique',authUid:'new',issuedAt:99999,runId:'first'}};
  const before=structuredClone(wrap(s));
  const args={id,phone:true,uid:'new',session:'phone',stage:'SS1',nonce:'unique',at:100000};
  const {patch}=SSReset.prepare(s,args);
@@ -145,3 +145,85 @@ for(const mode of ['A','B'])test(mode+' PIN proof, stale attempt, paired delete 
   for(const k of ['.write','.validate'])assert.equal(evaluate(req[k],after,attempt,['rotationRequests',id,'g']),true);
  }
 });
+for(const mode of ['A','B']){
+ test(mode+' organiser PIN releases current, selected and unstarted groups while preserving independent runs',async()=>{
+  const s=fixture(mode),p=s.events.groupRotationV28;
+  s.events.cutoffs.push(60000,60000,60000,60000);
+  s.stageLocks.SS1.marshalSessionId='here';
+  s.stageLocks.SS3={authUid:'third',runId:'thirdRun'};
+  s.marshalSessions.third={activeLock:{stageName:'SS3',runId:'thirdRun'}};
+  p.groups.idle={visitIndex:1,currentStage:'SS4',status:'READY',members:['z']};
+  p.stages.SS4={open:true,included:true};
+  p.stageOwners.SS4='idle';p.orders.idle={SS4:{order:['z'],drawId:'saved'}};
+  p.groups.wait={status:'CHOOSING'};
+  p.groups.started={currentStage:'SS6',status:'READY',members:['x'],firstStartByStage:{SS6:{at:999}}};
+  p.stages.SS6={open:true,included:true};p.stageOwners.SS6='started';p.orders.started={SS6:{order:['x']}};
+  Object.assign(s.rotationRequests,{idle:{destination:'SS4',status:'accepted'},wait:{destination:'SS5',status:'pending'},
+    started:{destination:'SS6',status:'accepted',authUid:'other'}});
+  const before=structuredClone(s);
+  await run(s,{stage:'SS2',uid:'a',session:'here',phone:true,digest:'test'});
+  assert.deepEqual(Object.keys(s.ssResets).sort(),['SS1','SS2','SS4','SS5']);
+  assert.deepEqual(s.rotationRequests,{started:before.rotationRequests.started});
+  assert.deepEqual(s.stageLocks,{SS3:before.stageLocks.SS3});
+  assert.deepEqual(s.marshalSessions.third,before.marshalSessions.third);
+  assert.deepEqual(s.events,before.events);
+  assert.deepEqual(s.marshalAccessControl,before.marshalAccessControl);
+ });
+ test(mode+' PIN verification is private, session bound and event specific',async()=>{
+  const s=fixture(mode),pin=String(845391);
+  const digest=await SSReset.pinDigest(id,pin);
+  s.marshalSessions.new={enabled:true,token:'old',marshalSessionId:'phone'};
+  const after=wrap(structuredClone(s));
+  const proof={issuedAt:100000,authUid:'new',session:'phone',nonce:'n',runId:'first',pinHash:digest};
+  after.stageResetAuthorizations={[id]:{SS1:proof}};
+  const validate=()=>evaluate(rules.stageResetAuthorizations.$eventId.$stage['.write'],wrap(s),after,['stageResetAuthorizations',id,'SS1']);
+  assert.equal(validate(),false);
+  s.ssPinConfig={hash:digest};assert.equal(validate(),true);
+  proof.pinHash=await SSReset.pinDigest(id,'953582');assert.equal(validate(),false);
+  proof.pinHash=await SSReset.pinDigest('Other',pin);assert.equal(validate(),false);
+  proof.pinHash=digest;proof.session='other';assert.equal(validate(),false);
+  assert.equal(evaluate(rules.ssPinConfig.$eventId['.read'],wrap(s),after,['ssPinConfig',id]),false);
+ });
+ test(mode+' legacy START allowed, retired legacy attempt denied across repeated resets',async()=>{
+  const s=fixture(mode),runId='run-1700000000000-abc123';
+  s.stageLocks.SS1.runId=runId;
+  await run(s,{stage:'SS1'});await run(s,{stage:'SS1'});
+  s.ssResets.SS1.at=95000;
+  const root=wrap(s),next=structuredClone(root);
+  const lock=next.stageLocks[id].SS1={stage:'SS1',eventId:id,authUid:'new',marshalSessionId:'phone',status:'running',driverId:'z',runId,startedAt:99000};
+  const valid=()=>evaluate(rules.stageLocks.$eventId.$stage['.validate'],root,next,['stageLocks',id,'SS1']);
+  assert.equal(valid(),false);
+  lock.runId='run-1700000001111-fresh';assert.equal(valid(),true);
+  lock.startedAt=93000;assert.equal(valid(),false);
+  lock.startedAt=99000;lock.resetId='stale';assert.equal(valid(),false);
+ });
+}
+for(const mode of ['A','B']){
+ test(mode+' rejected PIN and cancelled second confirmation leave race and all locks intact',async()=>{
+  const s=fixture(mode),before=structuredClone(s),db=database(s),ref=db.ref;
+  const opts={stage:'SS2',phone:true,uid:'a',session:'here',digest:'bad'};
+  db.ref=path=>({...ref(path),update:async patch=>{
+   assert.ok(Object.keys(patch).every(k=>k.startsWith('stageResetAuthorizations/')));
+   throw Error('permission denied');
+  }});
+  global.confirm=()=>true;
+  await assert.rejects(SSReset.reset({...opts,db,id,valid:()=>true}),/PIN or assignment/);
+  assert.deepEqual(s,before);
+  let n=0;await run(s,opts,()=>++n<2);assert.deepEqual(s,before);
+ });
+ test(mode+' only the authorised event controller can set the PIN, and rotation invalidates outstanding proof',async()=>{
+  const s=fixture(mode),p=['ssPinConfig',id],admin=rules.controlSessions.$eventId['.read'].split("'")[1];
+  const config=rules.ssPinConfig.$eventId,root=wrap(s),next=structuredClone(root);
+  next.ssPinConfig={[id]:{session,hash:'x'.repeat(64)}};
+  assert.equal(evaluate(config['.write'],root,next,p,admin),true);
+  assert.equal(evaluate(config['.write'],root,next,p,'phone'),false);
+  next.ssPinConfig[id].session='old';
+  assert.equal(evaluate(config['.write'],root,next,p,admin),false);
+  s.ssPinConfig={hash:'rotated'};s.marshalSessions.new={enabled:true,token:'old',marshalSessionId:'phone'};
+  s.stageResetAuthorizations={SS1:{session:'phone',pinHash:'old',authUid:'new',issuedAt:99999,nonce:'unique',runId:'first'}};
+  const before=structuredClone(wrap(s));
+  const {patch}=SSReset.prepare(s,{id,phone:true,uid:'new',session:'phone',stage:'SS1',nonce:'unique',at:100000});
+  delete s.stageResetAuthorizations.SS1;delete s.stageLocks.SS1;s.ssResets.SS1=patch['ssResets/TEST/SS1'];
+  assert.equal(evaluate(rules.ssResets.$eventId.$stage['.write'],before,wrap(s),['ssResets',id,'SS1']),false);
+ });
+}
