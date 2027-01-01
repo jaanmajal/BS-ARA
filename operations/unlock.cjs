@@ -50,8 +50,21 @@ module.exports=async function unlockStage(db,actor,body,pinSecret){
  await clearFailures(globalRef,now);
  if(actor.anonymous)await clearFailures(userRef,now);
  const lockRef=db.ref('stageLocks/'+id+'/'+stage),lock=(await lockRef.get()).val();
- if(!lock)return {unlocked:true,alreadyUnlocked:true,resultPreserved:false};
  const expected=body.expectedLock;
+ const clearPointer=async target=>{
+  if(!target?.authUid)return;
+  const activeRef=db.ref('marshalSessions/'+id+'/'+target.authUid+'/activeLock');
+  await activeRef.transaction(current=>{
+   if(current&&String(current.runId||'')===String(target.runId||'')&&
+     String(current.stageName||'')===stage&&String(current.driverId||'')===String(target.driverId||'')&&
+     String(current.marshalSessionId||'')===String(target.marshalSessionId||''))return null;
+   return;
+  },undefined,false);
+ };
+ if(!lock){
+  if(expected)await clearPointer(expected);
+  return {unlocked:true,alreadyUnlocked:true,resultPreserved:false};
+ }
  if(!expected||stable(expected)!==stable(lock))throw Error('Stage lock changed. Refresh the stage owner and retry.');
  const stageIndex=Number(stage.slice(2))-1;
  const saved=event.results?.[String(lock.driverId)]?.[stageIndex];
@@ -59,14 +72,6 @@ module.exports=async function unlockStage(db,actor,body,pinSecret){
    (!lock.runId||String(saved.runId||'')===String(lock.runId)));
  const tx=await lockRef.transaction(current=>stable(current)===stable(expected)?null:undefined,undefined,false);
  if(!tx.committed)throw Error('Stage lock changed during unlock. Nothing was deleted.');
- if(lock.authUid){
-  const activeRef=db.ref('marshalSessions/'+id+'/'+lock.authUid+'/activeLock');
-  await activeRef.transaction(current=>{
-   if(current&&String(current.runId||'')===String(lock.runId||'')&&
-     String(current.stageName||'')===stage&&String(current.driverId||'')===String(lock.driverId||'')&&
-     String(current.marshalSessionId||'')===String(lock.marshalSessionId||''))return null;
-   return;
-  },undefined,false);
- }
+ await clearPointer(lock);
  return {unlocked:true,alreadyUnlocked:false,resultPreserved};
 };
