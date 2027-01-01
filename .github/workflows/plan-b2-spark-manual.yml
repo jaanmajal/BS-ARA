@@ -1,0 +1,75 @@
+name: BS-ARA Plan B2 Spark manual release
+
+on:
+  push:
+    branches:
+      - feature/plan-b2-spark-manual
+  pull_request:
+    branches:
+      - main
+    paths:
+      - index.html
+      - marshal.html
+      - mobile/race-operations.js
+      - mobile/spark-engine.js
+      - mobile/spark-db.js
+      - mobile/marshal-replay.js
+      - mobile/marshal-reservations.js
+      - firebase_rules_v29.json
+      - firebase_rules_v29_copy_paste.txt
+      - tests/check-rules-v29.cjs
+      - tests/firebase-rules-emulator.cjs
+      - tests/reservation-emulator.cjs
+      - SPARK-ONLY-PLAN-B2-MANUAL-SCOPE.md
+      - .github/workflows/plan-b2-spark-manual.yml
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Check JavaScript syntax
+        run: |
+          node --check mobile/race-operations.js
+          node --check mobile/spark-engine.js
+          node --check mobile/spark-db.js
+          node --check mobile/marshal-replay.js
+          node --check mobile/marshal-reservations.js
+          node --check tests/check-rules-v29.cjs
+          node --check tests/firebase-rules-emulator.cjs
+          node --check tests/reservation-emulator.cjs
+      - name: Validate candidate Rules and copy-paste parity
+        run: |
+          node tests/check-rules-v29.cjs
+          node -e "const fs=require('fs'); const a=JSON.parse(fs.readFileSync('firebase_rules_v29.json','utf8')); const b=JSON.parse(fs.readFileSync('firebase_rules_v29_copy_paste.txt','utf8')); if(JSON.stringify(a)!==JSON.stringify(b)) throw new Error('Rules v29 files differ');"
+      - name: Run Plan C and existing scoring regression suites
+        run: |
+          node v30/test.cjs
+          node v30/review.test.cjs
+          node v30/accounting.test.cjs
+          node v30/alerts.test.cjs
+          node v30/group-draw.test.cjs
+          node v30/plan-c-export.test.cjs
+          node tests/operations.cjs
+          node tests/one-way-mode.cjs
+          node tests/one-way-mode-rules.cjs
+          node tests/emergency484.cjs
+      - name: Install Firebase emulator test tools
+        run: npm install --prefix operations --no-save firebase-tools @firebase/rules-unit-testing firebase
+      - name: Test candidate v29 Rules in the Realtime Database emulator
+        env:
+          NODE_PATH: ${{ github.workspace }}/operations/node_modules
+        run: operations/node_modules/.bin/firebase emulators:exec --only database --project demo-bsara-plan-c "node tests/firebase-rules-emulator.cjs"
+      - name: Test reservation contention and offline replay model
+        env:
+          NODE_PATH: ${{ github.workspace }}/operations/node_modules
+        run: operations/node_modules/.bin/firebase emulators:exec --only database --project demo-bsara-plan-c "node tests/reservation-emulator.cjs"
