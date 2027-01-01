@@ -23,6 +23,7 @@ assert.match(v29.marshalStageReservations.$eventId.$stage['.read'],/data.child\(
 assert.match(v29.marshalStageReservations.$eventId['.write'],/raceModes/,'Main can create manual reservations only after switching the event to Plan B');
 assert.match(v29.marshalStageReservations.$eventId.$stage['.validate'],/drawLocks/,'Manual reservations require a locked SS draw');
 assert.match(v29.marshalStageReservations.$eventId.$stage['.validate'],/activeLock/,'Main cannot assign a Marshal with a stale active lock');
+assert.match(v29.marshalStageReservations.$eventId.$stage['.validate'],/marshalAccessControl.*enabled/,'Main cannot reserve a stage while Marshal access is disabled');
 assert.match(v29.marshalStageReservations.$eventId._users['.validate'],/!newData.exists\(\)/,'Final Marshal index removal must be allowed on release');
 assert.match(v29.marshalStageReservations.$eventId._drivers['.validate'],/!newData.exists\(\)/,'Final driver index removal must be allowed on release');
 assert.match(v29.events.$eventId.drawLocks['.validate'],/marshalStageReservations/,'Main cannot unlock a draw while a reservation is active');
