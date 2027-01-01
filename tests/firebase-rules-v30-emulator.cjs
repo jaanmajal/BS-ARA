@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { ref, set, update, get, runTransaction } = require('firebase/database');
+const { ref, set, update, get, onValue, runTransaction } = require('firebase/database');
 
 const PROJECT_ID = 'demo-bsara-plan-b2-v30';
 const ORGANISER_UID = 'cs3Papt9wmcoTCD92Vggf0xcvX02';
@@ -274,15 +274,23 @@ async function main() {
     // not the whole event record. This mirrors the real single-writer path and
     // makes both concurrent requests contend on the same atomic plan.
     const collisionPlanRef=ref(organiserDb,'events/'+collisionEvent+'/groupRotationV28');
-    const reserveForMain=(groupId,requestId)=>globalThis.BSARA_MARSHAL_RESERVATIONS.transact(collisionPlanRef,plan=>{
-      const group=plan?.groups?.[groupId];
-      if(!plan||!group)return;
-      const draw=BS28.nextStartingOrder(plan,groupId,collisionSnapshot,null);
-      if(!Array.isArray(draw?.order)||!draw.order.length)return;
-      return BS28.reserveForRequest(plan,{
-        requestId,groupId,destination:'SS1',visitIndex:group.visitIndex
-      },draw.order,{},Date.now())||undefined;
-    });
+    const reserveForMain=async(groupId,requestId)=>{
+      // Modular SDK equivalent of Main's compat listener-backed transaction:
+      // subscribe, prime the local cache, then transact with local events disabled.
+      const unsubscribe=onValue(collisionPlanRef,()=>{});
+      try{
+        await get(collisionPlanRef);
+        return await runTransaction(collisionPlanRef,plan=>{
+          const group=plan?.groups?.[groupId];
+          if(!plan||!group)return;
+          const draw=BS28.nextStartingOrder(plan,groupId,collisionSnapshot,null);
+          if(!Array.isArray(draw?.order)||!draw.order.length)return;
+          return BS28.reserveForRequest(plan,{
+            requestId,groupId,destination:'SS1',visitIndex:group.visitIndex
+          },draw.order,{},Date.now())||undefined;
+        },{applyLocally:false});
+      }finally{unsubscribe()}
+    };
     // Match Main's listener-backed conditional transaction exactly. Main is
     // the single writer and processes its inbox sequentially, so the second
     // pending request must observe the first reservation.
