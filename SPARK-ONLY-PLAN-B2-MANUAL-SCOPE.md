@@ -12,6 +12,7 @@ Provide a useful Plan B2 workflow on Firebase Spark without Cloud Functions, Clo
 - One-way Main-controlled Plan A → Plan B transition, with preflight checks.
 - Plan B is available only for events using a locked manual SS draw. Events with `groupRotationV28.enabled === true` must remain on Plan A in this first release; Main must reject the transition rather than strand an event without supported rotation.
 - Main Control manually assigns one SS and its eligible driver roster to one enabled Marshal session.
+- Main cannot assign to a Marshal session that still has an active/stale stage lock; stale-lock recovery remains unavailable in this limited release.
 - Reservations are written only by the organiser at `marshalStageReservations/$eventId`, using the existing whole-registry RTDB transaction and the `_users` / `_drivers` collision indexes.
 - A reservation is allowed only for a locked manual draw; while that reservation exists, Rules prevent Main from unlocking that SS draw. The draw can be unlocked after the reservation is released.
 - The assigned Marshal can read only their assigned SS reservation, cache it on the phone, record locally while offline, and submit results when reconnected.
