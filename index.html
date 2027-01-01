@@ -1026,13 +1026,14 @@ const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.R
    line('Connected · '+(pilot?'Plan B • manual assignment':'Plan A'));
    for(const [stage,l] of Object.entries(locks))line(stage+' • '+l.marshalName+' • '+l.driverName+' • '+l.status);
    if(!pilot)return;
-   const [v,sessions,registry,summaries]=await Promise.all(['events','marshalSessions','marshalStageReservations','marshalSyncStatus'].map(read));const audits={};
+   const [v,sessions,registry,summaries,access]=await Promise.all(['events','marshalSessions','marshalStageReservations','marshalSyncStatus','marshalAccessControl'].map(read));const audits={};
    if(id!==activeEventId())return;
+   if(!access.enabled){line('Marshal access is disabled. Enable Marshal access before assigning a visit.');return;}
    const visits=Object.fromEntries(Object.entries(registry).filter(([k])=>/^SS[0-9]+$/.test(k)));
    const R=BSARA_MARSHAL_RESERVATIONS,all=db.ref('marshalStageReservations/'+id);
    function confirmHere(msg){if(!onlineNow()||id!==activeEventId()||!confirm(msg))throw Error('No change')}
    for(const [uid,m] of Object.entries(sessions)){
-    if(!m.enabled||!m.marshalSessionId)continue;
+    if(!m.enabled||!m.marshalSessionId||m.token!==access.token)continue;
     const z=summaries[uid];
     line(m.marshalName+' • '+(z?z.pending+' pending / '+z.conflicts+' conflicts • last report '+new Date(z.at).toLocaleTimeString():'No phone report'));
     if(z?.review)line('Review on phone • '+Object.values(z.review).join(', '));
@@ -1048,8 +1049,8 @@ const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.R
      if(!ids.length||Object.values(visits).some(x=>x.authUid===uid||ids.some(d=>x.drivers[d])))throw Error('Empty or overlapping roster');
      confirmHere('Reserve '+stage+' for '+m.marshalName+' • '+ids.map(d=>v.drivers[d].name).join(', ')+'?');
      const visit={...a,status:'active',eventId:id,stageIndex:s,drivers:Object.fromEntries(ids.map(d=>[d,true])),authUid:uid,sessionId:m.marshalSessionId,reservationId:crypto.randomUUID()};
-     const [latest,latestSessions,latestSummaries]=await Promise.all(['events','marshalSessions','marshalSyncStatus'].map(read)),who=latestSessions[uid],summary=latestSummaries[uid];
-     if(!onlineNow()||activeEventId()!==id||!who?.enabled||who.marshalSessionId!==m.marshalSessionId||who.activeLock||summary?.pending||summary?.conflicts||
+     const [latest,latestSessions,latestSummaries,latestAccess]=await Promise.all(['events','marshalSessions','marshalSyncStatus','marshalAccessControl'].map(read)),who=latestSessions[uid],summary=latestSummaries[uid];
+     if(!onlineNow()||activeEventId()!==id||!latestAccess.enabled||!who?.enabled||who.token!==latestAccess.token||who.marshalSessionId!==m.marshalSessionId||who.activeLock||summary?.pending||summary?.conflicts||
        ids.some(d=>!latest.drivers?.[d]||latest.results?.[d]?.[s]||!BSARA_REPLAY.sameVisit({...visit,driverId:d},latest)))throw Error('Session, sync status or event changed. Resolve locks and pending results, then refresh.');
      const tx=await R.transact(all,x=>onlineNow()&&id===activeEventId()?R.book(x,visit):undefined);
      if(!tx.committed)throw Error('Reservation not granted.');
