@@ -37,9 +37,10 @@ setup="""window.connectFixture=async(uid,si)=>{
  db.useEmulator('127.0.0.1',9000,{mockUserToken:{sub:uid,user_id:uid,firebase:{sign_in_provider:si<0?'password':'anonymous'}}});
  const bounded=(promise,label)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+' timed out')),10000))]);
  auth={currentUser:{uid,getIdToken:async()=>uid,isAnonymous:si>=0}};dbRef=db.ref('events/CAMP-77');
- data=normalizeData((await bounded(dbRef.get(),'event read')).val());online=true;connectedToServer=true;
+ const connection=new Promise(resolve=>db.ref('.info/connected').on('value',s=>{connectedToServer=s.val()===true;online=connectedToServer;if(connectedToServer)resolve(true);}));
+ await bounded(connection,'Firebase emulator connection');
+ data=normalizeData((await bounded(dbRef.get(),'event read')).val());
  window.snapshot=async(path='events/CAMP-77')=>Promise.race([db.ref(path).get().then(s=>s.val()),new Promise((_,reject)=>setTimeout(()=>reject(new Error('snapshot timed out: '+path)),5000))]);
- db.ref('.info/connected').on('value',s=>{connectedToServer=s.val()===true});
  window.connected=()=>connectedToServer;
  """
 main=setup+"""
@@ -65,6 +66,7 @@ errors=[]
 def tab(uid,i):
  t=browser.new_page(viewport={'width':1300 if i<0 else 390,'height':850},service_workers='block')
  t.set_default_timeout(12000)
+ t.on('requestfailed',lambda q:print('REQUEST FAILED',uid,q.url,q.failure,flush=True) if '127.0.0.1' in q.url or 'firebaseio' in q.url else None)
  t.on('pageerror',lambda e:errors.append((uid,e.stack[:400])))
  t.on('console',lambda msg:print(uid,msg.text[:180]) if msg.type in ('warning','error') else None)
  def dialog(d):
@@ -78,7 +80,9 @@ def tab(uid,i):
  html=html.replace(mark,(main if i<0 else phone)+';\n'+mark)
  def route(r):
   parsed=urlparse(r.request.url)
-  if parsed.hostname in ('127.0.0.1','localhost') and parsed.port==9000:return r.continue_()
+  if parsed.hostname in ('127.0.0.1','localhost') and parsed.port==9000:
+   print('EMULATOR REQUEST',uid,r.request.method,parsed.geturl(),flush=True)
+   return r.continue_()
   path=parsed.path.lstrip('/')
   if path=='raceOperations':
    if r.request.method=='OPTIONS':return r.fulfill(status=204,headers={'access-control-allow-origin':'*','access-control-allow-methods':'POST','access-control-allow-headers':'authorization,content-type'})
