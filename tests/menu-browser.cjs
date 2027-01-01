@@ -3,7 +3,7 @@
 // Firebase config or SDK. No event links, live data, timing writes or credentials.
 const fs=require('node:fs'),http=require('node:http'),os=require('node:os'),path=require('node:path');
 const {spawn}=require('node:child_process');
-const chrome=['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(f=>fs.existsSync(f)&&(!f.endsWith('/chromium')||fs.existsSync('/usr/lib/chromium/chromium')));
+const chrome=[process.env.CHROME,'/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].filter(Boolean).find(f=>fs.existsSync(f)&&(!f.endsWith('/chromium')||fs.existsSync('/usr/lib/chromium/chromium')));
 function probe(){
  const errors=[];
  const report=s=>{new Image().src='/report?msg='+encodeURIComponent(s)};
@@ -114,7 +114,7 @@ async function run(){
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'bsara-menu-'));
  try{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  const flags=['--headless','--disable-gpu','--disable-background-networking','--no-first-run','--user-data-dir='+profile];
+  const flags=['--headless','--disable-gpu','--disable-dev-shm-usage','--disable-software-rasterizer','--disable-background-networking','--no-first-run','--user-data-dir='+profile];
   if(process.env.GITHUB_ACTIONS==='true')flags.push('--no-sandbox');
   const child=spawn(chrome,[...flags,'http://127.0.0.1:'+server.address().port+'/'],{timeout:30000});
   let err='';
