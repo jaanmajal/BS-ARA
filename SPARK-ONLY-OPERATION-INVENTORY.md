@@ -87,6 +87,24 @@ The user explicitly requires the existing stage-unlock password to remain unchan
 7. Keep password unlock on its existing production path; do not ship a weaker substitute.
 8. Only after all constraints are met, prepare a separate review PR. Production deployment requires explicit user approval.
 
-## 7. Current conclusion
+## 8. Concrete findings from the current v29 Rules file
+
+The current v29 rules were inspected directly; these are important constraints for the free-plan redesign:
+
+- `marshalStageReservations/$eventId` has a parent `.write` grant only for the organiser. The `$stage` child has a `.read` rule and `.validate` rule, but no Marshal `.write` grant. Validation alone does not grant permission. Therefore a Marshal client cannot create/update the reservation through direct RTDB writes under these rules; the current trusted function is the write path.
+- `stageLocks/$eventId/$stage` has a constrained anonymous-Marshal write path, but creating a new lock is conditional on an existing matching reservation. This is deliberate: it prevents bypassing the reservation system. It also means simply turning on the direct stage-lock code will still fail without a working reservation write path.
+- `rotationRequests/$eventId/$groupId` permits an authenticated Marshal to create a pending request. This is only a request queue; the rules do not execute the group rotation or reserve the destination SS. Without Main or a trusted backend processing it, it does not complete autonomous group rotation.
+- `events/$eventId/results/$driverId/$stage` has a direct Marshal write path tied to the active lock and session, with basic result/cutoff/status validation. This can be a candidate for direct result persistence, but the current trusted engine additionally records reservation receipts, conflict state, first-start history and group completion. Those related state transitions must not be silently dropped.
+- `events/$eventId/penalties/$driverId/$stage` is similarly restricted to new writes by the active Marshal path and does not provide the complete trusted-engine validation of all event penalty-rule semantics.
+- `events/$eventId/groupRotationV28` is organiser-write-only apart from a narrow first-start audit leaf. Thus the existing autonomous group rotation algorithm cannot directly update the full group plan under these rules.
+- `raceModes/$eventId` is organiser-write-only and enforces one-way A-to-B mode. This can remain a separate Main action, but all subsequent client write rules must check the resulting mode.
+- `marshalSessions/$eventId/$uid` prevents a Marshal from turning a disabled session back on or changing its session/token identity. Keep this protection.
+- `stageResetAuthorizations` is currently write-denied in v29. The old PIN hash/reset path is not a Spark-compatible substitute for the trusted unlock function. Keep the existing production password verification path unchanged and do not enable this reset path in the Spark branch.
+
+### Consequence
+
+The current v29 rules are not a ready-made Spark-only Plan B2 implementation. In particular, Marshal reservation writes and group-plan rotation are deliberately routed through trusted server logic. A correct Spark-only implementation needs explicit, narrowly-scoped rules and a redesigned state machine; removing the function URL from the client or granting broader writes will not make the workflow work safely.
+
+## 9. Current conclusion
 
 A Spark-only Plan B2 may be feasible for some operations, but the current Cloud Function is doing trusted validation and a cross-path Admin SDK transaction. A direct browser-to-RTDB rewrite is not a drop-in replacement. The largest unresolved issue is safely committing authoritative results and rotation receipts while preserving the existing `events/$eventId/results` contract. This must be solved before enabling autonomous Plan B2. No production deployment is authorised by this design document.
