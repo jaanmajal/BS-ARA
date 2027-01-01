@@ -76,6 +76,13 @@ async function main() {
       await seedEvent('UNLOCK-TEST', false);
       await set(ref(db, 'events/GROUP-BLOCK-TEST'), { groupRotationV28: { enabled: true } });
       await set(ref(db, 'raceModes/GROUP-BLOCK-TEST'), { mode: 'A', version: 0 });
+      for (const [eventId, mode] of [['BOOK-TEST','B'],['BOOK-A-TEST','A']]) {
+        await set(ref(db,'events/'+eventId),{drivers:{D1:{name:'Test driver'}},cutoffs:[60000],drawLocks:[true],drawOrders:[['D1']],raceResetId:'one',results:{},penalties:{}});
+        await set(ref(db,'marshalAccessControl/'+eventId),{enabled:true,token:'test-token'});
+        await set(ref(db,'marshalSessions/'+eventId+'/marshal-1'),{enabled:true,token:'test-token',marshalSessionId:'marshal-session-1'});
+        await set(ref(db,'marshalSessions/'+eventId+'/marshal-2'),{enabled:true,token:'test-token',marshalSessionId:'marshal-session-2'});
+        await set(ref(db,'raceModes/'+eventId),{mode,version:1});
+      }
       await set(ref(db, 'events/FREEZE-TEST/planCFreeze484'), { takeoverId: 'example' });
       await set(ref(db, 'controlSessions/HANDOVER-TEST'), { activeSessionId: 'old-device', runActive: false });
       await set(ref(db, 'raceModes/PLAN-A-TEST'), { mode: 'A', version: 0 });
@@ -128,6 +135,24 @@ async function main() {
     await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-A-TEST/penalties/D1/0'),[{name:'Penalty',count:1}]));
     await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-A-TEST/penalties/D1/0'),[{name:'Penalty',count:2}]));
     await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-A-TEST/dnfRosterCount'),1));
+
+    // Main books the whole reservation registry atomically; only the assigned Marshal can read its SS.
+    require('../mobile/marshal-reservations.js');
+    const reservations=globalThis.BSARA_MARSHAL_RESERVATIONS;
+    const manualVisit={status:'active',eventId:'BOOK-TEST',stageIndex:0,reservationId:'manual-visit-1',authUid:'marshal-1',sessionId:'marshal-session-1',drivers:{D1:true},order:['D1'],groupId:'',drawId:'manual-draw-1',epoch:'one'};
+    const bookRef=organiserDb.ref('marshalStageReservations/BOOK-TEST');
+    const booked=await bookRef.transaction(current=>reservations.book(current,manualVisit),undefined,false);
+    assert.equal(booked.committed,true);
+    await assertSucceeds(get(ref(assignedMarshalDb,'marshalStageReservations/BOOK-TEST/SS1')));
+    await assertFails(get(ref(unassignedMarshalDb,'marshalStageReservations/BOOK-TEST/SS1')));
+    await assertFails(set(ref(assignedMarshalDb,'marshalStageReservations/BOOK-TEST/SS2'),manualVisit));
+    const syncSummary={at:1000,sessionId:'marshal-session-1',reservationId:manualVisit.reservationId,pending:0,conflicts:0,proofs:{D1:'proof'},runs:{D1:'RUN-1'}};
+    await assertSucceeds(set(ref(assignedMarshalDb,'marshalSyncStatus/BOOK-TEST/marshal-1'),syncSummary));
+    await assertSucceeds(get(ref(organiserDb,'marshalSyncStatus/BOOK-TEST/marshal-1')));
+    await assertFails(set(ref(assignedMarshalDb,'marshalStageReservations/BOOK-A-TEST/SS1'),manualVisit));
+    const released=await bookRef.transaction(current=>reservations.release(current,manualVisit),undefined,false);
+    assert.equal(released.committed,true);
+    await assertFails(get(ref(assignedMarshalDb,'marshalStageReservations/BOOK-TEST/SS1')));
 
     // Rules also block B for events whose group-rotation workflow is unsupported.
     await assertFails(set(ref(organiserDb,'raceModes/GROUP-BLOCK-TEST'),{mode:'B',version:1}));
