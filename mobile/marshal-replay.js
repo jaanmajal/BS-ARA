@@ -13,6 +13,28 @@ function sameVisit(r,v){
  return r.epoch===a.epoch&&r.groupId===a.groupId&&r.drawId===a.drawId&&
    JSON.stringify(r.order)===JSON.stringify(a.order)&&(!r.groupId||a.order.includes(r.driverId))
 }
+// A Plan B shared-flow visit is authorised by Main's accepted rotation request,
+// not by a marshalStageReservations record. It remains tied to the official
+// Group Rotation draw, race epoch, and the requesting anonymous session.
+function sharedVisit(plan,eventId,stageIndex,request,uid,sessionId,epoch){
+ const si=Number(stageIndex),stage='SS'+(si+1),groupId=String(request?.groupId||''),requestId=String(request?.requestId||'');
+ const group=plan?.groups?.[groupId],receipt=plan?.processedRequests?.[requestId];
+ const v={groupRotationV28:plan,raceResetId:String(epoch||'')},a=assignment(v,si);
+ const order=a.order.map(String),members=Array.isArray(group?.members)?group.members.map(String):
+  Object.entries(group?.members||{}).filter(([,value])=>value!==false&&value!=null).map(([id])=>String(id));
+ if(!Number.isInteger(si)||si<0||si>19||!eventId||!uid||!sessionId||!requestId||
+    request?.status!=='accepted'||String(request.authUid||'')!==String(uid)||
+    String(request.sessionId||'')!==String(sessionId)||String(request.epoch||'')!==String(epoch||'')||
+    String(request.destination||'')!==stage||Number(request.visitIndex)!==Number(group?.visitIndex)||
+    !plan?.enabled||plan.phase!=='RACING'||!group||group.currentStage!==stage||
+    !['READY','RACING'].includes(group.status)||plan.stageOwners?.[stage]!==groupId||
+    !plan.stages?.[stage]?.included||!plan.stages[stage].open||plan.stages[stage].cancelled||
+    a.groupId!==groupId||!a.drawId||!order.length||new Set(order).size!==order.length||
+    order.length!==members.length||members.some(id=>!order.includes(id))||
+    receipt?.status!=='accepted'||receipt.groupId!==groupId||receipt.stage!==stage)return null;
+ return {...a,eventId:String(eventId),stageIndex:si,authUid:String(uid),sessionId:String(sessionId),
+  requestId,visitIndex:Number(request.visitIndex),reservationId:'',drivers:Object.fromEntries(order.map(id=>[id,true]))};
+}
 async function replay(r,c){
  const {eventId,stageIndex:s,driverId:d,runId}=r;
  const path='results/'+d+'/'+s,pen='penalties/'+d+'/'+s;
@@ -64,5 +86,5 @@ async function replay(r,c){
  if(!(await inspect()).done)throw Error('Verification interrupted.');
  await c.ack(r,'events/'+eventId+'/'+path);
 }
-root.BSARA_REPLAY=Object.freeze({assignment,sameVisit,replay});
+root.BSARA_REPLAY=Object.freeze({assignment,sameVisit,sharedVisit,replay});
 })(globalThis);
