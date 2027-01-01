@@ -6,7 +6,7 @@ const { ref, set, update, get } = require('firebase/database');
 
 const PROJECT_ID = 'demo-bsara-plan-c';
 const ORGANISER_UID = 'cs3Papt9wmcoTCD92Vggf0xcvX02';
-const RULES = fs.readFileSync('firebase_rules_v28.json', 'utf8');
+const RULES = fs.readFileSync('firebase_rules_v29.json', 'utf8');
 
 async function main() {
   const env = await initializeTestEnvironment({
