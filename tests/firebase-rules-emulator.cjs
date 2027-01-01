@@ -181,6 +181,10 @@ async function main() {
     // Plan B uses the same Plan A stage lock/result flow without a separate reservation.
     const planBGroupLock={status:'running',eventId:'PLAN-B-GROUP-LOCK-TEST',stage:'SS1',authUid:'marshal-1',marshalSessionId:'marshal-session-1',driverId:'D1',runId:'PLAN-B-GROUP-RUN'};
     await assertFails(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/groupRotationV28'),{enabled:true,phase:'RACING'}),'Marshal cannot write the official Group Rotation plan directly');
+    await assertFails(set(ref(unassignedMarshalDb,'rotationRequests/PLAN-B-GROUP-LOCK-TEST/G'),{
+      requestId:'takeover-request',groupId:'G',destination:'SS1',visitIndex:1,authUid:'marshal-2',
+      sessionId:'marshal-session-2',epoch:'epoch-1',status:'pending',requestedAt:1200
+    }),'Another Marshal cannot replace an accepted request before the group completes');
     await assertFails(set(ref(unassignedMarshalDb,'stageLocks/PLAN-B-GROUP-LOCK-TEST/SS1'),{...planBGroupLock,authUid:'marshal-2',marshalSessionId:'marshal-session-2',runId:'UNAUTHORISED-RUN'}),'A different Marshal session cannot claim another Marshal\'s accepted SS request');
     await assertFails(set(ref(assignedMarshalDb,'stageLocks/PLAN-B-GROUP-LOCK-TEST/SS1'),{...planBGroupLock,driverId:'D2',runId:'OUTSIDE-DRAW'}),'A Marshal cannot claim a driver outside Main\'s official draw');
     await assertSucceeds(set(ref(assignedMarshalDb,'stageLocks/PLAN-B-GROUP-LOCK-TEST/SS1'),planBGroupLock));
@@ -189,6 +193,15 @@ async function main() {
     await assertSucceeds(set(ref(assignedMarshalDb,'events/PLAN-B-GROUP-LOCK-TEST/results/D1/0'),{runId:'PLAN-B-GROUP-RUN',status:'finish',source:'timer',marshalName:'Test Marshal',at:1000,ms:1234}));
     await assertSucceeds(set(ref(assignedMarshalDb,'stageLocks/PLAN-B-GROUP-LOCK-TEST/SS1'),null));
     await assertSucceeds(set(ref(assignedMarshalDb,'marshalSessions/PLAN-B-GROUP-LOCK-TEST/marshal-1/activeLock'),null));
+    await update(ref(db,'events/PLAN-B-GROUP-LOCK-TEST/groupRotationV28/groups/G'),{
+      status:'CHOOSING',currentStage:null,visitIndex:2,completedStages:{SS1:true}
+    });
+    await set(ref(db,'events/PLAN-B-GROUP-LOCK-TEST/groupRotationV28/stageOwners'),{});
+    await set(ref(db,'events/PLAN-B-GROUP-LOCK-TEST/groupRotationV28/stages/SS2'),{included:true,open:true});
+    await assertSucceeds(set(ref(unassignedMarshalDb,'rotationRequests/PLAN-B-GROUP-LOCK-TEST/G'),{
+      requestId:'plan-b-request-2',groupId:'G',destination:'SS2',visitIndex:2,authUid:'marshal-2',
+      sessionId:'marshal-session-2',epoch:'epoch-1',status:'pending',requestedAt:2000
+    }),'A new Marshal may request the next SS only after Main completes the previous visit');
 
     // Marshal submits only a session-bound request; Main owns the official draw transaction and acknowledgement.
     const rotationRequest={requestId:'b-request-1',groupId:'G',destination:'SS2',visitIndex:1,authUid:'marshal-1',sessionId:'marshal-session-1',epoch:'epoch-1',status:'pending',requestedAt:1000};
