@@ -9,6 +9,9 @@ rules=subprocess.check_output(['node','tests/plan-b-starlink-fixture.cjs'])
 def seed(path,body):
  url='http://127.0.0.1:9000/'+path+'.json?ns=demo-bsara'
  http.urlopen(http.Request(url,method='PUT',data=body,headers={'Authorization':'Bearer owner','Content-Type':'application/json'}),timeout=15).read()
+def read_event():
+ # Read the committed state independently of all three browser caches.
+ return json.load(http.urlopen('http://127.0.0.1:9000/events/CAMP-77.json?ns=demo-bsara',timeout=5))
 if json.load(http.urlopen('http://127.0.0.1:9000/.json?ns=demo-bsara',timeout=15)) is not None:
  raise RuntimeError('Use a fresh disposable emulator only')
 seed('.settings/rules',rules)
@@ -217,12 +220,13 @@ with sync_playwright() as w:
  start(order1[0]);save(order1[0])
  # Replacement Marshal joins mid-stage. No redraw, no first-starter reset.
  prior=p
- before=m.evaluate("snapshot()")
+ until(lambda:bool(read_event().get('results',{}).get(order1[0])),'first result committed')
+ before=read_event()
  p=tab('marshal-2',0)
  p.wait_for_function("RaceOps.modeB()&&phone().currentStage==='SS1'&&phone().order.length===2")
  handover('marshal-2','marshal-1')
  until(lambda:prior.evaluate("!phone().ready&&!phone().sharedVisit"),'old session revoked')
- after=m.evaluate("snapshot()")
+ after=read_event()
  assert before['results']==after['results'] and before.get('penalties')==after.get('penalties')
  assert before['groupRotationV28']['orders']==after['groupRotationV28']['orders']
  assert before['groupRotationV28']['groups']==after['groupRotationV28']['groups']
@@ -247,7 +251,7 @@ with sync_playwright() as w:
  # Reproduce a legacy, partially timed Pure Time Attack draw. Emulator only.
  prior.close();p.close()
  ids='abcdefghi'
- first=before['groupRotationV28']['groups']['G1']['firstStartByStage']['SS1']
+ first=before['groupRotationV28']['groups']['G1']['firstStartByStage']['SS1'].copy()
  first.update(driverId='a',runId='past-a')
  plan.update(groups={'G1':dict(members={d:True for d in ids},status='READY',currentStage='SS1',
   visitIndex=0,firstStartByStage={'SS1':first})},stageOwners={'SS1':'G1'},
@@ -265,7 +269,7 @@ with sync_playwright() as w:
  assert p.evaluate("phone().driver==='d'&&phone().options.length===6&&!phone().running"),p.evaluate('phone()')
  start('d')
  assert m.evaluate("snapshot('stageLocks/CAMP-77/SS1').then(x=>x.driverId==='d'&&x.authUid==='marshal-3'&&x.status==='running')")
- after=m.evaluate("snapshot()")
+ after=read_event()
  assert after['results']==event['results']
  assert after['groupRotationV28']['orders']['G1']['SS1']['order']==list(ids)
  assert after['groupRotationV28']['groups']['G1']['firstStartByStage']['SS1']==first
