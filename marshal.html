@@ -2172,8 +2172,11 @@ let checkedVisit=null,checkedAudit=null,visitRead=0;
 function planBReady(){
  if(window.RaceOps?.blocked?.())return false;
  if(!window.RaceOps?.modeB())return true;
- // Plan B follows the normal Plan A stage-lock workflow. A verified Marshal
- // session can keep an already-started run locally; new runs still need Firebase.
+ if(window.BSARA_MARSHAL_RESERVATIONS_ENABLED)
+  return !!(checkedVisit&&marshalSessionVerified&&!marshalAccessRevoked&&!expiredMarshal()&&
+   BSARA_MARSHAL_RESERVATIONS.valid(checkedVisit,activeEventId(),Number(stage),auth?.currentUser?.uid,marshalSessionId,String(selected()),data));
+ // New Plan B uses the same stage-lock workflow as Plan A; no Main-assigned
+ // reservation is required.
  return !!(marshalSessionVerified&&!marshalAccessRevoked&&!expiredMarshal());
 }
 let faultReleaseBusy=false,startOutboxEvent='',startPendingRows=[],startSession=null;
