@@ -165,7 +165,7 @@ async function main() {
     const syncSummary={at:1000,sessionId:'marshal-session-1',reservationId:manualVisit.reservationId,pending:0,conflicts:0,proofs:{D1:'proof'},runs:{D1:'RUN-1'}};
     await assertSucceeds(set(ref(assignedMarshalDb,'marshalSyncStatus/BOOK-TEST/marshal-1'),syncSummary));
     await assertSucceeds(get(ref(organiserDb,'marshalSyncStatus/BOOK-TEST/marshal-1')));
-    await assertFails(set(ref(assignedMarshalDb,'marshalStageReservations/BOOK-A-TEST/SS1'),manualVisit));
+    await assertFails(set(ref(assignedMarshalDb,'marshalStageReservations/BOOK-A-TEST/SS1'),{...manualVisit,eventId:'BOOK-A-TEST'}));
     const released=await bookRef.transaction(current=>reservations.release(current,manualVisit),undefined,false);
     assert.equal(released.committed,true);
     await assertFails(get(ref(assignedMarshalDb,'marshalStageReservations/BOOK-TEST/SS1')));
