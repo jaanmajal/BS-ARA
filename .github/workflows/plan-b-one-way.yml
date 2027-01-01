@@ -54,7 +54,7 @@ jobs:
           node tests/unlock.test.cjs
       - name: Test Firebase Rules v29 in Realtime Database Emulator
         run: |
-          npm install --no-save firebase@10.12.5 @firebase/rules-unit-testing firebase-tools
+          npm install --no-save firebase@10.12.5 @firebase/rules-unit-testing@3.0.3 firebase-tools
           npx firebase emulators:exec --only database --project demo-bsara "node tests/reservation-emulator.cjs && node tests/firebase-rules-emulator.cjs"
       - name: Validate Firebase Rules JSON
         run: |
