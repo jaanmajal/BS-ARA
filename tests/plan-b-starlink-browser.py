@@ -72,12 +72,12 @@ def tab(uid,i):
  file='index.html' if i<0 else 'marshal.html'
  html=Path(file).read_text().replace('<script src="mobile/race-operations.js">','<script>window.BSARA_OPERATIONS_READY=true</script><script src="mobile/race-operations.js">')
  mark='async function bs28Pulse()' if i<0 else 'async function bs28SelectSS()'
- html=html.replace(mark,(main if i<0 else phone)+';\\n'+mark)
+ html=html.replace(mark,(main if i<0 else phone)+';\n'+mark)
  def route(r):
   path=urlparse(r.request.url).path.lstrip('/')
   if path=='raceOperations':
    if r.request.method=='OPTIONS':return r.fulfill(status=204,headers={'access-control-allow-origin':'*','access-control-allow-methods':'POST','access-control-allow-headers':'authorization,content-type'})
-   bridge.stdin.write(json.dumps([uid,r.request.post_data_json])+'\\n');bridge.stdin.flush()
+   bridge.stdin.write(json.dumps([uid,r.request.post_data_json])+'\n');bridge.stdin.flush()
    out=json.loads(bridge.stdout.readline())
    print('service',uid,r.request.post_data_json.get('action'),out.get('error','ok'))
    return r.fulfill(status=409 if 'error' in out else 200,json=out,headers={'access-control-allow-origin':'*'})
