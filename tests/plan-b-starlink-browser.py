@@ -44,7 +44,7 @@ setup="""window.connectFixture=async(uid,si)=>{
  window.connected=()=>connectedToServer;
  """
 main=setup+"""
- controlSessionOwner=true;controlSessionId='control';
+ controlSessionOwner=true; // controlSessionId is already set by the mocked MainDevice.id.
  window.pulse=bs28Pulse;
  window.diag=()=>({controlSessionId,controlSessionOwner,bs28PulseBusy,online,connectedToServer});
  dbRef.on('value',s=>{data=normalizeData(s.val());bs28WatchInbox();bs28RenderMain()});
