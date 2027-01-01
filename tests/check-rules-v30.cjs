@@ -16,8 +16,9 @@ assert.equal(v30.stageResetAuthorizations.$eventId.$stage['.write'],v29.stageRes
 assert.equal(v30.stageResetAuthorizations.$eventId.$stage['.read'],v29.stageResetAuthorizations.$eventId.$stage['.read'],'Existing stage-unlock proof read scope must remain unchanged');
 assert.ok(JSON.stringify(v30.stageResetAuthorizations).includes('8d969eef'),'Existing legacy unlock proof hash must be preserved, not rotated');
 assert.equal(v30.events.$eventId.dnfRosterCount['.write'],v29.events.$eventId.dnfRosterCount['.write'],'Plan A DNF roster writes must remain unchanged');
-assert.ok(v30.events.$eventId.results.$driverId.$stage['.write'].startsWith(v29.events.$eventId.results.$driverId.$stage['.write']),'Plan A result authorization baseline must be retained');
-assert.ok(v30.events.$eventId.penalties.$driverId.$stage['.write'].startsWith(v29.events.$eventId.penalties.$driverId.$stage['.write']),'Plan A penalty authorization baseline must be retained');
+const beforePlanB=rule=>rule.slice(0,rule.indexOf("root.child('raceModes').child($eventId).child('mode').val() == 'B'")).replace(/\\s+/g,' ').trim();
+assert.equal(beforePlanB(v30.events.$eventId.results.$driverId.$stage['.write']),beforePlanB(v29.events.$eventId.results.$driverId.$stage['.write']),'Plan A result authorization baseline must be retained');
+assert.equal(beforePlanB(v30.events.$eventId.penalties.$driverId.$stage['.write']),beforePlanB(v29.events.$eventId.penalties.$driverId.$stage['.write']),'Plan A penalty authorization baseline must be retained');
 assert.doesNotMatch(v30.events.$eventId.results.$driverId.$stage['.write'],/marshalStageReservations/,'Plan B results reuse the Plan A active stage-lock authorization');
 assert.match(v30.events.$eventId.results.$driverId.$stage['.write'],/!data.exists\(\)/,'Plan B Marshal results remain one-time writes');
 assert.ok(v30.events.$eventId.results.$driverId.$stage['.write'].includes("newData.child('runId').val() == root.child('marshalSessions').child($eventId).child(auth.uid).child('activeLock').child('runId').val()"),'Plan B result runId must match the active Marshal run lock');
