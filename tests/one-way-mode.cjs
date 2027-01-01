@@ -54,6 +54,8 @@ const main=fs.readFileSync('index.html','utf8');
 const marshal=fs.readFileSync('marshal.html','utf8');
 assert.match(main,/mobile\/spark-engine\.js\?v=manualb2-20270101/);
 assert.match(marshal,/mobile\/spark-engine\.js\?v=manualb2-20270101/);
+assert.match(main,/mobile\/marshal-reservations\.js\?v=manualb2-20270101/);
+assert.match(marshal,/mobile\/marshal-reservations\.js\?v=manualb2-20270101/);
 assert.ok(fs.readFileSync('marshal-sw.js','utf8').includes("CACHE_NAME=CACHE_PREFIX+'v22.9'"),'Marshal service worker cache version is refreshed');
 assert.ok(marshal.includes('MARSHAL v22.9'),'Marshal shows the refreshed shell version');
 require('./marshal-first-start.cjs');
