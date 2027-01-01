@@ -1069,10 +1069,10 @@ const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.R
      const tx=await R.transact(db.ref('events/'+id),x=>x&&onlineNow()&&activeEventId()===id?R.approveFirst(x,row,audit):undefined);
      if(!tx.committed)throw Error('Review changed first starter in Main.');
     });
-    if(first==='verified'&&!locks[stage]&&R.complete(v,row,summaries[row.authUid]))button('Verify and release '+stage,async()=>{
+    if(first==='verified'&&!locks[stage]&&!sessions[row.authUid]?.activeLock&&R.complete(v,row,summaries[row.authUid]))button('Verify and release '+stage,async()=>{
      confirmHere('Approve progression after review?');
-     const live=await read('events'),latest=await read('marshalSyncStatus');
-     if(live.planCFreeze484||live.planCPrimary47?.active===true||R.firstState(live,row,undefined)!=='verified'||!R.complete(live,row,latest[row.authUid])||(await read('stageLocks'))[stage]||id!==activeEventId())throw Error('Plan C freeze or stage state changed');
+     const [live,latest,latestSessions]=await Promise.all(['events','marshalSyncStatus','marshalSessions'].map(read));
+     if(live.planCFreeze484||live.planCPrimary47?.active===true||latestSessions[row.authUid]?.activeLock||R.firstState(live,row,undefined)!=='verified'||!R.complete(live,row,latest[row.authUid])||(await read('stageLocks'))[stage]||id!==activeEventId())throw Error('Plan C freeze, Marshal lock or stage state changed');
      await all.get();
      const tx=await R.transact(all,x=>onlineNow()&&id===activeEventId()?R.release(x,row):undefined);
      if(!tx.committed)throw Error('Reservation changed. Refresh before releasing.');
