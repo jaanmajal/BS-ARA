@@ -1811,8 +1811,7 @@ async function localVisit(s,d){
  return visit;
 }
 async function ensureMarshalStageReservation(driverId,stageIndex){
- if(window.RaceOps?.modeB())return {ok:false,error:'Plan B • verify the assigned SS at base before START.'};
- if(!marshalLinkMode)return {ok:true,reservation:null};
+ if(!marshalLinkMode||!window.BSARA_MARSHAL_RESERVATIONS_ENABLED)return {ok:true,reservation:null};
  if(!window.BSARA_OFFLINE_STORE)return {ok:false,error:'Offline result storage is not available.'};
  const eventId=activeEventId(),authUid=String(auth?.currentUser?.uid||''),sessionId=String(marshalSessionId||'');
  if(!marshalSessionVerified||!authUid||!sessionId)return {ok:false,error:'Marshal identity has not been verified. Reconnect at base before continuing.'};
