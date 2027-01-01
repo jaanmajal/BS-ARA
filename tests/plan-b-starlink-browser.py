@@ -92,6 +92,7 @@ def tab(uid,i):
  t.goto('http://localhost/'+file+('' if i<0 else '?event=CAMP-77&marshal=1&token=training'))
  t.evaluate('a=>connectFixture(...a)',[uid,i])
  t.evaluate('RaceOps.observe()')
+ t.wait_for_function('connected()===true',timeout=15000)
  if i>=0:t.wait_for_function('phone().live===true',timeout=15000) if 'live' in t.evaluate('Object.keys(phone())') else None
  return t
 
@@ -139,6 +140,7 @@ with sync_playwright() as w:
   assert set(order)=={'a','b'},order
   return order
  m.wait_for_selector('#raceOperations')
+ m.wait_for_function('RaceOps.modeLoaded()',timeout=15000)
  m.click('[data-tab="Race"]')
  m.click('[data-panel="marshalStageManagement"]')
  press(m,'#raceOperations [data-mode="B"]')
