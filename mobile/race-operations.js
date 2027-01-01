@@ -55,6 +55,7 @@ function paint(){
  }
  title.textContent=modeB()?'PLAN B  /  STARLINK SMART SYNC':'PLAN A  /  ONLINE';
  msg.textContent=event+' · '+(loaded&&host.connectedToServer?'Connected':'Offline / unverified');
+ if(modeB())info.textContent='Same Plan A race workflow. Main Control stays online through Starlink; Marshal phones use Main Wi-Fi or 4G. Saved results sync automatically after reconnection. If all internet is unavailable, use Plan C.';
  for(const b of controls.querySelectorAll('[data-mode]')){
   const mode=b.dataset.mode,active=mode===state.mode,locked=state.mode==='B'&&mode==='A';
   b.disabled=busy||locked||active;
