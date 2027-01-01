@@ -2429,10 +2429,13 @@ async function reconcileRuns(owner,bound){
   const all=await BSARA_OFFLINE_STORE.listAll(owner),uid=auth.currentUser.uid;
   const active=(await BSARA_OFFLINE_STORE.listReservations(owner)).filter(x=>x.authUid===uid&&x.sessionId===marshalSessionId);
   for(const v of active){
-   const current=(await app.database().ref(BSARA_MARSHAL_RESERVATIONS.pathFor(owner,v.stageIndex)).get()).val();
-   if(current?.reservationId!==v.reservationId){await BSARA_OFFLINE_STORE.clearReservation(owner,v.stageIndex,v.reservationId);continue}
+   let current=null;
+   try{current=(await app.database().ref(BSARA_MARSHAL_RESERVATIONS.pathFor(owner,v.stageIndex)).get()).val();}
+   catch(e){if(e?.code!=='PERMISSION_DENIED')throw e;}
+   if(current?.reservationId!==v.reservationId){await BSARA_OFFLINE_STORE.clearReservation(owner,v.stageIndex,v.reservationId,true);continue}
    const own=all.filter(x=>x.reservationId===v.reservationId),problems=own.filter(x=>x.status==='conflict');
-   await app.database().ref('marshalSyncStatus/'+owner+'/'+uid).set({at:Date.now(),sessionId:marshalSessionId,reservationId:v.reservationId,pending:own.filter(x=>x.status==='pending').length,conflicts:problems.length,review:problems.map(x=>x.driverId+' '+x.conflictReason),proofs:Object.fromEntries(own.filter(x=>x.status==='synced'&&x.receipt?.verified).map(x=>[x.driverId,BSARA_MARSHAL_RESERVATIONS.proof(x.result,x.penalties)])),runs:Object.fromEntries(own.filter(x=>x.status==='synced').map(x=>[x.driverId,x.runId]))});
+   try{await app.database().ref('marshalSyncStatus/'+owner+'/'+uid).set({at:Date.now(),sessionId:marshalSessionId,reservationId:v.reservationId,pending:own.filter(x=>x.status==='pending').length,conflicts:problems.length,review:problems.map(x=>x.driverId+' '+x.conflictReason),proofs:Object.fromEntries(own.filter(x=>x.status==='synced'&&x.receipt?.verified).map(x=>[x.driverId,BSARA_MARSHAL_RESERVATIONS.proof(x.result,x.penalties)])),runs:Object.fromEntries(own.filter(x=>x.status==='synced').map(x=>[x.driverId,x.runId]))});}
+   catch(e){if(e?.code==='PERMISSION_DENIED'){await BSARA_OFFLINE_STORE.clearReservation(owner,v.stageIndex,v.reservationId,true);continue}throw e;}
   }
  }
 }
