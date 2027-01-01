@@ -72,7 +72,11 @@ phone=setup+"""
   selected:$('driver').value,options:Array.from($('driver').options).map(o=>({value:o.value,text:o.text})),
   marshalName,marshalLinkMode,marshalSessionVerified,bs28Starting,flushing,replaying,releasing,
   localStageLock,activeLock:startSession?.activeLock||null,stageLockStored:localStorage.getItem(stageLockLocalKey('CAMP-77')),
-  sync:$('syncMsg').textContent});
+  sync:$('syncMsg').textContent,blocked:window.RaceOps?.blocked?.(),groupRotationActive:bs28IsActive(),
+  scoringFormat:data.scoringFormat,formatValid:!!BS28_SCORING.normalizeFormat(data.scoringFormat),
+  planCFreeze:data.planCFreeze484||null,planCPrimary:data.planCPrimary47||null,
+  localPlanC:localStorage.getItem('planC-primary:CAMP-77'),
+  checkedVisit,sharedVisit:bs28ReadSharedVisit(),visitTarget:visitTarget?{key:visitTarget.key,order:visitTarget.order,error:visitTarget.error}:null});
  window.flush=flushPending;window.store=()=>Promise.race([BSARA_OFFLINE_STORE.listAll('CAMP-77'),new Promise((_,reject)=>setTimeout(()=>reject(new Error('offline store timed out')),5000))]);
 }"""
 errors=[]
@@ -156,6 +160,7 @@ with sync_playwright() as w:
    print('START STATUS',p.locator('#syncMsg').inner_text() if p.locator('#syncMsg').count() else '',flush=True)
    print('RUN INFO',p.locator('#runInfo').inner_text() if p.locator('#runInfo').count() else '',flush=True)
    print('REMOTE LOCKS',p.evaluate("Promise.all([snapshot('stageLocks/CAMP-77'),snapshot('marshalSessions/CAMP-77/marshal-1')])"),flush=True)
+   print('PLAN B AUTH DATA',p.evaluate("Promise.all(['rotationRequests/CAMP-77','events/CAMP-77/groupRotationV28','marshalStageReservations/CAMP-77','marshalAccessControl/CAMP-77','raceModes/CAMP-77'].map(x=>snapshot(x)))"),flush=True)
    print('PAGE TEXT',p.locator('body').inner_text()[-2500:],flush=True)
    raise
  def save(driver,offline=False):
