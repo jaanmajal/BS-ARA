@@ -35,6 +35,8 @@ The emulator project ID is a demo ID. Tests do not connect to the production Fir
 
 ## Trusted function staging and required configuration
 
+**Plan C compatibility boundary:** `raceOperations` is an online Firebase service for Plan A/Plan B2 only. It is not part of the Plan C laptop ZIP, is not installed on the laptop, and is not needed by Plan C local routes. The Plan C laptop continues to use its own local server, local database and local Wi-Fi Marshal workflow. Once Plan C is activated, online B2 operations are frozen and the laptop continues without internet. Do not change Plan C server routes to proxy to this function.
+
 The function source is assembled into an isolated deployable directory:
 
 ```sh
