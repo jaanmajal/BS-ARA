@@ -1004,7 +1004,6 @@ const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.R
 // Marshals submit a scoped SS request; Main Control validates it, reserves the
 // stage in the official Group Rotation plan, and generates the driver order.
 // There is deliberately no Main-to-Marshal manual assignment panel.
-const isPlanBTest=id=>id===activeEventId()&&!!(window.RaceOps?.modeB()||window.RaceOps?.pilot());
 
 function refreshAdmin(){
  const correct=$('correct');if(correct)correct.disabled=!!pendingRun;
