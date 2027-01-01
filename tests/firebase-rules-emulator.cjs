@@ -145,8 +145,8 @@ async function main() {
     assert.equal((await get(ref(organiserDb,'raceDesk/APP-MODE/seq'))).val(),1);
     const unsupported=action=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action,event:'APP-MODE',session:'main',stage:'SS1'},()=>true);
     await assert.rejects(unsupported('reserve'),/direct Spark reservation mutations are disabled/);
-    await assert.rejects(unsupported('rotate'),/Autonomous operations are disabled/);
-    await assert.rejects(unsupported('sync'),/Autonomous operations are disabled/);
+    await assert.rejects(unsupported('rotate'),/Plan A stage-lock and Main-coordinated rotation workflow/);
+    await assert.rejects(unsupported('sync'),/Plan A stage-lock and Main-coordinated rotation workflow/);
     const groupMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-GROUP',session:'main',mode:'B',version:0},()=>true);
     assert.equal((await groupMode()).state.mode,'B','Plan B mode accepts an event with Group Rotation enabled');
     const noDrawMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-NODRAW',session:'main',mode:'B',version:0},()=>true);
