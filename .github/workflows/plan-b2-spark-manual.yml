@@ -1,26 +1,39 @@
-name: BS-ARA Plan B2 Spark manual release
+name: BS-ARA Plan B Starlink / Plan A-compatible workflow
 
 on:
   push:
     branches:
       - feature/plan-b2-spark-manual
+      - feature/plan-b2-plan-a-workflow
   pull_request:
     branches:
       - main
     paths:
       - index.html
       - marshal.html
+      - marshal-sw.js
       - mobile/race-operations.js
       - mobile/spark-engine.js
       - mobile/spark-db.js
       - mobile/marshal-replay.js
       - mobile/marshal-reservations.js
       - firebase_rules_v29.json
+      - firebase_rules_v30.json
       - firebase_rules_v29_copy_paste.txt
+      - firebase_rules_v30_copy_paste.txt
       - tests/check-rules-v29.cjs
+      - tests/check-rules-v30.cjs
       - tests/firebase-rules-emulator.cjs
+      - tests/firebase-rules-v30-emulator.cjs
       - tests/reservation-emulator.cjs
+      - tests/plan-b-starlink-browser.py
+      - tests/plan-b-starlink-fixture.cjs
+      - tests/operations-bridge.cjs
       - tests/ownership-model.cjs
+      - tests/plan-b-starlink-fixture.cjs
+      - tests/plan-b-starlink-browser.py
+      - firebase.plan-b2-v30.json
+      - PLAN-B2-V30-DEPLOYMENT.md
       - SPARK-ONLY-PLAN-B2-MANUAL-SCOPE.md
       - .github/workflows/plan-b2-spark-manual.yml
   workflow_dispatch:
@@ -45,16 +58,36 @@ jobs:
           node --check mobile/spark-db.js
           node --check mobile/marshal-replay.js
           node --check mobile/marshal-reservations.js
-          node --check mobile/marshal-reservations.js
           node --check tests/check-rules-v29.cjs
+          node --check tests/check-rules-v30.cjs
           node --check tests/firebase-rules-emulator.cjs
+          node --check tests/firebase-rules-v30-emulator.cjs
           node --check tests/reservation-emulator.cjs
           node --check tests/ownership-model.cjs
+          node --check marshal-sw.js
+          node --check tests/one-way-mode.cjs
+          node --check tests/plan-b-starlink-fixture.cjs
       - name: Validate candidate Rules and copy-paste parity
         run: |
           node tests/check-rules-v29.cjs
-          node -e "const fs=require('fs'); const a=JSON.parse(fs.readFileSync('firebase_rules_v29.json','utf8')); const b=JSON.parse(fs.readFileSync('firebase_rules_v29_copy_paste.txt','utf8')); if(JSON.stringify(a)!==JSON.stringify(b)) throw new Error('Rules v29 files differ');"
+          node tests/check-rules-v30.cjs
+          node -e "const fs=require('fs'); for(const v of ['v29','v30']){const a=JSON.parse(fs.readFileSync('firebase_rules_'+v+'.json','utf8'));const b=JSON.parse(fs.readFileSync('firebase_rules_'+v+'_copy_paste.txt','utf8'));if(JSON.stringify(a)!==JSON.stringify(b))throw new Error('Rules '+v+' files differ');}"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright Chromium for browser regressions
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m py_compile tests/plan-b-starlink-browser.py
+      - name: Resolve Chromium executable
+        id: chromium
+        run: |
+          echo "path=$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" >> "$GITHUB_OUTPUT"
       - name: Run Plan C and existing scoring regression suites
+        env:
+          CHROME: ${{ steps.chromium.outputs.path }}
         run: |
           node v30/test.cjs
           node v30/review.test.cjs
@@ -68,11 +101,25 @@ jobs:
           node tests/emergency484.cjs
       - name: Install Firebase emulator test tools
         run: npm install --prefix operations --no-save firebase-tools @firebase/rules-unit-testing firebase
-      - name: Test candidate v29 Rules in the Realtime Database emulator
+      - name: Test published v29 baseline Rules in the Realtime Database emulator
         env:
           NODE_PATH: ${{ github.workspace }}/operations/node_modules
         run: operations/node_modules/.bin/firebase emulators:exec --only database --project demo-bsara-plan-c "node tests/firebase-rules-emulator.cjs"
+      - name: Test candidate v30 Rules in the Realtime Database emulator
+        env:
+          NODE_PATH: ${{ github.workspace }}/operations/node_modules
+        run: operations/node_modules/.bin/firebase emulators:exec --only database --project demo-bsara-plan-b2-v30 "node tests/firebase-rules-v30-emulator.cjs"
+      - name: Run Plan B Starlink browser integration
+        env:
+          NODE_PATH: ${{ github.workspace }}/operations/node_modules
+          CHROME: ${{ steps.chromium.outputs.path }}
+        run: operations/node_modules/.bin/firebase emulators:exec --only database --config firebase.plan-b2-v30.json --project demo-bsara "python tests/plan-b-starlink-browser.py"
       - name: Test reservation contention and offline replay model
         env:
           NODE_PATH: ${{ github.workspace }}/operations/node_modules
         run: operations/node_modules/.bin/firebase emulators:exec --only database --project demo-bsara-plan-c "node tests/reservation-emulator.cjs"
+      - name: Test Plan B Starlink workflow in browser
+        env:
+          NODE_PATH: ${{ github.workspace }}/operations/node_modules
+          CHROME: ${{ steps.chromium.outputs.path }}
+        run: operations/node_modules/.bin/firebase emulators:exec --only database --project demo-bsara-plan-b "python tests/plan-b-starlink-browser.py"

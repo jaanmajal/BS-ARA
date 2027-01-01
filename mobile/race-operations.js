@@ -4,7 +4,7 @@ window.installRaceOps=host=>{
 const $=id=>document.getElementById(id),clone=structuredClone,phone=host.phone,store=window.BSARA_OFFLINE_STORE;
 const cache=id=>'bsara-mode:'+id;
 const ready=()=>window.BSARA_OPERATIONS_READY===true||!!(event&&localStorage.getItem('spark-ready:'+event)==='1');
-const pilot=()=>!ready()&&host.activeEventId()==='PLANB-TEST';
+const pilot=()=>false;
 let event='',sub,watch,primaryRef,primaryListener,state={mode:'A',version:0},loaded=false;
 const el=(tag,text,parent)=>{const n=document.createElement(tag);n.textContent=text;parent?.append(n);return n};
 const panel=el('section','');panel.id='raceOperations';panel.className='card';
@@ -40,30 +40,30 @@ function paint(){
   for(const b of controls.querySelectorAll('button'))b.disabled=true;
   return;
  }
- if($('pilotControls'))$('pilotControls').hidden=!(pilot()||modeB());
+ if($('pilotControls'))$('pilotControls').hidden=true;
  if($('pilotVerify'))$('pilotVerify').hidden=!pilot();
  if(!ready()){
   panel.hidden=phone;
-  title.textContent=pilot()?'PLAN B  /  PHONE TRIAL':'PLAN A  /  ONLINE';
+  title.textContent=state.mode==='B'?'PLAN B  /  STARLINK SYNC':pilot()?'PLAN B  /  PHONE TRIAL':'PLAN A  /  ONLINE';
   msg.textContent=event+' · '+(host.connectedToServer?'Connected':'Offline');
-  info.textContent=pilot()?'Use Main Control manual assignment to assign an SS to this phone.':'Plan B manual assignment requires an enabled Marshal session and a locked SS draw. Plan A remains available.';
+  info.textContent=pilot()?'Plan B test mode. Use the standard SS selection and Main Control rotation workflow.':'Plan B uses the same SS selection, driver order and Group Rotation workflow as Plan A. Main Control stays online through Starlink; Marshal results sync over Wi-Fi or 4G when available. If all devices lose internet, use Plan C.';
   for(const b of controls.querySelectorAll('button')){
    b.disabled=!pilot()||b.dataset.mode!=='B';
    b.setAttribute('aria-pressed',String(b.dataset.mode===(pilot()?'B':'A')));
   }
   return;
  }
- title.textContent=modeB()?'PLAN B  /  MANUAL':'PLAN A  /  ONLINE';
+ title.textContent=modeB()?'PLAN B  /  STARLINK SYNC':'PLAN A  /  ONLINE';
  msg.textContent=event+' · '+(loaded&&host.connectedToServer?'Connected':'Offline / unverified');
  for(const b of controls.querySelectorAll('[data-mode]')){
   const mode=b.dataset.mode,active=mode===state.mode,locked=state.mode==='B'&&mode==='A';
   b.disabled=busy||locked||active;
-  b.textContent=locked?'Plan A · Locked':active?'Plan '+mode+' · Active':mode==='A'?'Plan A · Online':'Plan B · Manual';
+  b.textContent=locked?'Plan A · Locked':active?'Plan '+mode+' · Active':mode==='A'?'Plan A · Online':'Plan B · Starlink / Auto Sync';
   b.title=locked?'Plan B is permanent for this event. Create a new event to use Plan A.':mode==='B'&&!active?'Switching to Plan B is permanent for this event.':'';
   b.setAttribute('aria-pressed',String(active));
  }
  if(phone)controls.hidden=!modeB();
- for(const b of controls.querySelectorAll('[data-plan-a-only]'))b.hidden=modeB();
+ for(const b of controls.querySelectorAll('[data-plan-a-only]'))b.hidden=false;
 }
 function observe(){
  const id=host.activeEventId();
@@ -148,16 +148,49 @@ async function send(row){
  }
 }
 async function rotate(gid,dest){
- const p=host.bs28Plan(),id=host.activeEventId(),requestId=crypto.randomUUID();
- if(!confirm('Move '+gid+' to '+dest+' and draw the next order?'))return;
+ const id=host.activeEventId(),uid=String(host.auth?.currentUser?.uid||''),session=String(host.marshalSessionId||''),
+       epoch=host.data?.raceResetId===undefined?'':host.data.raceResetId,now=Date.now(),requestId=crypto.randomUUID();
+ if(!modeB()||!loaded||!uid||!session||!host.online||!host.connectedToServer||!navigator.onLine)
+  throw Error('Reconnect this Marshal to Firebase before requesting the next SS.');
+ if(host.running||host.pendingRun||host.savingResult||host.bs28Submitting)
+  throw Error('Finish and save the current run before selecting the next SS.');
+ if(!confirm('Move '+gid+' to '+dest+'? Main Control will generate and publish the official driver order.'))return;
  host.bs28Submitting=true;
  try{
-  const out=await request('rotate',{stage:dest,groupId:gid,visitIndex:p.groups[gid].visitIndex,epoch:String(host.data.raceResetId||''),requestId});
-  host.bs28LivePlan=out.plan;host.bs28LivePlanEvent=id;host.bs28LivePlanReady=true;
-  localStorage.setItem(host.bs28RequestKey(),JSON.stringify({direct:true,sessionId:host.marshalSessionId,epoch:String(host.data.raceResetId||''),groupId:gid,destination:dest,requestId,savedAt:Date.now()}));
-  host.bs28NextGroupChoice='';host.bs28NextSSChoice='';host.bs28GroupUserChosen=false;
-  host.bs28RenderMarshal();host.render();
-  // The confirmed draw handler queues verification once the official order is applied.
+ if(!await host.verifyMarshalSessionOnline())throw Error('Marshal session is no longer authorised.');
+ const db=host.app?.database();if(!db)throw Error('Firebase is not ready.');
+ // Marshal sessions may read their own session record, but not Main's private
+ // marshalAccessControl node. Firebase Rules validate that private token at write time.
+ const [eventSnap,locksSnap,sessionSnap]=await Promise.all([
+  db.ref('events/'+id).get(),db.ref('stageLocks/'+id).get(),
+  db.ref('marshalSessions/'+id+'/'+uid).get()
+ ]);
+ if(id!==host.activeEventId()||!host.connectedToServer)throw Error('Event or connection changed. Refresh before retrying.');
+ const event=eventSnap.val(),plan=event?.groupRotationV28,g=plan?.groups?.[gid],stage=plan?.stages?.[dest],
+       locks=locksSnap.val()||{},marshal=sessionSnap.val();
+ if(!plan?.enabled||plan.phase!=='RACING'||!g||g.status!=='CHOOSING'||g.currentStage||
+    Number(g.visitIndex||0)!==Number(host.bs28Plan()?.groups?.[gid]?.visitIndex||0))
+  throw Error('This group is no longer ready. Refresh the group list.');
+ if(!stage?.included||!stage.open||stage.cancelled||plan.stageOwners?.[dest]||
+    g.completedStages?.[dest]||locks[dest])
+  throw Error(dest+' is no longer available. Choose another open SS.');
+ if(!marshal?.enabled||marshal.marshalSessionId!==session||
+    String(event.raceResetId??'')!==String(epoch??''))
+  throw Error('Marshal session or event changed. Reconnect and refresh.');
+ const request={status:'pending',authUid:uid,sessionId:session,epoch,groupId:gid,
+  destination:dest,visitIndex:Number(g.visitIndex||0),requestId,at:now};
+ const ref=db.ref('rotationRequests/'+id+'/'+gid);
+ const tx=await ref.transaction(old=>{
+  if(old?.status==='pending')return;
+  return request;
+ },undefined,false);
+ if(!tx.committed)throw Error('A request for this group is already pending. Refresh before selecting again.');
+ host.bs28LivePlan=plan;host.bs28LivePlanEvent=id;host.bs28LivePlanReady=true;
+ localStorage.setItem(host.bs28RequestKey(),JSON.stringify({
+  groupId:gid,destination:dest,requestId,savedAt:now,sessionId:session,epoch
+ }));
+ host.bs28NextGroupChoice='';host.bs28NextSSChoice='';host.bs28GroupUserChosen=false;
+ host.bs28RenderMarshal();host.render();
  }finally{host.bs28Submitting=false;host.bs28RenderMarshal()}
 }
 async function backup(){
@@ -170,7 +203,7 @@ async function backup(){
 }
 async function releaseMarshal(id,ss,item,mode,check,notice){
  const owner=item.authUid,ownerSession=item.sessionId||item.marshalSessionId;
- const assignment=mode==='B'?item.reservationId:item.runId;
+ const assignment=item.reservationId||item.runId;
  check();
  if(!owner||!ownerSession||!assignment||!host.controlSessionOwner)throw Error('Refresh Main first.');
  if(!confirm('Release '+(item.name||item.marshalName||'marshal')+' from '+ss+'? Keep the original order, results and links. Keep the phone online and idle.'))return false;
@@ -180,7 +213,7 @@ async function releaseMarshal(id,ss,item,mode,check,notice){
  const started=Date.now();
  notice.textContent='Checking '+ss+' with the original phone…';
  try{
-  check();await ref.set({ss,nonce,assignment,session:ownerSession,mode,epoch,status:'waiting',at:{'.sv':'timestamp'}});
+  check();await ref.set({ss,nonce,assignment,reservationId:item.reservationId||'',session:ownerSession,mode,epoch,status:'waiting',at:{'.sv':'timestamp'}});
   const status=await new Promise((resolve,reject)=>{
    const stop=()=>{clearTimeout(timer);ref.off('value',read)};
    const read=s=>{const q=s.val();if(q?.nonce!==nonce||q.status!=='waiting'){stop();resolve(q?.nonce===nonce?q.status:'changed')}};
@@ -199,13 +232,13 @@ async function listReleases(box){
  const id=host.activeEventId(),out=await request('status');
  if(id!==host.activeEventId())return;
  box.replaceChildren();
- const mode=out.state.mode,items=mode==='B'?out.visits.map(v=>[v.ss,v]):Object.entries(out.locks);
- if(!items.length)el('p',mode==='A'?'Plan A · No run locked. Marshals can switch freely.':'Plan B · No active reservations.',box);
+ const mode=out.state.mode,items=mode==='B'?[...out.visits.map(v=>[v.ss,v]),...Object.entries(out.locks).filter(([ss])=>!out.visits.some(v=>v.ss===ss))]:Object.entries(out.locks);
+ if(!items.length)el('p',mode==='A'?'Plan A · No run locked. Marshals can switch freely.':'Plan B · No active Marshal runs.',box);
  for(const [ss,v] of items){
   const card=el('div','',box),notice=el('p','',card);
   const check=()=>{if(id!==host.activeEventId()||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave||!host.connectedToServer)throw Error('Check event and connection first.')};
   notice.textContent=[ss,v.groupId,v.name||v.marshalName].filter(Boolean).join(' · ');
-  if(mode==='B'&&!v.remaining.length){el('p','Verify completed results in Recovery.',card);continue}
+  if(mode==='B'&&v.reservationId&&!v.remaining.length){el('p','Verify completed results in Recovery.',card);continue}
   const btn=button(card,'Release Marshal · '+ss,async()=>{
    try{if(await releaseMarshal(id,ss,v,mode,check,notice))btn.hidden=true}
    catch(e){notice.textContent=ss+' · '+e.message}
@@ -219,7 +252,8 @@ async function inspect(){
  const check=()=>{if(host.activeEventId()!==id||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave)throw Error('Refresh the event and finish the active run first.')};
  el('h3','Emergency Marshal Recovery',details);
  el('p',out.visits.length+' reserved · '+Object.keys(out.locks).length+' run locks · '+out.review.length+' for review',details);
- if(state.mode==='A')for(const [stage,l] of Object.entries(out.locks)){
+ if(state.mode==='A'||state.mode==='B')for(const [stage,l] of Object.entries(out.locks)){
+  if(state.mode==='B'&&out.visits.some(v=>v.ss===stage))continue;
   const card=el('article','',details);
   el('strong',stage+' · '+l.marshalName+' · '+l.driverName,card);
   button(card,'Recover failed phone',async()=>{
@@ -312,7 +346,7 @@ function manual(card,v,check){
 }
 window.RaceOps={pilot,ready,modeB,blocked,modeVersion:()=>state.version,modeLoaded:()=>loaded&&event===host.activeEventId(),reconcileClosed,send,rotate,backup,observe,downloadVisit,request};
 if(phone){
- Object.defineProperty(window,'BSARA_MARSHAL_RESERVATIONS_ENABLED',{get:()=>pilot()||modeB(),configurable:true});
+ Object.defineProperty(window,'BSARA_MARSHAL_RESERVATIONS_ENABLED',{get:()=>false,configurable:true});
 
  button(panel,'Export emergency backup',backup);
  if(navigator.getBattery)navigator.getBattery().then(b=>{
@@ -324,14 +358,7 @@ if(phone){
  if(document.readyState==='complete')loadBackup();
  else window.addEventListener('load',loadBackup,{once:true});
  for(const mode of ['A','B']){
-  button(controls,mode==='A'?'Plan A · Online':'Plan B · Manual',async()=>{
-   if(pilot()&&mode==='B'){
-    const pilotPanel=$('pilotControls');
-    document.querySelector('[data-tab="Race"]')?.click();
-    document.querySelector('[data-panel="marshalStageManagement"]')?.click();
-    pilotPanel.parentElement.open=true;pilotPanel.open=true;
-    pilotPanel.scrollIntoView({block:'start'});return;
-   }
+  button(controls,mode==='A'?'Plan A · Online':'Plan B · Starlink / Auto Sync',async()=>{
    if(!loaded||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave||host.hasPendingForEvent(event)||host.flushing)throw Error('Finish all timers, saves and sync first.');
    if(state.mode==='B'&&mode==='A')throw Error('Plan B is permanent for this event. Create a new event to use Plan A.');
    if(state.mode===mode)return;
@@ -372,7 +399,7 @@ window.addEventListener('load',()=>{
  const badge=$('araPlanBadge');
  const displayMode=()=>{
   const label=blocked()?'PLAN C · SCORING PAUSED':pilot()?'PLAN B · TRIAL':!event?'SELECT EVENT':
-   modeB()?'PLAN B · MANUAL':ready()&&!loaded?'CHECKING PLAN':host.connectedToServer&&navigator.onLine?'PLAN A · ONLINE':'PLAN A · OFFLINE';
+   modeB()?'PLAN B · STARLINK SYNC':ready()&&!loaded?'CHECKING PLAN':host.connectedToServer&&navigator.onLine?'PLAN A · ONLINE':'PLAN A · OFFLINE';
   if(badge&&badge.textContent!==label)badge.textContent=label;
   if(document.body.dataset.plan!==label)document.body.dataset.plan=label;
  };

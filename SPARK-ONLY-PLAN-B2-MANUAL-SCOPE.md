@@ -1,63 +1,52 @@
-# Plan B2 — Spark manual-assignment release scope
+# Plan B Starlink — Plan A workflow, Spark-only transport
 
-Status: implementation candidate in draft PR #33. Not deployed.
+> Supersedes the earlier limited manual-assignment Plan B2 scope. Plan B must use the same race workflow and Group Rotation rules as Plan A. The difference is connectivity and result synchronisation only.
 
-## Release objective
+## Intended operating model
 
-Provide a useful Plan B2 workflow on Firebase Spark without Cloud Functions, Cloud Run, Secret Manager, Admin SDK credentials, or any paid service. Keep production v28 unchanged until the complete emulator suite passes and the user explicitly approves deployment.
+- Main Control remains connected to Firebase through Starlink.
+- Marshal phones connect through the Main Wi-Fi when in range or their own 4G connection when available.
+- If a Marshal temporarily loses internet after claiming a stage online, the existing timer continues locally and its result is stored in the durable phone outbox.
+- When connectivity returns, the Marshal app automatically replays the saved result and penalties to Firebase, verifies the official records, and releases the original run lock.
+- If all devices lose internet, stop starting new online stages and use Plan C with the local Wi-Fi router and the existing controlled R5/Main handover.
 
-## Included in the first limited release
+## Same race workflow as Plan A
 
-- Plan A scoring, data paths, and existing user experience remain unchanged.
-- One-way Main-controlled Plan A → Plan B transition, with preflight checks.
-- Plan B is available only for events using a locked manual SS draw. Events with `groupRotationV28.enabled === true` must remain on Plan A in this first release; Main must reject the transition rather than strand an event without supported rotation.
-- Main Control manually assigns one SS and its eligible driver roster to one enabled Marshal session.
-- Main cannot assign to a Marshal session that still has an active/stale stage lock; stale-lock recovery remains unavailable in this limited release.
-- Reservations are written only by the organiser at `marshalStageReservations/$eventId`, using the existing whole-registry RTDB transaction and the `_users` / `_drivers` collision indexes.
-- A reservation is allowed only for a locked manual draw; while that reservation exists, Rules prevent Main from unlocking that SS draw. The draw can be unlocked after the reservation is released.
-- The assigned Marshal can read only their assigned SS reservation, cache it on the phone, record locally while offline, and submit results when reconnected.
-- Marshal result and penalty writes use the existing narrowly-scoped Realtime Database Rules paths. The result remains one-time and bound to the exact event, driver, stage, active run, Marshal session, reservation, cutoff and Plan C guard.
-- The phone replays penalties first and the official result last using separate child-path writes. Retries are idempotent; if the result write fails, the queue remains pending and Main cannot release the reservation until both records are verified.
-- Main verifies the official result/penalty records and absence of an active stage lock, then manually releases the reservation. Main chooses and assigns the next SS.
-- RTDB Rules enforce actor/session ownership, run binding, cutoff/status fields and one-time writes, but cannot execute the full scoring engine or independently validate every penalty rule. Main must review recorded times and penalty counts before release.
-- Existing six-digit stage-unlock UI, password value and legacy Firebase proof flow remain unchanged in this release. The current client-side hash is public in the existing app/rules and must not be represented as strong secret verification; a stronger design is a separate future project.
-- The legacy stage-unlock modal is not a complete B2 reservation/session recovery tool. Do not rely on it to clear a stuck B2 assignment; stale-lock and session recovery remain deferred.
-- Plan C freeze/primary handover and local laptop workflow remain unchanged.
+1. Marshal selects a group and an OPEN/AVAILABLE SS in the existing Group Rotation selector.
+2. The Marshal submits a narrowly scoped `rotationRequests/{eventId}/{groupId}` request. This is not a manual Main assignment.
+3. The online Main coordinator validates the Marshal session, event epoch, group visit, stage availability, locks and pending requests.
+4. Main uses the shared `BS28.nextStartingOrder` and `BS28.reserveForRequest` logic to reserve the SS and save the official driver order in `events/{eventId}/groupRotationV28`.
+5. Marshal receives the official assignment and starts each driver using the existing Plan A stage-lock flow.
+6. After every result is saved and verified and no active stage lock or recovery ticket remains, Main advances the group to `CHOOSING`. The Marshal can select the next available SS.
 
-## Deferred / unavailable in the first limited release
+## Not part of the normal Plan B workflow
 
-- Autonomous Marshal reservation.
-- Automatic group rotation, group stage progression, and first-starter reconciliation.
-- Marshal-to-Marshal replacement.
-- Automatic emergency/stale-lock recovery.
-- Cloud Functions, Secret Manager, and other paid server-side services.
-- Any operation whose invariant cannot be enforced by the existing per-path RTDB Rules and a single RTDB transaction.
+- No separate `marshalStageReservations` row is required for a normal Plan B Group Rotation visit.
+- No Main operator manually assigns every SS to a Marshal.
+- No second draw algorithm, second group state, or second driver roster is introduced.
+- The legacy Spark reservation/replacement engine remains isolated and must not be enabled as the ordinary Plan B path.
+- Plan B does not permit a phone to claim a new stage while fully disconnected. An already-locked run may finish locally; use Plan C if all internet connectivity is unavailable.
 
-## Hard safety rules
+## Safety and compatibility
 
-1. Do not edit or deploy production Firebase data or Rules during development.
-2. Do not widen an ancestor `.write` permission on `events/$eventId`, the database root, or another shared parent.
-3. Do not let a Marshal write reservation records, group rotation plans, Main Control state, or another Marshal's session.
-4. Do not overwrite an existing official result or penalty. Conflicts stay queued for Main review.
-5. Every reservation must be exclusive by SS, Marshal UID/session, and driver roster.
-6. Every stage lock and result write must match the exact active Marshal session and reservation.
-7. Plan C freeze/primary guards must reject every online write path.
-8. Keep Plan A and Plan C files and workflows unchanged.
-9. Keep the current stage-unlock password flow unchanged; restore its existing v28 Rules proof path in the candidate Rules instead of disabling it. Do not change the password or claim the legacy public-hash design is secure.
-10. No release until automated Firebase Emulator tests cover reservation collisions, wrong Marshal/session, wrong driver, duplicate result, offline retry/idempotency, manual release, one-way mode, existing unlock proof, Plan A regression, and Plan C freeze.
+- Firebase Spark only. No Cloud Functions, Cloud Run, Secret Manager, or paid backend.
+- Plan A's existing Group Rotation, starting-order, scoring, result, penalty and stage-lock logic remains the race authority.
+- Plan C freeze, primary marker, R5 ownership and recovery guards remain unchanged.
+- Offline replay uses the original run ID, session, event reset epoch and durable outbox. Penalties are written before the final result; retries are idempotent and mismatches require review.
+- Published Firebase Rules v29 remain unchanged and are not sufficient for this Plan A-compatible Plan B workflow. Candidate Rules v30 make narrowly scoped changes to (1) bind rotation requests to the Marshal session and event epoch, (2) allow Plan B to use the normal unreserved Plan A stage-lock path, (3) allow run-bound result and penalty writes without manual reservation records, and (4) permit Group Rotation when the event is in Plan B. The app's `firebase.json` remains pointed at v29 until the owner publishes the exact tested `firebase_rules_v30_copy_paste.txt`.
+- The Marshal service-worker cache is versioned to v23.1 so devices discard stale cached copies of the previous manual-assignment screen and fetch the current workflow.
+- No production Rules, event records, or Firebase configuration are changed by this draft. Publish candidate v30 only after all CI and emulator checks pass.
 
-## Acceptance workflow
+## Phase 1 verification
 
-1. Main switches an eligible event to Plan B.
-2. Main assigns one locked manual-draw SS roster to an enabled Marshal.
-3. Marshal refreshes and confirms the assigned reservation online, then can time locally/offline.
-4. Marshal reconnects; the immutable local outbox is replayed to the official result/penalty paths without overwriting an existing result.
-5. Main checks all official rows and confirms the SS is no longer locked.
-6. Main manually releases the reservation and assigns the next SS.
-7. If any record differs or a run cannot be verified, retain the phone backup and stop progression for Main review.
+The browser integration test `tests/plan-b-starlink-browser.py` exercises the intended sequence on a disposable Realtime Database emulator:
 
-This scope deliberately trades automation for a smaller, auditable Spark-only trust boundary.
+- Main activates Plan B.
+- Marshal selects SS1 and Main publishes the official driver order.
+- One result is saved online; another is queued while the Marshal is offline.
+- Reconnection automatically synchronises the queued result.
+- Main verifies completion and releases SS1.
+- Marshal selects SS2 and receives its next official order.
+- No `marshalStageReservations` records are created.
 
-## Known separate Plan A finding (not changed here)
-
-The emulator regression run exposed a pre-existing mismatch in the Plan A offline first-start approval path: the current v28 Rules validate `groupRotationV28/groups/$groupId/firstStartByStage/$stage` as an audit object with fields such as `source`, `runId` and `authUid`, while `BS28.recordFirstStart` stores the approved driver ID as a string. The Main approval transaction is therefore denied by the current Rules in the emulator. This is outside the limited Plan B2 scope; no Plan A Rules or workflow were changed. It should be handled as a separate, explicitly reviewed Plan A fix.
+This test is required in the Plan B CI workflow before the phase is considered complete.
