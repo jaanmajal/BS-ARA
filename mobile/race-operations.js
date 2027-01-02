@@ -18,7 +18,7 @@ function button(parent,label,fn){
  b.onclick=async()=>{
   if(busy)return;
   busy=true;b.disabled=true;info.textContent='';
-  try{await fn()}catch(e){info.textContent=e.message}finally{busy=false;b.disabled=false}
+  try{await fn()}catch(e){info.textContent=e.message}finally{busy=false;b.disabled=false;paint()}
  };return b;
 }
 async function request(action,body={}){
@@ -33,7 +33,35 @@ async function request(action,body={}){
 }
 const blocked=()=>!!(host.data?.planCPrimary47?.active||host.data?.planCFreeze484||localStorage.getItem('planC-primary:'+host.activeEventId()));
 const modeB=()=>ready()&&event===host.activeEventId()&&state.mode==='B';
+const paused=()=>event===host.activeEventId()&&state.paused===true;
+let pauseButton,pauseNotice=el('p','',panel);
+pauseNotice.setAttribute('role','status');
+pauseNotice.style.cssText='background:#ffcf69;color:#151d29;padding:10px;border-radius:8px;font-weight:700';
+function pauseUI(){
+ const hold=paused();
+ const reset=$('resetMarshalStageLock');
+ if(reset)reset.textContent=hold?'Review stuck SS lock':'Reset SS Lock';
+ pauseNotice.hidden=!hold;
+ if(hold)pauseNotice.textContent='EVENT PAUSED · No new starts. Finish and save all active runs. '+(phone?'Wait for Main to resume.':modeB()?'Share the new links and check assignments before resuming.':'Check every SS has synced before switching.');
+ if(pauseButton){
+  pauseButton.hidden=!loaded||pilot()||blocked();
+  pauseButton.disabled=busy||!host.connectedToServer||!host.controlSessionOwner;
+  pauseButton.textContent=hold?'Resume Event':'Pause Event';
+  pauseButton.style.background=hold?'#116044':'#834214';
+ }
+}
+async function togglePause(){
+ const id=event,session=host.controlSessionId,expected=state,hold=!paused();
+ const valid=()=>loaded&&event===id&&id===host.activeEventId()&&host.online&&host.connectedToServer&&
+  navigator.onLine&&host.controlSessionOwner&&host.controlSessionId===session&&host.dbRef?.key===id&&!blocked();
+ if(!valid())throw Error('Use active Main Control online.');
+ if(!confirm(hold?'Pause new starts on all stages? Running drivers can finish and save.':
+  'Resume '+id+' on Plan '+expected.mode+'? Confirm all stages are ready. New starts will be enabled.'))return;
+ const next=await SSReset.setPause({db:host.app.database(),id,session,expected,paused:hold,valid});
+ if(valid()){state=next;paint()}
+}
 function paint(){
+ pauseUI();
  if(blocked()){
   panel.hidden=false;title.textContent='PLAN C  /  ONLINE SCORING PAUSED';
   msg.textContent='Keep every backup. Export phone data before switching to the laptop.';
@@ -55,10 +83,10 @@ function paint(){
  }
  title.textContent=modeB()?'PLAN B  /  STARLINK SMART SYNC':'PLAN A  /  ONLINE';
  msg.textContent=event+' · '+(loaded&&host.connectedToServer?'Connected':'Offline / unverified');
- if(modeB())info.textContent='Same Plan A race workflow. Main Control stays online through Starlink; Marshal phones use Main Wi-Fi or 4G. Saved results sync automatically after reconnection. If all internet is unavailable, use Plan C.';
+ if(modeB()&&!info.textContent)info.textContent='Same Plan A race workflow. Main Control stays online through Starlink; Marshal phones use Main Wi-Fi or 4G. Saved results sync automatically after reconnection. If all internet is unavailable, use Plan C.';
  for(const b of controls.querySelectorAll('[data-mode]')){
   const mode=b.dataset.mode,active=mode===state.mode,locked=state.mode==='B'&&mode==='A';
-  b.disabled=busy||locked||active;
+  b.disabled=busy||locked||active||!loaded||(mode==='B'&&!paused());
   b.textContent=locked?'Plan A · Locked':active?'Plan '+mode+' · Active':mode==='A'?'Plan A · Online':'Plan B · Starlink';
   b.title=locked?'Plan B is permanent for this event. Create a new event to use Plan A.':mode==='B'&&!active?'Switching to Plan B is permanent for this event.':'';
   b.setAttribute('aria-pressed',String(active));
@@ -92,6 +120,7 @@ function observe(){
    panel.hidden=false;
    for(const b of controls.querySelectorAll('button'))b.disabled=false;
    state=s.val()||{mode:'A',version:0};loaded=true;localStorage.setItem(cache(id),JSON.stringify(state));paint();
+   host.refreshStart?.();
    if(phone)host.outboxStatus().catch(console.warn);
   },()=>{loaded=false;info.textContent='Cannot verify mode. Check access.'});
  }
@@ -311,7 +340,7 @@ function manual(card,v,check){
   info.textContent=res.verified?'Recorded and verified':res.conflict;await inspect();
  });
 }
-window.RaceOps={pilot,ready,modeB,blocked,modeVersion:()=>state.version,modeLoaded:()=>loaded&&event===host.activeEventId(),reconcileClosed,send,rotate,backup,observe,downloadVisit,request};
+window.RaceOps={paused,pilot,ready,modeB,blocked,modeVersion:()=>state.version,modeLoaded:()=>loaded&&event===host.activeEventId(),reconcileClosed,send,rotate,backup,observe,downloadVisit,request};
 if(phone){
  Object.defineProperty(window,'BSARA_MARSHAL_RESERVATIONS_ENABLED',{get:()=>pilot(),configurable:true});
 
@@ -324,6 +353,7 @@ if(phone){
  const loadBackup=()=>import('./main-emergency.js?v=handover4').then(m=>m.installBackup(host)).catch(e=>console.warn('Main backup unavailable',e));
  if(document.readyState==='complete')loadBackup();
  else window.addEventListener('load',loadBackup,{once:true});
+ pauseButton=button(controls,'Pause Event',togglePause);pauseButton.hidden=true;
  for(const mode of ['A','B']){
   button(controls,mode==='A'?'Plan A · Online':'Plan B · Manual',async()=>{
    if(pilot()&&mode==='B'){
@@ -336,8 +366,9 @@ if(phone){
    if(!loaded||host.running||host.pendingRun||host.savingResult||host.controlRunPendingSave||host.hasPendingForEvent(event)||host.flushing)throw Error('Finish all timers, saves and sync first.');
    if(state.mode==='B'&&mode==='A')throw Error('Plan B is permanent for this event. Create a new event to use Plan A.');
    if(state.mode===mode)return;
+   if(!paused())throw Error('Pause Event first.');
    const next=await host.switchToB();
-   if(next){state=next;paint();info.textContent='Plan B active. Share the new link from Marshal Management.'}
+   if(next){state=next;paint();info.textContent='Plan B paused. Share the new link from Marshal Management, then Resume Event.'}
   }).dataset.mode=mode;
  }
  releases=el('div','',panel);
@@ -363,7 +394,7 @@ window.addEventListener('load',()=>{
  }
  const badge=$('araPlanBadge');
  const displayMode=()=>{
-  const label=blocked()?'PLAN C · SCORING PAUSED':pilot()?'PLAN B · TRIAL':!event?'SELECT EVENT':
+  const label=paused()?'EVENT PAUSED · FINISH AND SAVE':blocked()?'PLAN C · SCORING PAUSED':pilot()?'PLAN B · TRIAL':!event?'SELECT EVENT':
    modeB()?'PLAN B · MANUAL':ready()&&!loaded?'CHECKING PLAN':host.connectedToServer&&navigator.onLine?'PLAN A · ONLINE':'PLAN A · OFFLINE';
   if(badge&&badge.textContent!==label)badge.textContent=label;
   if(document.body.dataset.plan!==label)document.body.dataset.plan=label;
