@@ -106,6 +106,20 @@ assert.match($('recoveryStatus').textContent,/Firebase confirmed/,msg||$('recove
 if(assignment==='manual'){
  await assert.rejects(recover({db:failing(partial?'read':'unlock')}),/read interrupted|Release unconfirmed/);
  await lockStill();assert.equal((await read('events')).results.D2[1].runId,fake.runId);
+ // Reconnect with pending writes while the recovery is saved but SS2 is still locked.
+ const snapshot=await read('events');
+ const target=second.ref('events/'+id);
+ const stale={source:'timer',ms:9999,status:'finish',at:22,runId:fake.runId,marshalName:'Two'};
+ const extras=[{...args.items[0],count:3}];
+ const queued=[
+  assertFails(target.child('penalties/D2/1').set(extras)),
+  assertFails(target.child('results/D2/1').set(stale)),
+  assertFails(target.update({'results/D2/1':stale,'penalties/D2/1':extras})),
+  assertFails(target.child('penalties/D2/1').remove()),
+  assertFails(target.child('results/D2/1').remove())
+ ];
+ second.goOnline();await link(second,true);await Promise.all(queued);
+ assert.deepEqual(await read('events'),snapshot);await lockStill();
  await recover({retry:true});
 }else await submit();
 const saved=await read('events');
@@ -123,7 +137,14 @@ await assert.rejects(recover({}),/already exists/);
 second.goOnline();await link(second,true);
 await assertFails(second.ref('events/'+id+'/results/D2/1').set({status:'finish',ms:14567,runId:fake.runId,source:'timer',at:1,marshalName:'Two'}));
 if(timing==='before')await SSReset.reset({...opts,switchToken:'new'});
-assert.deepEqual(await read('events'),saved);console.log(assignment,timing,partial?'partial':'empty','PASS');
+assert.deepEqual(await read('events'),saved);
+ // Check Main's correction authority on this disposable event.
+ await dbRef.update({'results/D2/1/corrected':true,'results/D2/1/ms':12346,'penalties/D2/1/0/count':4});
+ const corrected=await read('events');
+ assert.equal(corrected.results.D2[1].ms,12346);
+ assert.equal(corrected.penalties.D2[1][0].count,4);
+ assert.deepEqual(corrected.groupRotationV28,plan);
+ console.log(assignment,timing,partial?'partial':'empty','PASS');
 modeRef.off();dbRef.off();
 }
 }finally{await env.cleanup()}
