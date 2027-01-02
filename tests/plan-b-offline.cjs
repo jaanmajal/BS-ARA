@@ -43,22 +43,26 @@ function apply(s,patch){
  }
  return next;
 }
-async function test(firstOffline,mode='B',change=''){
- const eid='TEST12',ss='SS2',ids=['d105','d108','d111'],nodes={},memory=new Map(),rows=[],messages=[],writes=[];
+async function test(firstOffline,mode='B',change='',si=1){
+ const eid='TEST12',ss='SS'+(si+1),ids=[si===2?'d101':'d105','d108','d111'],nodes={},memory=new Map(),rows=[],messages=[],writes=[];
  const $=id=>nodes[id]??={setAttribute(){},dataset:{},textContent:''},noop=()=>{};
- const plan={enabled:true,phase:'RACING',assignmentMode:'manual',stageOwners:{SS2:'G'},
-  groups:{G:{members:ids,currentStage:ss,visitIndex:1,status:'READY'}},stages:{SS2:{included:true,open:true}},
+ const plan={enabled:true,phase:'RACING',assignmentMode:'manual',stageOwners:{[ss]:'G'},
+  groups:{G:{members:ids,currentStage:ss,visitIndex:1,status:'READY'}},stages:{[ss]:{included:true,open:true}},
   processedRequests:{req:{status:'accepted',groupId:'G',stage:ss}},
-  orders:{G:{SS2:{drawId:'draw',order:ids,drivers:Object.fromEntries(ids.map(id=>[id,true]))}}}};
+  orders:{G:{[ss]:{drawId:'draw',order:ids,drivers:Object.fromEntries(ids.map(id=>[id,true]))}}}};
  const data={drivers:Object.fromEntries(ids.map(d=>[d,{num:d.slice(1),name:d}])),raceResetId:'epoch',
-  cutoffs:[300000,300000],gateTotals:[1,1],penalties:{},results:{},scoringFormat:'pure_time_attack',groupRotationV28:plan};
+  cutoffs:[300000,300000,300000],gateTotals:[1,1,1],penalties:{},results:{},scoringFormat:'pure_time_attack',groupRotationV28:plan};
  const gate={enabled:true,token:'training',marshalSessionId:'s'};
  const req={requestId:'req',authUid:uid,sessionId:'s',groupId:'G',destination:ss,visitIndex:1,status:'accepted',epoch:'epoch'};
- const reset=firstOffline?{SS2:{id:'prior-reset'}}:{};
+ const reset=firstOffline?{[ss]:{id:'prior-reset'}}:{};
  let root={events:{TEST12:structuredClone(data)},stageLocks:{TEST12:{}},marshalSessions:{TEST12:{phone:gate}},
   marshalAccessControl:{TEST12:{enabled:true,token:'training'}},raceModes:{TEST12:{mode}},rotationRequests:{TEST12:{G:req}},
   ssResets:{TEST12:reset}};
  let fail='',driver=ids[0],denied=0;
+ // A previous stage may still have an unsynced run belonging to an older phone session.
+ const old={eventId:eid,id:'old',runId:'old',stageIndex:1,driverId:'d105',authUid:uid,sessionId:'previous',status:'pending',
+  schema:3,result:{runId:'old'},penalties:[]};
+ const all=()=>si===2?[old,...rows]:rows;
  const refresh=()=>{c.bs28Locks=structuredClone(root.stageLocks.TEST12);c.startSession=structuredClone(root.marshalSessions.TEST12.phone)};
  const get=k=>snap(root,k.split('/'));
  function ref(path){return {key:path.split('/').at(-1),get:async()=>get(path),once:async()=>get(path),on:noop,off:noop,
@@ -78,7 +82,7 @@ async function test(firstOffline,mode='B',change=''){
   bs28IsFirebaseLive:()=>c.connectedToServer,bs28LiveLocksReady:true,bs28LivePlanReady:true,bs28LivePlanEvent:eid,
   bs28LockEventId:eid,bs28ResultsEvent:eid,bs28LiveResultsReady:true,bs28RequestEventId:eid,bs28RequestLoaded:true,
   bs28Requests:{G:structuredClone(req)},resetFeed:{},resetSeen:{...reset,ready:true},selectAfterReset:false,pinClaimBusy:false,
-  stage:1,activeEventId:()=>eid,selected:()=>driver,startOutboxEvent:eid,startPendingRows:[],checkedAudit:null,checkedVisit:null,
+  stage:si,activeEventId:()=>eid,selected:()=>driver,startOutboxEvent:eid,startPendingRows:[],checkedAudit:null,checkedVisit:null,
   bs28Starting:false,bs28Submitting:false,bs28Switching:false,replaying:'',flushing:false,connecting:false,disconnecting:false,
   running:null,pendingRun:null,localStageLock:null,tick:null,releasing:false,faultReleaseBusy:false,savingResult:false,
   online:true,connectedToServer:true,navigator:{onLine:true},marshalSessionId:'s',marshalName:'ADMIN',marshalLinkMode:true,
@@ -93,17 +97,18 @@ async function test(firstOffline,mode='B',change=''){
   clearInterval:noop,updateClock:noop,acquireWake:noop,releaseWake:noop,recordHistory:noop,clone:structuredClone,soundActionCue:noop,
   sameEvent:()=>true,pending:[],queueEventId:r=>r.eventId,enqueue:(path,value)=>c.pending.push({eventId:eid,path,value}),
   removePendingIfMatches:path=>{c.pending=c.pending.filter(r=>r.path!==path)},flushPending:noop,
-  sameValue:(a,b)=>c.stableStringify(a)===c.stableStringify(b),applySorrcaPointOutIfNeeded:noop,appliedPenalties:id=>data.penalties[id]?.[1]||[],
-  showSaveResultFeedback:noop,notifyNextDriver:noop,updateSafetyStatus:noop,outboxStatus:async()=>{c.startPendingRows=rows.filter(r=>r.status!=='synced')},
-  BSARA_OFFLINE_STORE:{sharedVisits:true,listAll:async()=>rows,listReservations:async()=>[],putPending:async r=>rows.push({...structuredClone(r),id:r.runId,status:'pending',schema:3}),
+  sameValue:(a,b)=>c.stableStringify(a)===c.stableStringify(b),applySorrcaPointOutIfNeeded:noop,appliedPenalties:id=>data.penalties[id]?.[si]||[],
+  showSaveResultFeedback:noop,notifyNextDriver:noop,updateSafetyStatus:noop,outboxStatus:async()=>{c.startPendingRows=all().filter(r=>r.status!=='synced')},
+  BSARA_OFFLINE_STORE:{sharedVisits:true,listAll:async()=>all(),listReservations:async()=>[],putPending:async r=>rows.push({...structuredClone(r),id:r.runId,status:'pending',schema:3}),
    markAcknowledged:async(id,receipt)=>Object.assign(rows.find(r=>r.id===id),{status:'synced',receipt}),
    markConflict:async(id,reason)=>Object.assign(rows.find(r=>r.id===id),{status:'conflict',reason})},console});
  c.window=c;refresh();
  for(const f of ['bs28-scoring','bs28-sync','mobile/marshal-replay','mobile/marshal-reservations'])vm.runInContext(fs.readFileSync(f+'.js','utf8'),c);
  vm.runInContext(src,c);
- const state=()=>c.marshalStartState(driver,1),tap=id=>$(id).onclick();
+ const state=()=>c.marshalStartState(driver,si),tap=id=>$(id).onclick();
  const link=on=>c.navigator.onLine=c.connectedToServer=on;
  const sync=()=>c.reconcileRuns(eid,c.dbRef);
+ await c.outboxStatus();
  if(mode==='A'){link(false);assert.equal(state().state,'waiting');console.log('PASS Plan A offline gate');return}
  for(const [i,d] of ids.entries()){
   driver=d;
@@ -111,14 +116,14 @@ async function test(firstOffline,mode='B',change=''){
   if(i===1){
    for(const [obj,k,value] of [[c.bs28Requests.G,'sessionId','other'],[c.bs28Locks,ss,{authUid:'other'}],[c.resetSeen,ss,{id:'after'}],
     [c,'marshalAccessRevoked',true],[RaceOps,'paused',()=>true],[RaceOps,'blocked',()=>true],[c,'resetFeed',null],
-    [data.groupRotationV28.stages.SS2,'open',false],[data.groupRotationV28.orders.G.SS2,'drawId','other']]){
+    [data.groupRotationV28.stages[ss],'open',false],[data.groupRotationV28.orders.G[ss],'drawId','other']]){
     const prior=obj[k];obj[k]=value;assert.equal(state().state,'waiting',k);obj[k]=prior;
    }
   }
   if(state().state!=="ready")console.log(i,Array.from(memory.keys()),c.localStageLock,c.msg)
   assert.equal(state().state,'ready',state().label);
   await tap('start');assert.equal(c.running?.id,d,messages.join()||c.msg);
-  if(i===1)data.penalties[d]={1:[{ruleId:'tap',count:1,points:15,name:'Touch'}]};
+  if(i===1)data.penalties[d]={[si]:[{ruleId:'tap',count:1,points:15,name:'Touch'}]};
   link(false);c.running.startAt-=4020;tap('stop');tap('confirmStop');await c.commitPendingRun();await c.outboxStatus();
   assert.equal(rows.length,i+1,JSON.stringify(messages));assert.equal(state().state,'waiting');
  }
@@ -127,21 +132,22 @@ async function test(firstOffline,mode='B',change=''){
  assert(rows.every(r=>r.status==='pending'&&!r.reservationId));
  link(true);
  if(change){
-  if(change==='reset')root.ssResets.TEST12.SS2={id:'after'};
+  if(change==='reset')root.ssResets.TEST12[ss]={id:'after'};
   if(change==='handover')root.rotationRequests.TEST12.G.sessionId='other';
-  if(change==='busy')root.stageLocks.TEST12.SS2={status:'running',authUid:'other',runId:'busy'};
+  if(change==='busy')root.stageLocks.TEST12[ss]={status:'running',authUid:'other',runId:'busy'};
   await sync();assert(rows.every(r=>r.status!=='synced'));assert.equal(writes.length,0);
   console.log('PASS preserved local runs after '+change);return;
  }
- fail=firstOffline?'stageLocks/':'results/d105';await sync();
+ fail=firstOffline?'stageLocks/':'results/'+ids[0];await sync();
  assert.equal(denied,1,c.msg);assert(rows.every(r=>r.status==='pending'));assert.deepEqual(messages,[]);
  fail='';await sync();assert(rows.every(r=>r.receipt?.verified&&r.status==='synced'),c.msg||JSON.stringify(rows));
+ assert.equal(old.status,'pending');
  const count=writes.length;await sync();assert.equal(writes.length,count);
  assert.equal(writes.filter(([p,v])=>p.startsWith('stageLocks/')&&v).length,3);
- assert.equal(root.events.TEST12.groupRotationV28.groups.G.firstStartByStage.SS2.driverId,'d105');
- assert.deepEqual(root.events.TEST12.penalties.d108[1],rows[1].penalties);
- assert(!root.stageLocks.TEST12.SS2&&!root.marshalSessions.TEST12.phone.activeLock);
- for(const r of rows)assert.deepEqual(root.events.TEST12.results[r.driverId][1],r.result);
- console.log('PASS SS2 three drivers, penalty, denial, retry, verified receipts, locks, first offline =',firstOffline);
+ assert.equal(root.events.TEST12.groupRotationV28.groups.G.firstStartByStage[ss].driverId,ids[0]);
+ assert.deepEqual(root.events.TEST12.penalties.d108[si],rows[1].penalties);
+ assert(!root.stageLocks.TEST12[ss]&&!root.marshalSessions.TEST12.phone.activeLock);
+ for(const r of rows)assert.deepEqual(root.events.TEST12.results[r.driverId][si],r.result);
+ console.log('PASS '+ss+' three drivers, penalty, denial, retry, verified receipts, locks, first offline =',firstOffline);
 }
-(async()=>{await test(true,'A');await test(false);await test(true);for(const x of ['reset','handover','busy'])await test(true,'B',x)})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{await test(true,'A');await test(true,'B','',2);await test(false,'B','',2);await test(false);await test(true);for(const x of ['reset','handover','busy'])await test(true,'B',x)})().catch(e=>{console.error(e);process.exitCode=1});

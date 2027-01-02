@@ -1376,7 +1376,7 @@ body.marshal-view #raceControlPanel #start:is([data-gate=locked],[data-gate=rese
 body.marshal-view #raceControlPanel #start[data-gate=waiting]{background:#223144!important;color:#bbcadc!important}
 body.marshal-view #raceControlPanel #faultReleaseButton{background:#ffca69;color:#38240a;min-height:46px}
 </style></head><body class="marshal-view">
-<header><div class="brand"><img src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER" class="brand-logo"><div><h1>RC CRAWLER</h1><small>MARSHAL v23.2 · POINT &amp; TIME ATTACK SYSTEM · TEC-ARTS CRAWLER</small></div></div><span class="pill" id="status">Local mode</span></header>
+<header><div class="brand"><img src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER" class="brand-logo"><div><h1>RC CRAWLER</h1><small>MARSHAL v23.3 · POINT &amp; TIME ATTACK SYSTEM · TEC-ARTS CRAWLER</small></div></div><span class="pill" id="status">Local mode</span></header>
 <div id="marshalScoringFormatBanner" class="sync-health" role="status" style="margin:8px 0 12px">FORMAT: NOT SELECTED</div>
 <div id="syncHealth" class="sync-health offline" role="status" aria-live="polite">OFFLINE</div>
 <section class="card firebase-offline" id="raceControlPanel">
@@ -1691,31 +1691,47 @@ function queuedOwner(lock,si,rows=startPendingRows){
   (r.resetId||'')===(resetSeen[bs28Core.ss(si)]?.id||'')&&
   BSARA_REPLAY.sameVisit(r,{...data,groupRotationV28:bs28Plan()}));
 }
-function sharedLocalVisit(si,d,rows=startPendingRows){
+function sharedLocalVisit(si,d,rows=startPendingRows,reason={}){
  const eid=activeEventId(),ss=bs28Core.ss(si);
+ const stop=msg=>{reason.label=msg;return null};
  if(!marshalLinkMode||window.BSARA_MARSHAL_RESERVATIONS_ENABLED||!window.RaceOps?.modeB()||
-    !RaceOps.modeLoaded()||RaceOps.blocked()||RaceOps.paused()||selectAfterReset||disconnecting||
-    !marshalSessionVerified||marshalAccessRevoked||expiredMarshal()||!startSession?.enabled||
-    startSession.token!==marshalLinkToken||startSession.marshalSessionId!==marshalSessionId||
-    !bs28LivePlanReady||bs28LivePlanEvent!==eid||!bs28LiveResultsReady||bs28ResultsEvent!==eid||
-    !bs28LiveLocksReady||bs28LockEventId!==eid||!bs28RequestLoaded||bs28RequestEventId!==eid||
-    !resetSeen.ready||!resetFeed||startOutboxEvent!==eid||si!==Number(stage)||d!==String(selected())||
-    !data.drivers?.[d]||marshalStageSaved(d,si))return null;
+    !RaceOps.modeLoaded()||RaceOps.blocked()||RaceOps.paused()||selectAfterReset||disconnecting)
+  return stop('VERIFY PLAN');
+ if(!marshalSessionVerified||marshalAccessRevoked||expiredMarshal()||!startSession?.enabled||
+    startSession.token!==marshalLinkToken||startSession.marshalSessionId!==marshalSessionId)
+  return stop('VERIFY SESSION');
+ if(!bs28LivePlanReady||bs28LivePlanEvent!==eid||!bs28LiveResultsReady||bs28ResultsEvent!==eid||
+    !bs28LiveLocksReady||bs28LockEventId!==eid||!bs28RequestLoaded||bs28RequestEventId!==eid)
+  return stop('LOAD STAGE ONLINE');
+ if(!resetSeen.ready||!resetFeed)return stop('VERIFY SS RESET');
+ if(startOutboxEvent!==eid||!window.BSARA_OFFLINE_STORE?.sharedVisits)return stop('CHECK APP STORAGE');
+ if(si!==Number(stage)||d!==String(selected())||!data.drivers?.[d]||marshalStageSaved(d,si))return stop('CHECK DRIVER');
  const v=bs28ReadSharedVisit(eid,si),marker=resetSeen[ss]?.id||'';
- if(!v?.drivers[d]||!v.requestId||!BSARA_OFFLINE_STORE.sharedVisits)return null;
+ if(!v?.drivers[d]||!v.requestId)return stop('VERIFY DRAW');
  const plan=bs28Plan(),group=plan.groups[v.groupId],catchup=plan.groups['C'+d];
  if(group.type==='CATCHUP'?(plan.lateCatchup?.[d]?.[ss]?.status!=='IN_PROGRESS'||plan.groups[group.baseGroupId]?.currentStage===ss):
-    (catchup?.type==='CATCHUP'&&catchup.currentStage&&catchup.currentStage!==ss))return null;
- if(rows.some(r=>r.status!=='synced'&&(r.stageIndex!==si||r.driverId===d||r.status!=='pending'||
-    r.sessionId!==marshalSessionId||r.authUid!==v.authUid||(r.resetId||'')!==marker||
-    (r.sharedRequestId&&r.sharedRequestId!==v.requestId)||!BSARA_REPLAY.sameVisit(r,{...data,groupRotationV28:plan}))))return null;
+    (catchup?.type==='CATCHUP'&&catchup.currentStage&&catchup.currentStage!==ss))return stop('CHECK CATCH-UP');
+ // The outbox spans the entire event. Only this assignment can block a new start.
+ for(const r of rows){
+  if(r.status==='synced'||r.stageIndex!==si||r.eventId!==eid)continue;
+  if(r.driverId===d)return stop('DRIVER HAS SAVED RUN');
+  if(r.epoch!==v.epoch||r.groupId!==v.groupId)continue;
+  if(r.status!=='pending'||r.sessionId!==marshalSessionId||r.authUid!==v.authUid||
+     (r.resetId||'')!==marker||(r.sharedRequestId&&r.sharedRequestId!==v.requestId)||
+     !BSARA_REPLAY.sameVisit(r,{...data,groupRotationV28:plan}))return stop('REVIEW '+ss+' RESULT');
+ }
  for(const [key,l] of Object.entries(bs28Locks)){
   if(!l)continue;
-  if(key!==ss){if(l.driverId===d||l.authUid===v.authUid)return null;continue}
-  if(l.status!=='running'||l.stage!==ss||l.eventId!==eid||!queuedOwner(l,si,rows))return null;
+  if(key!==ss){
+   if(l.driverId===d)return stop('DRIVER ON '+key);
+   if(l.authUid===v.authUid&&!queuedOwner(l,Number(key.slice(2))-1,rows))return stop('ACTIVE RUN ON '+key);
+   continue;
+  }
+  if(l.status!=='running'||l.stage!==ss||l.eventId!==eid||!queuedOwner(l,si,rows))return stop(ss+' LOCKED');
  }
  const ptr=startSession.activeLock;
- if(ptr&&(ptr.stageName!==ss||!queuedOwner(ptr,si,rows)))return null;
+ if(ptr&&(!/^SS[1-9]\d*$/.test(ptr.stageName)||!queuedOwner(ptr,Number(ptr.stageName.slice(2))-1,rows)))
+  return stop('CHECK SESSION LOCK');
  // reservationId here is a local retry key only. Never send it to Firebase.
  return {...v,resetId:marker,reservationId:v.requestId};
 }
@@ -2461,6 +2477,11 @@ async function outboxStatus(){
 async function reconcileRuns(owner,bound){
  const ready=()=>sameEvent(owner,bound)&&!!marshalGateRef&&!window.RaceOps?.blocked?.()&&online&&connectedToServer&&navigator.onLine&&marshalSessionVerified&&!marshalAccessRevoked&&!running&&!pendingRun&&!savingResult&&!bs28Starting;
  const rows=await BSARA_OFFLINE_STORE.listAll(owner);
+ // Release the queued owner first, keeping the original run order within each stage.
+ const shared=window.RaceOps?.modeB()&&!window.BSARA_MARSHAL_RESERVATIONS_ENABLED;
+ const held=shared&&startSession?.activeLock;
+ if(held)rows.sort((a,b)=>Number(b.runId===held.runId)-Number(a.runId===held.runId));
+ const deferredStages=new Set();
  for(const r of rows){
   if(!ready())break;
   if(r.status==='synced'){
@@ -2499,6 +2520,8 @@ async function reconcileRuns(owner,bound){
    }
   }
   if(r.status==='conflict')continue
+  // A previous session's backup stays available for review. Never claim its lock.
+  if(shared&&(deferredStages.has(r.stageIndex)||r.authUid!==auth?.currentUser?.uid||r.sessionId!==marshalSessionId))continue;
   if(r.sharedRequestId&&rows.some(x=>x.status==='conflict'&&x.sharedRequestId===r.sharedRequestId&&x.stageIndex===r.stageIndex))continue
   if((mirror&&!sameValue(mirror.value,r.result))||(prior&&!sameValue(normalizePenaltyList(prior.value),r.penalties?.length?r.penalties:null))){
    await BSARA_OFFLINE_STORE.markConflict(r.id,'Legacy queue differs');continue;
@@ -2550,6 +2573,11 @@ async function reconcileRuns(owner,bound){
    if(e.review)await BSARA_OFFLINE_STORE.markConflict(r.id,e.message);
    setMsg('SS'+(r.stageIndex+1)+' · Saved on phone. '+(/permission.denied/i.test(e.code+' '+e.message)?
     'Sync denied. Keep this phone and verify access with Main. Do not reset the stage.':e.message),true);
+   if(shared&&ready()){
+    deferredStages.add(r.stageIndex);
+    // Do not switch the session pointer while another run owns it.
+    if(!startSession?.activeLock&&!Object.values(bs28Locks).some(l=>l?.authUid===auth?.currentUser?.uid))continue;
+   }
    if(!e.review||r.sharedRequestId)break;
   }finally{replaying=''}
  }
@@ -3834,8 +3862,8 @@ function marshalStartState(id,si){
  if(modeB&&!window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&!planBReady())return wait('VERIFY SS');
  const localB=modeB&&!window.BSARA_MARSHAL_RESERVATIONS_ENABLED&&sharedOffline();
  if(localB){
-  const v=sharedLocalVisit(si,String(id));
-  if(!v)return wait('OFFLINE · CHECK SS');
+  const reason={},v=sharedLocalVisit(si,String(id),startPendingRows,reason);
+  if(!v)return wait('OFFLINE · '+reason.label);
   try{
    const saved=JSON.parse(localStorage.getItem(stageLockLocalKey(eid))||'null');
    if(localStorage.getItem(activeRunKey)||localStorage.getItem(pendingRunKey))return wait('CHECK SAVED RUN');
@@ -4249,7 +4277,7 @@ function bs28RenderMarshal(){
   $('prepareManual').disabled=!startReady;
  }
  showVisit();updateMarshalStart();
- if(!canStart&&ready&&!running&&!pendingRun)$('runInfo').textContent=directProblem()||('Check that '+current+' is open and assigned to your group.');
+ if(!canStart&&ready&&!running&&!pendingRun)$('runInfo').textContent=sharedOffline()?marshalStartState(String(selected()),Number(stage)).label:directProblem()||('Check that '+current+' is open and assigned to your group.');
  const host=$('bs28RunningOrder');if(host){
   const savedDraw=ready?plan.orders?.[stageGroupId]?.[current]:null;
   const order=Array.isArray(savedDraw?.order)?savedDraw.order.map(String):(savedDraw?.order&&typeof savedDraw.order==='object'?Object.keys(savedDraw.order).sort((a,b)=>Number(a)-Number(b)).map(k=>String(savedDraw.order[k])):[]);
@@ -4724,7 +4752,9 @@ function directStatus(){
  updateMarshalStart();
  const info=$('directStatus'),retry=$('directRetry');
  const problem=directProblem();
- const msg=window.RaceOps?.modeB()&&planBReady()&&problem&&(!navigator.onLine||!connectedToServer)?'SS verified. Continue offline and reconnect to sync.':directChecking?'Checking Firebase…':directHint||problem||'Connected to Firebase • Main Control may be offline.';
+ const msg=sharedOffline()&&planBReady()&&problem&&(!navigator.onLine||!connectedToServer)?
+  ($('start').disabled&&!running&&!pendingRun?$('start').textContent:'SS verified. Continue offline and reconnect to sync.'):
+  directChecking?'Checking Firebase…':directHint||problem||'Connected to Firebase • Main Control may be offline.';
  if(info.textContent!==msg)info.textContent=msg;
  info.style.color=directHint||problem?'#ffcf88':'#86efbc';
  retry.disabled=!!(directChecking||connecting||!marshalLinkMode||!marshalLinkToken||marshalAccessRevoked||navigator.onLine===false||savingResult);
@@ -4940,7 +4970,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  who.type='button';who.onclick=()=>tab('Event');who.title='Marshal details';
  const badge=el('img','mBadge');badge.alt='';badge.src='logo.png';
  badge.onerror=()=>{badge.onerror=()=>badge.hidden=true;badge.src='mobile/marshal192.png'};
- logo.append(el('small','','RC CRAWLER · MARSHAL v23.2'));
+ logo.append(el('small','','RC CRAWLER · MARSHAL v23.3'));
  head.append(badge,logo,who);dock.before(head);
  function measureDock(){
   body.style.setProperty('--dockHeight',dock.getBoundingClientRect().height+'px');
@@ -4970,7 +5000,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  outcomes.before(options);options.append(el('summary','','Driver options'),outcomes);
  $('saveResult').parentElement.after(recover);
  const mode=()=>{const name=body.dataset.plan?.split(' · ')[0]||'BS-ARA';
-  const label=name+' · MARSHAL v23.2';if(logo.lastChild.textContent!==label)logo.lastChild.textContent=label};
+  const label=name+' · MARSHAL v23.3';if(logo.lastChild.textContent!==label)logo.lastChild.textContent=label};
  mode();new MutationObserver(mode).observe(body,{attributes:true,attributeFilter:['data-plan']});
  link.after($('refreshMarshal'));
  const mini=$('araMini'),quick=el('button','mQuick','STOP');quick.type='button';
