@@ -1345,6 +1345,7 @@ body.m17 #bs28SwitchButton,body.m17 #saveMarshalName{background:#ffcf69;color:#1
 body.m17.araMobile #araDock{box-shadow:none;border-top:1px solid #2b3b4f;background:#0e1928}
 body.m17 #araDock button{font:650 12px system-ui}
 .m17 #araStatus .af-grid{gap:5px}
+#resolveConflict[hidden]{display:none!important}
 body.m17 #raceControlPanel .penalty-count-actions button{min-height:48px}
 .m17 #refreshMarshal{margin:14px 0}
 body.m17 #syncHealth{order:-2}
@@ -1376,7 +1377,7 @@ body.marshal-view #raceControlPanel #start:is([data-gate=locked],[data-gate=rese
 body.marshal-view #raceControlPanel #start[data-gate=waiting]{background:#223144!important;color:#bbcadc!important}
 body.marshal-view #raceControlPanel #faultReleaseButton{background:#ffca69;color:#38240a;min-height:46px}
 </style></head><body class="marshal-view">
-<header><div class="brand"><img src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER" class="brand-logo"><div><h1>RC CRAWLER</h1><small>MARSHAL v23.4 · POINT &amp; TIME ATTACK SYSTEM · TEC-ARTS CRAWLER</small></div></div><span class="pill" id="status">Local mode</span></header>
+<header><div class="brand"><img src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER" class="brand-logo"><div><h1>RC CRAWLER</h1><small>MARSHAL v23.5 · POINT &amp; TIME ATTACK SYSTEM · TEC-ARTS CRAWLER</small></div></div><span class="pill" id="status">Local mode</span></header>
 <div id="marshalScoringFormatBanner" class="sync-health" role="status" style="margin:8px 0 12px">FORMAT: NOT SELECTED</div>
 <div id="syncHealth" class="sync-health offline" role="status" aria-live="polite">OFFLINE</div>
 <section class="card firebase-offline" id="raceControlPanel">
@@ -1531,7 +1532,7 @@ body.marshal-view #raceControlPanel #faultReleaseButton{background:#ffca69;color
   if(syncMsg)host.appendChild(syncMsg);
 })();
 </script>
-<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/plan-b-handover.js?v=1"></script><script src="mobile/ss-reset.js?v=pause1"></script><script src="mobile/plan-b-pin.js?v=3"></script><script src="mobile/race-operations.js?v=pause1"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=recover1"></script><script src="mobile/marshal-offline-store.js?v=shared2"></script><script src="mobile/marshal-reservations.js?v=planb-shared-20270101"></script><script src="mobile/spark-engine.js?v=planb-shared-20270101"></script><script src="mobile/spark-db.js?v=484"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
+<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/plan-b-handover.js?v=1"></script><script src="mobile/ss-reset.js?v=pause1"></script><script src="mobile/plan-b-pin.js?v=3"></script><script src="mobile/race-operations.js?v=pause1"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=recover1"></script><script src="mobile/marshal-offline-store.js?v=review5"></script><script src="mobile/marshal-reservations.js?v=planb-shared-20270101"></script><script src="mobile/spark-engine.js?v=planb-shared-20270101"></script><script src="mobile/spark-db.js?v=484"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
 (()=>{'use strict';
 let resetFeed=null,resetListener=null,resetSeen={},selectAfterReset=false;
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
@@ -2442,6 +2443,114 @@ function updatePaperB(eid,si,rows,visit){
   node.hidden=!list.length;node._paper=tag
  }
 }
+// Conflict review is scoped to one saved run and one verified event.
+function conflictPair(row,ev){
+ const d=row.driverId,s=row.stageIndex,result=ev?.results?.[d]?.[s];
+ if(!ev?.drivers?.[d]||String(ev.raceResetId||'')!==row.epoch||!result||
+    !['finish','dnf','dns'].includes(result.status)||!Number.isFinite(result.ms))
+  throw Error('Official result missing or race changed. Keep the backup and check with Main.');
+ return {result,penalties:normalizePenaltyList(ev.penalties?.[d]?.[s])||[]};
+}
+function reviewFile(row){
+ if(row.status!=='conflict'||!row.runId||row.runId!==row.result?.runId)throw Error('Check the original phone backup.');
+ const {eventId,driverId,stageIndex,epoch,runId,result,penalties,status}=row;
+ return {event:eventId,runs:[{eventId,driverId,stageIndex,epoch,runId,result,penalties,status}]};
+}
+function conflictScore(pair){
+ const r=pair.result;
+ const gates=r.gatesCleared==null?'':' · '+r.gatesCleared+' gates';
+ const taps=pair.penalties.map(p=>(p.name||p.ruleId)+' × '+(p.count??1)+' ('+p.points+' '+(p.unit||'points')+' each)').join(', ');
+ return r.status.toUpperCase()+' · '+(r.ms/1000).toFixed(3)+' s'+gates+'\n'+(taps||'No penalties');
+}
+async function keepOfficial(row,shown,ctx){
+ const check=()=>{if(!ctx.ready())throw Error('Wait for idle timing and a verified online session.')};
+ check();
+ const live=conflictPair(row,await ctx.read());
+ check();
+ if(!sameValue(live,shown))throw Error('Official score changed. Reopen the comparison.');
+ const saved=await ctx.find();
+ check();
+ if(!sameValue(saved,row))throw Error('Phone record changed. Reopen the comparison.');
+ await ctx.archive(live);
+ ctx.clear();
+}
+function showConflictButton(eid,rows){
+ const button=$('resolveConflict');
+ if(!button)return;
+ const conflicts=rows.filter(r=>r.status==='conflict'&&r.eventId===eid);
+ button.hidden=!conflicts.length;
+ if(!conflicts.length)return;
+ button.textContent='Resolve Sync Conflict ('+conflicts.length+')';
+ button.onclick=()=>{
+  const dialog=document.createElement('dialog');
+  dialog.style.cssText='background:#111e30;color:white;border:1px solid #56718c;border-radius:18px;padding:18px;width:min(92vw,460px);max-height:80dvh;overflow:auto;box-sizing:border-box';
+  dialog.setAttribute('aria-label','Resolve sync conflict');
+  const add=(parent,tag,text)=>{
+   const n=document.createElement(tag);n.textContent=text;
+   n.style.cssText='display:block;width:100%;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0;line-height:1.4';
+   if(tag==='button')n.type='button';
+   parent.append(n);return n;
+  };
+  add(dialog,'strong','Resolve Sync Conflict · '+eid);
+  const bound=dbRef;
+  for(const row of conflicts){
+   const d=row.driverId,s=row.stageIndex,driver=data.drivers?.[d],ss='SS'+(s+1);
+   const box=add(dialog,'section','');box.style.borderTop='1px solid #46617c';
+   add(box,'h3',ss+' · '+(driver?'#'+driver.num+' '+driver.name:d));
+   const incoming=conflictScore(row);
+   add(box,'p','Marshal phone\n'+incoming);
+   const remote=add(box,'p','Checking Firebase…');
+   const keep=add(box,'button','Keep Firebase Result');keep.disabled=true;
+   const send=add(box,'button','Use Marshal Result');
+   const note=add(box,'p','Keep Firebase archives the phone copy. Use Marshal downloads one run for organiser approval.');
+   note.setAttribute('role','status');note.style.color='#ffda83';
+   const ready=()=>sameEvent(eid,bound)&&!!bound&&online&&connectedToServer&&navigator.onLine&&
+    marshalSessionVerified&&!marshalAccessRevoked&&!expiredMarshal()&&!window.RaceOps?.blocked?.()&&
+    auth?.currentUser?.uid===row.authUid&&marshalSessionId===row.sessionId&&!running&&!pendingRun&&
+    !savingResult&&!bs28Starting&&!replaying&&!flushing&&!localStageLock?.runId;
+   const read=async()=>{
+    if(!ready())throw Error('Reconnect with the original phone and wait for sync to finish.');
+    const [event,lock]=await Promise.all([bound.get(),app.database().ref('stageLocks/'+eid+'/'+ss).get()]);
+    if(!ready()||lock.val()?.driverId===d)throw Error('Check this run and session with Main before resolving.');
+    return event.val();
+   };
+   let shown;
+   read().then(ev=>{
+    shown=conflictPair(row,ev);
+    remote.textContent='Firebase · official\n'+conflictScore(shown);
+    keep.disabled=false;
+   }).catch(e=>remote.textContent=e.message);
+   send.onclick=()=>{
+    try{
+     if(eid!==activeEventId())throw Error('Event changed.');
+     const a=document.createElement('a');
+     a.href=URL.createObjectURL(new Blob([JSON.stringify(reviewFile(row))],{type:'application/json'}));
+     a.download=eid+'-'+ss+'-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+     note.textContent='Send the JSON to Main. Open Results → Corrections → Review marshal conflict. Select the file and choose Keep marshal result. The official score stays unchanged until approval.';
+    }catch(e){note.textContent=e.message}
+   };
+   keep.onclick=async()=>{
+    if(!shown||!confirm('Keep Firebase for '+eid+' · '+ss+' · '+(driver?.name||d)+'?\n'+conflictScore(shown)+'\nThe phone copy stays in the backup. No official score will change.'))return;
+    keep.disabled=send.disabled=true;
+    const path='results/'+d+'/'+s,pen='penalties/'+d+'/'+s;
+    try{
+     await keepOfficial(row,shown,{ready,read,
+      find:async()=>(await BSARA_OFFLINE_STORE.listAll(eid)).find(x=>x.id===row.id),
+      archive:official=>BSARA_OFFLINE_STORE.keepFirebase(row,official),
+      clear:()=>{
+       removePendingIfMatches(path,row.result,eid);
+       if(row.penalties.length)removePendingIfMatches(pen,row.penalties,eid);
+      }});
+     note.textContent='Firebase result kept. Phone copy archived.';
+     setMsg(ss+' · Firebase result kept. Phone copy archived.');
+     await outboxStatus();await refreshFromServerIfSafe(eid);
+    }catch(e){note.textContent=e.message+' Close and reopen to retry.'}
+   };
+  }
+  add(dialog,'button','Close').onclick=()=>dialog.close();
+  dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+ };
+}
 async function outboxStatus(){
  if(!marshalLinkMode||!window.BSARA_OFFLINE_STORE)return;
  const serial=++visitRead,eid=activeEventId(),rows=await BSARA_OFFLINE_STORE.listAll(eid);
@@ -2455,6 +2564,7 @@ async function outboxStatus(){
   (v?x.sessionId===v.sessionId&&x.groupId===v.groupId&&x.drawId===v.drawId&&x.epoch===v.epoch:
    x.epoch===String(data.raceResetId||''))));
  if(serial!==visitRead)return;
+ showConflictButton(eid,rows);
  startPendingRows=rows.filter(row=>row.status!=='synced');startOutboxEvent=eid;
  updatePaperB(eid,si,shown,v);
  const prior=checkedVisit;
@@ -2485,6 +2595,7 @@ async function reconcileRuns(owner,bound){
  for(const r of rows){
   if(!ready())break;
   if(r.status==='synced'){
+   if(r.receipt?.keptOfficial&&r.penalties?.length)removePendingIfMatches('penalties/'+r.driverId+'/'+r.stageIndex,r.penalties,owner);
    if(r.receipt?.verified&&pending.some(x=>x.path==='results/'+r.driverId+'/'+r.stageIndex&&queueEventId(x)===owner))removePendingIfMatches('results/'+r.driverId+'/'+r.stageIndex,r.result,owner);
    continue;
   }
@@ -2503,8 +2614,8 @@ async function reconcileRuns(owner,bound){
   if((r.status==='conflict'||data?.results?.[r.driverId]?.[r.stageIndex]?.corrected)&&r.authUid===auth.currentUser.uid&&r.sessionId===marshalSessionId){
    const remote=(await bound.get()).val(),R=BSARA_MARSHAL_RESERVATIONS
    const digest=await R.digest45(owner,String(r.epoch||''),r.driverId,r.stageIndex,R.proof(r.result,r.penalties))
-   const ticket=remote?.decisions45?.[digest],stamp=remote?.director484?.[ticket]
-   if(ready()&&String(remote?.raceResetId||'')===String(r.epoch||'')&&stamp?.d===r.driverId&&stamp.s===r.stageIndex&&remote.results?.[r.driverId]?.[r.stageIndex]?.corrected){
+   const ticket=remote?.decisions45?.[digest],stamp=remote?.director45?.[ticket]??remote?.director484?.[ticket]
+   if(ready()&&String(remote?.raceResetId||'')===String(r.epoch||'')&&stamp?.d===r.driverId&&stamp.s===r.stageIndex&&stamp.at===remote.results?.[r.driverId]?.[r.stageIndex]?.at&&remote.results?.[r.driverId]?.[r.stageIndex]?.corrected){
     if(!r.reservationId){
      await R.releaseRun(app.database().ref('stageLocks/'+owner+'/SS'+(r.stageIndex+1)),r)
      await R.releaseRun(marshalGateRef.child('activeLock'),r)
@@ -2512,7 +2623,7 @@ async function reconcileRuns(owner,bound){
      if(JSON.parse(localStorage.getItem(stageLockLocalKey(owner))||'null')?.runId===r.runId)localStorage.removeItem(stageLockLocalKey(owner))
     }
     if(!ready())break
-    await BSARA_OFFLINE_STORE.markAcknowledged(r.id,{verified:true,serverPath:path,serverAt:stamp.at,director484:ticket})
+    await BSARA_OFFLINE_STORE.markAcknowledged(r.id,{verified:true,serverPath:path,serverAt:stamp.at,director45:ticket})
     removePendingIfMatches(path,r.result,owner)
     if(prior&&sameValue(normalizePenaltyList(prior.value),normalizePenaltyList(r.penalties)))removePendingIfMatches(pen,prior.value,owner)
     setMsg('Main decision confirmed. Official score retained.')
@@ -4983,7 +5094,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  who.type='button';who.onclick=()=>tab('Event');who.title='Marshal details';
  const badge=el('img','mBadge');badge.alt='';badge.src='logo.png';
  badge.onerror=()=>{badge.onerror=()=>badge.hidden=true;badge.src='mobile/marshal192.png'};
- logo.append(el('small','','RC CRAWLER · MARSHAL v23.4'));
+ logo.append(el('small','','RC CRAWLER · MARSHAL v23.5'));
  head.append(badge,logo,who);dock.before(head);
  function measureDock(){
   body.style.setProperty('--dockHeight',dock.getBoundingClientRect().height+'px');
@@ -4998,6 +5109,9 @@ document.addEventListener('DOMContentLoaded',()=>{
  race.append(tools);
  const hub=el('section','mHub'),panel=$('marshalConnectionPanel'),link=$('marshalPublicResultsPanel');
  panel.before(hub);hub.append(el('h2','','Event & sync'),$('araStatus'),$('paperEvent'),$('directStatus').parentElement);
+ const resolve=el('button','','Resolve Sync Conflict');resolve.id='resolveConflict';resolve.type='button';resolve.hidden=true;
+ resolve.style.cssText='background:#f8cc69;color:#151e2c;width:100%;margin:12px 0;font-weight:800';
+ hub.insertBefore(resolve,$('araStatus'));
  const edit=el('div','mEdit');hub.prepend(edit);
  const help=el('p','mHelp','Open the event link, save your name, then choose a stage in Timer or draw a group in Groups.');
  hub.prepend(help);
@@ -5013,7 +5127,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  outcomes.before(options);options.append(el('summary','','Driver options'),outcomes);
  $('saveResult').parentElement.after(recover);
  const mode=()=>{const name=body.dataset.plan?.split(' · ')[0]||'BS-ARA';
-  const label=name+' · MARSHAL v23.4';if(logo.lastChild.textContent!==label)logo.lastChild.textContent=label};
+  const label=name+' · MARSHAL v23.5';if(logo.lastChild.textContent!==label)logo.lastChild.textContent=label};
  mode();new MutationObserver(mode).observe(body,{attributes:true,attributeFilter:['data-plan']});
  link.after($('refreshMarshal'));
  const mini=$('araMini'),quick=el('button','mQuick','STOP');quick.type='button';

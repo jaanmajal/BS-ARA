@@ -111,6 +111,19 @@
   row.status='synced';row.updatedAt=Date.now();row.receipt={director45:receipt.director45||null,serverPath:String(receipt.serverPath),serverAt:Number(receipt.serverAt),verified:true};
   store.put(row);await done;return row;
  }
+ // Preserve the full original row and the exact official comparison for export.
+ async function keepFirebase(expected,official){
+  const db=await open(),tx=db.transaction(RESULT_STORE,'readwrite'),done=transactionDone(tx),store=tx.objectStore(RESULT_STORE);
+  const row=await requestResult(store.get(expected.id));
+  if(row?.status!=='conflict'||JSON.stringify(row)!==JSON.stringify(expected)||!official?.result){
+   await done;throw Error('Conflict changed. Nothing was archived.');
+  }
+  const at=Date.now();
+  row.resolution={choice:'keep-firebase',official:clone(official),at};
+  row.receipt={verified:true,serverPath:'events/'+row.eventId+'/results/'+row.driverId+'/'+row.stageIndex,
+   serverAt:at,keptOfficial:true};
+  row.status='synced';row.updatedAt=at;store.put(row);await done;
+ }
  async function markConflict(id,reason){
   const db=await open(),tx=db.transaction(RESULT_STORE,'readwrite'),done=transactionDone(tx),store=tx.objectStore(RESULT_STORE);
   const row=await requestResult(store.get(String(id)));
@@ -180,5 +193,5 @@
   const row=await requestResult(tx.objectStore(META_STORE).get(String(key)));
   await done;return row?clone(row.value):null;
  }
- root.BSARA_OFFLINE_STORE=Object.freeze({sharedVisits:true,open,putPending,listPending,listAll,markAcknowledged,markConflict,getSummary,saveReservation,getReservation,listReservations,clearReservation,setMeta,getMeta});
+ root.BSARA_OFFLINE_STORE=Object.freeze({sharedVisits:true,open,putPending,listPending,listAll,keepFirebase,markAcknowledged,markConflict,getSummary,saveReservation,getReservation,listReservations,clearReservation,setMeta,getMeta});
 })(window);
