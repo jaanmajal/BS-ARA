@@ -37,6 +37,26 @@ function sharedVisit(plan,eventId,stageIndex,request,uid,sessionId,epoch){
  return {...a,eventId:String(eventId),stageIndex:si,authUid:String(uid),sessionId:String(sessionId),
   requestId,visitIndex:Number(request.visitIndex),reservationId:'',drivers:Object.fromEntries(order.map(id=>[id,true]))};
 }
+// A verified Main recovery may have different timestamps and penalty row IDs.
+// Only an identical scored attempt can be acknowledged without another write.
+function matchesRecovery(row,event){
+ const i=row.stageIndex,d=row.driverId,a=event?.results?.[d]?.[i],b=row.result;
+ if(!a||!b||a.source!=='marshal-recovery'||!row.runId||a.runId!==row.runId||b.runId!==a.runId||
+    a.recoverySS!=='SS'+(Number(i)+1)||String(event.raceResetId||'')!==row.epoch||
+    !['finish','dnf','dns'].includes(a.status)||!Number.isFinite(a.ms))return false;
+ if(['status','ms','gatesCleared','totalGates','pointOut','pointOutPenaltyPoints'].some(k=>(a[k]??null)!==(b[k]??null)))return false;
+ function totals(items){
+  const sum=new Map();
+  for(const p of Object.values(items||{})){
+   if(!p?.ruleId||!Number.isInteger(p.count??1)||(p.count??1)<1||!Number.isFinite(p.points))return null;
+   const key=JSON.stringify([p.ruleId,p.points,p.unit||'']);
+   sum.set(key,(sum.get(key)||0)+(p.count??1));
+  }
+  return JSON.stringify([...sum].sort());
+ }
+ const saved=totals(event.penalties?.[d]?.[i]);
+ return saved!==null&&Array.isArray(row.penalties)&&saved===totals(row.penalties);
+}
 async function replay(r,c){
  const {eventId,stageIndex:s,driverId:d,runId}=r;
  const path='results/'+d+'/'+s,pen='penalties/'+d+'/'+s;
@@ -88,5 +108,5 @@ async function replay(r,c){
  if(!(await inspect()).done)throw Error('Verification interrupted.');
  await c.ack(r,'events/'+eventId+'/'+path);
 }
-root.BSARA_REPLAY=Object.freeze({assignment,sameVisit,sharedVisit,replay});
+root.BSARA_REPLAY=Object.freeze({matchesRecovery,assignment,sameVisit,sharedVisit,replay});
 })(globalThis);

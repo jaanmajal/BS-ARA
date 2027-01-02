@@ -1531,7 +1531,7 @@ body.marshal-view #raceControlPanel #faultReleaseButton{background:#ffca69;color
   if(syncMsg)host.appendChild(syncMsg);
 })();
 </script>
-<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/plan-b-handover.js?v=1"></script><script src="mobile/ss-reset.js?v=pause1"></script><script src="mobile/plan-b-pin.js?v=3"></script><script src="mobile/race-operations.js?v=pause1"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=2"></script><script src="mobile/marshal-offline-store.js?v=reset1"></script><script src="mobile/marshal-reservations.js?v=planb-shared-20270101"></script><script src="mobile/spark-engine.js?v=planb-shared-20270101"></script><script src="mobile/spark-db.js?v=484"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
+<link rel="stylesheet" href="mobile/race-operations.css"><script src="mobile/plan-b-handover.js?v=1"></script><script src="mobile/ss-reset.js?v=pause1"></script><script src="mobile/plan-b-pin.js?v=3"></script><script src="mobile/race-operations.js?v=pause1"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script src="bs28-core.js?v=repair1"></script><script src="bs28-scoring.js?v=repair1"></script><script src="bs28-sync.js?v=repair1"></script><script src="mobile/marshal-flow.js"></script><script src="mobile/marshal-replay.js?v=recover1"></script><script src="mobile/marshal-offline-store.js?v=reset1"></script><script src="mobile/marshal-reservations.js?v=planb-shared-20270101"></script><script src="mobile/spark-engine.js?v=planb-shared-20270101"></script><script src="mobile/spark-db.js?v=484"></script><script>window.BSARA_MARSHAL_RESERVATIONS_ENABLED=false;</script><script>
 (()=>{'use strict';
 let resetFeed=null,resetListener=null,resetSeen={},selectAfterReset=false;
 let connectionToastTimer=null,connectionToastNode=null,hadFirebaseConnection=false;
@@ -2409,6 +2409,14 @@ async function reconcileRuns(owner,bound){
   const path='results/'+r.driverId+'/'+r.stageIndex,pen=path.replace('results/','penalties/');
   const mirror=pending.find(x=>queueEventId(x)===owner&&x.path===path);
   const prior=pending.find(x=>queueEventId(x)===owner&&x.path===pen);
+  if(r.status==='pending'&&data?.results?.[r.driverId]?.[r.stageIndex]?.source==='marshal-recovery'&&r.eventId===owner&&
+     BSARA_REPLAY.matchesRecovery(r,(await bound.get()).val())&&ready()){
+   await BSARA_OFFLINE_STORE.markAcknowledged(r.id,{verified:true,serverPath:path,serverAt:Date.now()});
+   removePendingIfMatches(path,r.result,owner);
+   if(prior&&sameValue(normalizePenaltyList(prior.value),normalizePenaltyList(r.penalties)))removePendingIfMatches(pen,prior.value,owner);
+   setMsg('Main recovery confirmed. Official result kept.');
+   continue;
+  }
   if((r.status==='conflict'||data?.results?.[r.driverId]?.[r.stageIndex]?.corrected)&&r.authUid===auth.currentUser.uid&&r.sessionId===marshalSessionId){
    const remote=(await bound.get()).val(),R=BSARA_MARSHAL_RESERVATIONS
    const digest=await R.digest45(owner,String(r.epoch||''),r.driverId,r.stageIndex,R.proof(r.result,r.penalties))
@@ -3564,6 +3572,10 @@ function watchResets(eid){
     releaseWake();tick=null;running=null;pendingRun=null;localStageLock=null;
     for(const k of [stageLockLocalKey(eid),activeRunKey,pendingRunKey])localStorage.removeItem(k);
     localStorage.setItem(lastClockKey,'0');$('clock').textContent='00:00:00';
+   }
+   if(m.action==='recovered'){
+    if(held){render();showVisit();updateMarshalStart();setMsg(ss+' result recovered by Main. Verify the next driver.')}
+    continue;
    }
    localStorage.removeItem(bs28SharedVisitKey(eid,si));
    const req=JSON.parse(localStorage.getItem(bs28RequestKey())||'null');
