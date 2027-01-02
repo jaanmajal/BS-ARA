@@ -62,7 +62,7 @@ async function claim({db,grant,groupId,ss,resume=false,valid,scoring}){
 }
 // A takeover replaces only this SS. No intermediate release is visible to
 // another marshal, even when the old phone still has an active run.
-async function takeOver({db,grant,groupId,ss,resume,expectedRun,expectedRequest,defaultHash,valid}){
+async function takeOver({db,grant,groupId,ss,resume,expectedRun,expectedRequest,defaultHash,valid,mode="B"}){
  const {eventId,uid,id,sessionId,epoch}=grant;
  const read=async path=>(await db.ref(path).get()).val();
  const eventPath='events/'+eventId,reqPath='rotationRequests/'+eventId+'/'+groupId;
@@ -70,12 +70,17 @@ async function takeOver({db,grant,groupId,ss,resume,expectedRun,expectedRequest,
  const [event,locks,previous,mark]=await Promise.all([read(eventPath),read(lockPath),read(reqPath),read(markPath)]);
  const lock=locks?.[ss],run=lock?.runId||'',request=previous?.requestId||'';
  check(resume&&expectedRun===run&&expectedRequest===request&&valid(),'SS changed. Close and select it again.');
+ if(mode==='A'){
+  check(!lock||lock.authUid!==uid||lock.marshalSessionId!==sessionId,'This phone already holds the timer.');
+  check(!lock||/^run-[0-9]{13}-[a-z0-9]{1,16}$/.test(run),'Use organiser reset for a legacy timer.');
+  check(!previous||previous.destination===ss||previous.visitIndex<event.groupRotationV28.groups[groupId].visitIndex,'Check the current group request.');
+ }
  const others={...locks};delete others[ss];
  const patch=build({event,locks:others,previous:null,grant,groupId,ss,resume,now:Date.now()});
  const at={'.sv':'timestamp'},observed={run,request,previous:mark?.id||''};
  const proof={state:'open',takeover:true,id,ss,groupId,session:sessionId,at,defaultHash,
   drawId:event.groupRotationV28.orders[groupId][ss].drawId,...observed};
- patch[markPath]={id,uid,session:sessionId,at,mode:'B',action:'takeover',group:groupId,epoch,...observed};
+ patch[markPath]={id,uid,session:sessionId,at,mode,action:'takeover',group:groupId,epoch,...observed};
  if(lock){
   patch[lockPath+'/'+ss]=null;
   if(lock.authUid)patch['marshalSessions/'+eventId+'/'+lock.authUid+'/activeLock']=null;

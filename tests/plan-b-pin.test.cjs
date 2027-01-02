@@ -9,8 +9,8 @@ function snap(s,path=[]){
   exists:()=>v!==null,isString:()=>typeof v==='string',isNumber:()=>typeof v==='number',
   hasChildren:keys=>keys.every(k=>v?.[k]!=null)};
 }
-function allow(before,after,path,key='.write'){
- const keys=path.split('/'),ctx={auth:{uid,token:{firebase:{sign_in_provider:'anonymous'}}},now,
+function allow(before,after,path,key='.write',actor=uid){
+ const keys=path.split('/'),ctx={auth:{uid:actor,token:{firebase:{sign_in_provider:'anonymous'}}},now,
   root:snap(before),data:snap(before,keys),newData:snap(after,keys)};
  let r=rules;
  for(const k of keys){
@@ -86,8 +86,9 @@ for(const resume of [true,false]){
  });
 }
 
-for(const active of [false,true])test('Yellow PIN takeover without Main, active timer = '+active,async()=>{
+for(const mode of ['A','B',null])for(const active of [false,true])test((mode||'legacy A')+' Yellow PIN takeover without Main, active timer = '+active,async()=>{
  const {s,args}=setup(true);
+ if(mode)s.raceModes.race.mode=mode;else delete s.raceModes;
  delete s.pinAssignments;
  delete s.ssResets;
  const run='run-1700000000000-abc';
@@ -115,10 +116,12 @@ for(const active of [false,true])test('Yellow PIN takeover without Main, active 
   }
   state=next;
  }})};
- const opts={...args,db,expectedRequest:'old',expectedRun:active?run:''};
+ const opts={...args,db,mode:mode||'A',expectedRequest:'old',expectedRun:active?run:''};
  await assert.rejects(PlanBPin.takeOver({...opts,defaultHash:'wrong'}),/PIN not verified/);
  assert.deepEqual(state,prior);
  const out=await PlanBPin.takeOver({...opts,defaultHash:rules.stageResetAuthorizations.$eventId.$stage['.write'].match(/defaultHash'\).val\(\)=='([a-f0-9]{64})'/)[1]});
+ assert.equal(state.ssResets.race.SS1.mode,mode||'A');
+ assert.deepEqual(state.events.race.groupRotationV28.orders.g.SS1.order,['y','x']);
  assert.equal(out.driver,'x');assert.equal(out.accepted.authUid,uid);
  assert.deepEqual(out.visit.order,['y','x']);
  assert.deepEqual(state.events.race.results,prior.events.race.results);
@@ -131,5 +134,38 @@ for(const active of [false,true])test('Yellow PIN takeover without Main, active 
  const lock={status:'running',eventId:id,stage:'SS1',driverId:'x',authUid:uid,marshalSessionId:session,runId:'run-1700000000001-new',resetId:'nonce'};
  assert.equal(allow(state,apply(state,{[lockPath]:lock}),lockPath),true);
  assert.equal(allow(state,apply(state,{[lockPath]:lock}),lockPath,'.validate'),true);
+ if(mode!=='B'){
+  const other=apply(state,{'marshalSessions/race/old':{enabled:true,token:'t',marshalSessionId:'old'}});
+  const start={[lockPath]:{...lock,authUid:'old',marshalSessionId:'old'}};
+  assert.equal(allow(other,apply(other,start),lockPath,'.write','old'),false);
+  const released=apply(other,{'ssResets/race/SS1/action':'single'});
+  assert.equal(allow(released,apply(released,start),lockPath,'.write','old'),true);
+ }
  if(active)assert.equal(allow(state,apply(state,{[lockPath]:{...lock,runId:run}}),lockPath,'.validate'),false);
+});
+test('Plan A button follows live group, unfinished drivers, mode and session',()=>{
+ const html=require('fs').readFileSync(__dirname+'/../marshal.html','utf8');
+ const {s}=setup(true),plan=s.events.race.groupRotationV28;
+ const RaceOps={modeLoaded:()=>true,modeB:()=>false,blocked:()=>false};
+ const ctx={window:{RaceOps},RaceOps,bs28IsFirebaseLive:()=>true,bs28RequestLoaded:true,
+  selectAfterReset:false,running:null,pendingRun:null,localStageLock:null,stage:0,
+  bs28CurrentStage:()=>'SS1',bs28Plan:()=>plan,auth:{currentUser:{uid}},marshalSessionId:session,
+  BSARA_HANDOVER,bs28Locks:{},bs28Requests:{},visitKey:()=>'visit',result:d=>s.events.race.results[d]?.[0]};
+ vm.runInNewContext(html.slice(html.indexOf('function planATarget()'),html.indexOf('let transferBusy=false')),ctx);
+ assert.equal(ctx.planATarget().groupId,'g');
+ ctx.bs28Locks.SS1={authUid:'old',marshalSessionId:'old'};
+ assert.equal(ctx.planATarget().groupId,'g');
+ ctx.bs28Locks.SS1={authUid:uid,marshalSessionId:session};
+ assert.equal(ctx.planATarget(),null);
+ delete ctx.bs28Locks.SS1;
+ RaceOps.modeB=()=>true;assert.equal(ctx.planATarget(),null);
+ RaceOps.modeB=()=>false;s.events.race.results.x=[{status:'finish'}];
+ assert.equal(ctx.planATarget(),null);
+});
+test('Both plans share one takeover button in Groups between Assign & Draw and Reset SS',()=>{
+ const html=require('fs').readFileSync(__dirname+'/../marshal.html','utf8');
+ const group=html.split('id="bs28MarshalPanel"')[1].split('</section>')[0];
+ assert.equal(html.match(/id="requestHandover"/g)?.length,1);
+ assert.match(group,/id="bs28SwitchButton"[\s\S]*id="requestHandover"[\s\S]*id="resetPhoneSS"/);
+ assert.doesNotMatch(html.split('id="raceControlPanel"')[1].split('</section>')[0],/id="requestHandover"/);
 });
