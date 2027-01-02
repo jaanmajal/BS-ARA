@@ -5,7 +5,7 @@ require('../mobile/marshal-replay.js');
 require('../mobile/marshal-reservations.js');
 require('../mobile/spark-engine.js');
 const marker={authUid:'u',stageKey:'0',stageName:'SS1',runId:'old',driverId:'a'};
-const root={events:{test:{cutoffs:[60000]}},controlSessions:{test:{activeSessionId:'main'}},
+const root={events:{test:{cutoffs:[60000],groupRotationV28:{enabled:true,phase:'RACING'}}},controlSessions:{test:{activeSessionId:'main'}},
  marshalSessions:{test:{u:{activeLock:marker}}},stageLocks:{test:{}}};
 function change(checkedMarkers){
  return global.BSARA_SPARK_APPLY(root,{uid:'admin',admin:true},{event:'test',action:'mode',mode:'B',session:'main',version:0,checkedMarkers});

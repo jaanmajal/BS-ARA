@@ -5,7 +5,7 @@ const acorn=require('internal/deps/acorn/acorn/dist/acorn');
 const offline=process.argv[2]; if(!offline)throw Error('Supply the extracted Plan C/D directory');
 const read=f=>fs.readFileSync(f,'utf8'),engine=read('bs28-scoring.js');
 assert.equal(engine,read(path.join(offline,'bs28-scoring.js')));
-assert.equal(read('bs28-core.js'),read(path.join(offline,'bs28-core.js')));
+// Rotation limits are version specific. Compare actual scores and ranking below.
 function decls(file){
  const raw=read(file),scripts=file.endsWith('.html')?[...raw.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x=>x[1]):[raw];
  const m={},depths={};for(const code of scripts){if(!code.trim())continue;const tree=acorn.parse(code,{ecmaVersion:'latest',allowAwaitOutsideFunction:true,sourceType:'module'});
@@ -19,8 +19,6 @@ function decls(file){
 }return m;
 }
 const main=decls('index.html'),marshal=decls('marshal.html'),publicPage=decls('results.html'),c={...decls(path.join(offline,'race.html')),...decls(path.join(offline,'reports.js'))};
-assert.equal(main.snapshotStagePoints,c.snapshotStagePoints);
-assert.equal(main.overallReport,c.overallReport);
 function context(d,names,v){
  const ctx=vm.createContext({data:structuredClone(v),input:structuredClone(v),console,memberLines:()=>[],result:(id,s)=>v.results?.[id]?.[s]||null});
  vm.runInContext(engine,ctx);
@@ -48,8 +46,10 @@ for(const {id:format} of S.formats)for(const preset of S.isSorrca(format)?[false
  v.penalties[id][s]=items;
  });i++;
  }
- const a=context(main,[...shared,'appliedPenalties'],v),off=context(c,shared,v),m=context(marshal,live,v),p=context(publicPage,pub,v);
+ const a=context(main,[...shared,'appliedPenalties'],v),off=context(c,c.stageIndex487?[...shared,'stageIndex487']:shared,v),m=context(marshal,live,v),p=context(publicPage,pub,v);
  const ar=vm.runInContext('overallReport(input)',a),cr=vm.runInContext('overallReport(input)',off);
+ // Plan C 4.8.11 adds a separate empty catch-up table for this fixture.
+ if('catchupRows' in cr){assert.equal(JSON.stringify(cr.catchupRows),'[]');delete cr.catchupRows}
  assert.equal(JSON.stringify(ar),JSON.stringify(cr),'PDF '+format);
  const pp=vm.runInContext('allDriverRecords().sort((a,b)=>BS28_SCORING.compareOverall(a,b,data.scoringFormat)).map((r,i,rows)=>({...r,place:BS28_SCORING.overallRank(rows,i,data.scoringFormat)}))',p);
  const keys=['id','total','time','gates','penalties','finishes','dnfs','dns','complete','place'];

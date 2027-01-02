@@ -5,7 +5,7 @@ const v28=require('../firebase_rules_v28.json').rules;
 const v29=require('../firebase_rules_v29.json').rules;
 const copy=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'../firebase_rules_v29_copy_paste.txt'),'utf8')).rules;
 const firebaseConfig=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'../firebase.json'),'utf8'));
-assert.equal(firebaseConfig.database.rules,'firebase_rules_v29.json','Production Firebase configuration must point to published v29 after explicit approval');
+assert.equal(firebaseConfig.database.rules,'firebase_rules_v30.json','v29 is a historical reference only. Deployment must use v30');
 assert.ok(!firebaseConfig.functions,'Spark-only release must not configure Firebase Functions');
 const runtime= ['index.html','marshal.html','mobile/race-operations.js','mobile/spark-engine.js'].map(p=>fs.readFileSync(require('node:path').join(__dirname,'..',p),'utf8')).join('\n');
 assert.doesNotMatch(runtime,/cloudfunctions\.net|httpsCallable|firebase-functions/,'Plan B runtime must not call Firebase Functions or paid server endpoints');

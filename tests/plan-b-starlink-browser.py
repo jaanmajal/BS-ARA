@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 
-sdk=Path(os.environ['NODE_PATH'])/'firebase'
+sdk=Path(os.environ['NODE_PATH'].split(':')[0])/'firebase'
 rules=subprocess.check_output(['node','tests/plan-b-starlink-fixture.cjs'])
 def seed(path,body):
  url='http://127.0.0.1:9000/'+path+'.json?ns=demo-bsara'
@@ -21,8 +21,13 @@ event=dict(eventName='Starlink test',scoringFormat='modified_bs',raceResetId='de
  drivers={d:dict(name='Driver '+d,num=str(101+i)) for i,d in enumerate('ab')})
 plan=dict(enabled=True,phase='RACING',version=28,revision=1,assignmentMode='manual',
  startOrderMode='random',groupCount=1,
- groups={'G1':dict(members=['a','b'],status='CHOOSING',currentStage=None,visitIndex=0,completedStages={})},
+ groups={'G1':dict(type='GROUP',members={'a':True,'b':True},status='CHOOSING',currentStage=None,visitIndex=0,completedStages={})},
  orders={},stageOwners={},stages={'SS1':dict(open=True,included=True),'SS2':dict(open=True,included=True)})
+plan_a=os.getenv('PLAN_A')=='1'
+if plan_a:
+ plan['groups']['G1'].update(status='READY',currentStage='SS1',members={'a':True,'b':True})
+ plan['stageOwners']={'SS1':'G1'}
+ plan['orders']={'G1':{'SS1':dict(drawId='G1:SS1:0',order=['a','b'],createdAt=12345)}}
 event['groupRotationV28']=plan
 seed('',json.dumps(dict(
  events={'CAMP-77':event},
@@ -58,7 +63,7 @@ phone=setup+"""
  // Exercise the same explicit identity-save action required on a real Marshal phone.
  $('saveMarshalName').click();
  marshalGateRef=db.ref('marshalSessions/CAMP-77/'+uid);
- await marshalGateRef.set({marshalName:uid,token:'training',enabled:true,marshalSessionId});
+ await marshalGateRef.set({marshalName:uid,token:new URLSearchParams(location.search).get('token'),enabled:true,marshalSessionId});
  if(!await bounded(verifyMarshalSessionOnline(),'Marshal session verification'))throw new Error('Marshal session verification failed');
  bs28StartListeners();render();bs28RenderMarshal();
  marshalGateRef.on('value',snap=>{startSession=snap.val();updateMarshalStart()});
@@ -121,7 +126,8 @@ def tab(uid,i):
   elif path in ('bs28-core.js','bs28-sync.js','bs28-scoring.js') or (path.startswith('mobile/') and f.is_file()):r.fulfill(path=f)
   else:r.fulfill(body='',content_type='application/javascript')
  t.route('**/*',route)
- t.goto('http://127.0.0.1/'+file+('' if i<0 else '?event=CAMP-77&marshal=1&token=training'))
+ token=json.load(http.urlopen(http.Request('http://127.0.0.1:9000/marshalAccessControl/CAMP-77/token.json?ns=demo-bsara',headers={'Authorization':'Bearer owner'})))
+ t.goto('http://127.0.0.1/'+file+('' if i<0 else '?event=CAMP-77&marshal=1&token='+token))
  t.evaluate('a=>connectFixture(...a)',[uid,i])
  t.evaluate('RaceOps.observe()')
  t.wait_for_function('connected()===true',timeout=15000)
@@ -132,14 +138,14 @@ with sync_playwright() as w:
  # CI-only: Chrome 161 blocks the test page's loopback Firebase emulator under Local Network Access checks.
  browser=w.chromium.launch(executable_path=os.getenv('CHROME'),args=['--no-sandbox','--disable-features=LocalNetworkAccessChecks'])
  m=tab('cs3Papt9wmcoTCD92Vggf0xcvX02',-1)
- p=tab('marshal-1',0)
+ p=tab('marshal-1' if plan_a else 'old-phone',0)
  def until(check,label='condition'):
-  for _ in range(240):
+  for _ in range(100):
    try:
     if check():return
    except Exception:pass
    m.wait_for_timeout(125)
-  print('TIMEOUT',label,m.evaluate('diag()'),p.evaluate('phone()'),errors)
+  print('TIMEOUT',label,p.evaluate('phone()'),errors)
   raise AssertionError('Timeout: '+label)
  def press(t,selector):
   t.wait_for_function('s=>document.querySelector(s)&&!document.querySelector(s).disabled',arg=selector)
@@ -167,18 +173,20 @@ with sync_playwright() as w:
    print('PAGE TEXT',p.locator('body').inner_text()[-2500:],flush=True)
    raise
  def save(driver,offline=False):
+  si=p.evaluate('phone().stage')
   press(p,'#stop');press(p,'#confirmStop');press(p,'#saveResult')
   press(p,'.race-modal-confirm');press(p,'.race-modal-ok')
   p.wait_for_function('!phone().saving')
   p.wait_for_function('d=>store().then(rows=>rows.some(r=>r.driverId===d&&r.stageIndex===phone().stage))',arg=driver)
   if not offline:
-   p.wait_for_function("async()=>{const locks=await snapshot('stageLocks/CAMP-77');const session=await snapshot('marshalSessions/CAMP-77/marshal-1');return !locks?.SS1&&!session?.activeLock}",timeout=10000)
+   p.wait_for_function("async()=>{const locks=await snapshot('stageLocks/CAMP-77');const session=await snapshot('marshalSessions/CAMP-77/marshal-1');return !locks?.['SS'+(phone().stage+1)]&&!session?.activeLock}",timeout=10000)
   if offline:
    row=p.evaluate('d=>store().then(rows=>rows.find(r=>r.driverId===d&&r.stageIndex===phone().stage))',driver)
    assert row['status']!='synced',row
    assert not p.evaluate('phone().ready'),'No remaining driver is eligible after saving the final SS1 run'
   else:
    p.wait_for_function('d=>store().then(rows=>rows.some(r=>r.driverId===d&&r.stageIndex===phone().stage&&r.status==="synced"))',arg=driver)
+   until(lambda:len(read_event().get("results",{}).get(driver,[]))>si and read_event()["results"][driver][si],"server result "+driver)
  def move(group,stage):
   p.wait_for_function('g=>Array.from(document.querySelector("#bs28NextGroup").options).some(o=>o.value===g)',arg=group)
   p.eval_on_selector('#bs28NextGroup',"(el,g)=>{el.value=g;el.dispatchEvent(new Event('change'))}",group)
@@ -194,27 +202,67 @@ with sync_playwright() as w:
   p.eval_on_selector('#stageSelect',"(el)=>{el.value='0';el.dispatchEvent(new Event('change',{bubbles:true}))}")
   until(lambda:p.evaluate("!document.getElementById('requestHandover').hidden"),'handover available on assigned SS')
   assert not p.evaluate("phone().ready")
-  p.locator('#requestHandover').click()
-  until(lambda:m.evaluate("uid=>snapshot('marshalSessions/CAMP-77/'+uid+'/planBHandover').then(x=>!!x?.id)",uid),'phone request')
-  assert not p.evaluate("phone().ready")
   assert m.evaluate("snapshot('rotationRequests/CAMP-77/G1').then(x=>x?.authUid||null)")==old_uid
-  m.wait_for_function("!document.getElementById('planBTransfers').hidden")
-  m.locator('#reviewHandovers').click()
-  m.wait_for_function("!document.getElementById('reviewHandovers').disabled")
-  assert m.locator('[data-handover="SS1"]').count()==1, m.evaluate('diag()')
-  m.locator('[data-handover="SS1"]').click()
-  m.wait_for_function("document.getElementById('handoverStatus').textContent.startsWith('Approved')||!document.getElementById('reviewHandovers').disabled")
-  report=m.locator('#handoverStatus').inner_text()
-  print('HANDOVER:',report,flush=True)
-  assert report.startswith('Approved'),report
+  # The current version uses the PIN takeover dialog instead of a Main transfer inbox.
+  p.click('[data-tab="Groups"]')
+  p.click('#requestHandover')
+  p.locator('#stageLockAdminPin').fill(os.environ['BSARA_EMULATOR_PIN'])
+  p.click('.stage-lock-admin-button')
+  until(lambda:m.evaluate("snapshot('rotationRequests/CAMP-77/G1').then(x=>x?.authUid||null)")==uid,'takeover saved')
   until(lambda:p.evaluate("phone().ready"),'replacement is ready')
+  p.click('[data-tab="Timer"]')
+ if plan_a:
+  link(m,False)
+  for driver in ['a','b']:
+   start(driver)
+   if driver=='a':press(p,'[data-add-penalty]')
+   p.wait_for_timeout(300)
+   save(driver)
+   assert read_event()['results'][driver][0]['status']=='finish'
+  before=read_event()
+  assert before['penalties']['a'][0][0]['count']==1
+  until(lambda:read_event()['groupRotationV28']['groups']['G1']['status']=='CHOOSING','release')
+  p.eval_on_selector('#bs28NextGroup',"(el)=>{el.value='G1';el.dispatchEvent(new Event('change'))}")
+  press(p,'[data-bs28-pick-stage="SS2"]')
+  press(p,'#bs28SwitchButton')
+  until(lambda:read_event()['groupRotationV28'].get('stageOwners',{}).get('SS2')=='G1','draw')
+  until(lambda:p.evaluate('phone().stage===1&&phone().ready'),'SS2 ready')
+  order=read_event()['groupRotationV28']['orders']['G1']['SS2']['order']
+  for driver in order:
+   start(driver);p.wait_for_timeout(300);save(driver)
+  until(lambda:read_event()['groupRotationV28']['groups']['G1']['status']=='FINISHED','finished')
+  final=read_event()
+  assert final['groupRotationV28']['orders']['G1']['SS2']['order']==order
+  assert set(final['groupRotationV28']['groups']['G1']['firstStartByStage'])=={'SS1','SS2'}
+  assert final['penalties']==before['penalties'] and not m.evaluate('connected()')
+  assert len({r['runId'] for row in final['results'].values() for r in row})==4
+  assert final['groupRotationV28']['groups']['G1']['visitIndex']==2
+  assert not errors,errors
+  print('PASS Plan A Main offline, four timed saves, penalty, official next SS and completion')
+  browser.close()
+  raise SystemExit(0)
  m.wait_for_selector('#raceOperations',state='attached')
  m.wait_for_function('RaceOps.modeLoaded()',timeout=15000)
- m.click('[data-tab="Race"]')
- m.click('[data-panel="marshalStageManagement"]')
- press(m,'#raceOperations [data-mode="B"]')
+ m.click('[data-tab="Control"]')
+ m.click('[data-panel="planArea"]')
+ assert m.locator('#raceOperations [data-mode="B"]').is_disabled()
+ m.locator('#raceOperations button:text-is("Pause Event")').click()
+ until(lambda:m.evaluate('RaceOps.paused()'),'paused')
+ original=read_event()
+ m.click('#raceOperations [data-mode="B"]')
  until(lambda:m.evaluate('RaceOps.modeB()'),'Main switched to Plan B')
- until(lambda:p.evaluate('RaceOps.modeB()'),'Marshal received Plan B mode')
+ assert m.evaluate('RaceOps.paused()')
+ assert original==read_event()
+ assert m.evaluate("snapshot('marshalAccessControl/CAMP-77/token').then(x=>!!x&&x!=='training')")
+
+ assert m.locator('#raceOperations [data-mode="A"]').is_disabled()
+ p.close()
+ p=tab('marshal-1',0)
+ until(lambda:p.evaluate('RaceOps.modeB()'),'new link received Plan B')
+ assert p.evaluate('RaceOps.paused()&&!phone().ready')
+ m.locator('#raceOperations button:text-is("Resume Event")').click()
+ until(lambda:p.evaluate('!RaceOps.paused()'),'resumed')
+ print('PASS pause, switch to B, new link and resume')
  order1=move('G1','SS1')
  print('Plan B first official order',order1)
  start(order1[0]);save(order1[0])
@@ -235,7 +283,7 @@ with sync_playwright() as w:
  assert p.evaluate("!phone().running"),'handover must not start a timer'
  print('PASS replacement phone can resume SS1 with the original order, first start and results',flush=True)
  start(order1[1]);link(p,False);save(order1[1],offline=True)
- assert p.evaluate("d=>snapshot('events/CAMP-77/results').then(x=>!x?.[d]?.[0])",order1[1]),'offline result reached Firebase before reconnection'
+ assert not read_event()['results'].get(order1[1]),'offline result reached Firebase before reconnection'
  link(p,True)
  try:p.evaluate("Promise.race([flush(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('flush timed out after 20s')),20000))])")
  except Exception as e:
@@ -253,7 +301,7 @@ with sync_playwright() as w:
  ids='abcdefghi'
  first=before['groupRotationV28']['groups']['G1']['firstStartByStage']['SS1'].copy()
  first.update(driverId='a',runId='past-a')
- plan.update(groups={'G1':dict(members={d:True for d in ids},status='READY',currentStage='SS1',
+ plan.update(groups={'G1':dict(type='GROUP',members={d:True for d in ids},status='READY',currentStage='SS1',
   visitIndex=0,firstStartByStage={'SS1':first})},stageOwners={'SS1':'G1'},
   orders={'G1':{'SS1':dict(drawId='G1:SS1:0',order=list(ids),createdAt=123456)}},
   stages={'SS1':dict(open=True,included=True),'SS2':dict(open=False,included=True),

@@ -18,18 +18,11 @@ const planBStageLockWrite=rules.stageLocks.$eventId.$stage['.write'];
 assert.match(planBStageLockWrite,/rotationRequests/);
 assert.match(planBStageLockWrite,/child\('drivers'\)/);
 assert.match(planBStageLockWrite,/child\('authUid'\)\.val\(\)==auth\.uid/);
-const oldResultWrite=oldRules.events.$eventId.results.$driverId.$stage['.write'];
-const newResultWrite=rules.events.$eventId.results.$driverId.$stage['.write'];
-assert.match(newResultWrite,/newData\.child\('runId'\)\.val\(\)==root\.child\('marshalSessions'\).*child\('activeLock'\).*child\('runId'\)/);
-const resultPlanBGuard="&& (!(root.child('raceModes').child($eventId).child('mode').val() == 'B')";
-const resultPlanBGuardAt=oldResultWrite.indexOf(resultPlanBGuard);
-assert.ok(resultPlanBGuardAt>0,'v29 result rule has a distinct Plan B branch');
-assert.equal(newResultWrite.slice(0,resultPlanBGuardAt),oldResultWrite.slice(0,resultPlanBGuardAt),
- 'Plan A result authorization prefix remains unchanged');
-const oldPenaltyWrite=oldRules.events.$eventId.penalties.$driverId.$stage['.write'];
-const newPenaltyWrite=rules.events.$eventId.penalties.$driverId.$stage['.write'];
-assert.equal(newPenaltyWrite,oldPenaltyWrite.slice(0,newPenaltyWrite.length),
- 'Plan A penalty authorization prefix remains unchanged');
+require('./check-rules-v30.cjs');
+for(const field of ['results','penalties']){
+ const write=rules.events.$eventId[field].$driverId.$stage['.write'];
+ for(const guard of ['activeLock','marshalSessions','planCFreeze484','planCPrimary47','auth.uid','stageLocks'])assert.ok(write.includes(guard),field+' requires '+guard);
+}
 assert.match(main,/async function bs28Pulse\(\)\{\s*\/\/ Plan B uses the same Plan A coordinator/);
 assert.doesNotMatch(main,/async function bs28Pulse\(\)\{\s*if\(window\.RaceOps\?\.modeB\(\)\)return;/);
 assert.ok(main.includes("rotationRequests/'+eid"),'Main watches the shared Marshal rotation request path');
@@ -85,7 +78,7 @@ assert.equal(replay.sharedVisit(sharedPlan,'EVENT1',0,{...acceptedRequest,destin
  'marshal-uid','marshal-session','reset-7'),null,'wrong SS is rejected');
 assert.equal(replay.sharedVisit({...sharedPlan,orders:{G1:{SS1:{drawId:'G1:SS1:2',order:['D2','D1'],drivers:{D1:true}}}}},
  'EVENT1',0,acceptedRequest,'marshal-uid','marshal-session','reset-7'),null,'draw allowlist must include every official driver');
-assert.match(marshal,/MARSHAL v23\.5/);
+assert.match(marshal,/MARSHAL v23\.6/);
 assert.match(marshal,/planb-shared-20270101/);
 
 assert.match(ops,/PLAN B  \/  STARLINK SMART SYNC/);
@@ -107,7 +100,7 @@ assert.doesNotMatch(rules.events.$eventId.results.$driverId.$stage['.write'],/ma
 assert.doesNotMatch(rules.events.$eventId.penalties.$driverId.$stage['.write'],/marshalStageReservations/);
 assert.deepEqual(rules.events.$eventId.planCPrimary47,oldRules.events.$eventId.planCPrimary47);
 assert.equal(rules.events.$eventId['.write'],oldRules.events.$eventId['.write']);
-assert.match(sw,/v23\.5/);
+assert.match(sw,/v23\.6/);
 
 console.log('PASS Plan B shares Plan A rotation, Main approval, stage locks and result sync; Plan C guards unchanged.');
 require('./plan-b-handover.cjs');

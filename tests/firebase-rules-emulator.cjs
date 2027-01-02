@@ -81,6 +81,7 @@ async function main() {
       await seedEvent('HANDOVER-TEST', false);
       await seedEvent('FREEZE-TEST', false);
       await seedEvent('UNLOCK-TEST', false);
+      await set(ref(db,'ssPinConfig/UNLOCK-TEST'),{hash:'demo-only'});
       await set(ref(db, 'events/GROUP-BLOCK-TEST'), { groupRotationV28: { enabled: true, phase: 'RACING' } });
       await set(ref(db, 'raceModes/GROUP-BLOCK-TEST'), { mode: 'A', version: 0 });
       await set(ref(db, 'events/PLAN-B-GROUP-LOCK-TEST'), {
@@ -129,7 +130,7 @@ async function main() {
       await set(ref(db, 'events/FREEZE-TEST/planCFreeze484'), { takeoverId: 'example' });
       await set(ref(db, 'controlSessions/HANDOVER-TEST'), { activeSessionId: 'old-device', runActive: false });
       await set(ref(db, 'raceModes/PLAN-A-TEST'), { mode: 'A', version: 0 });
-    await set(ref(db, 'raceModes/PLAN-B-TEST'), { mode: 'A', version: 0 });
+    await set(ref(db, 'raceModes/PLAN-B-TEST'), { mode: 'B', version: 1 });
       await set(ref(db, 'raceModes/PLAN-C-LOCK-TEST'), { mode: 'A', version: 0 });
     });
 
@@ -163,16 +164,33 @@ async function main() {
     await set(ref(organiserDb,'controlSessions/APP-MODE'),{activeSessionId:'main',runActive:false});
     const mode=(m,version)=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},
       {action:'mode',event:'APP-MODE',session:'main',mode:m,version},()=>true);
-    assert.equal((await mode('B',0)).state.mode,'B');
+    // Direct legacy switching must fail. Use the same paused transition as Main.
+    require('../mobile/ss-reset.js');
+    await assertFails(mode('B',0));
+    async function switchFromPause(id){
+      const opts={db:organiserDb,id,session:'main',uid:ORGANISER_UID,valid:()=>true};
+      const ref=organiserDb.ref('raceModes/'+id);
+      const listener=ref.on('value',()=>{});
+      try {
+        await ref.get();
+        const paused=await SSReset.setPause({...opts,expected:{mode:'A',version:0},paused:true});
+        global.confirm=()=>true;
+        const after=await SSReset.reset({...opts,switchToken:'new-link'});
+        assert.equal(after.raceModes.mode,'B');
+        assert.equal(after.raceModes.pauseId,paused.pauseId);
+        assert.equal(after.raceModes.paused,true);
+        assert.equal(after.marshalAccessControl?.token??(await organiserDb.ref('marshalAccessControl/'+id).get()).val().token,'new-link');
+        await SSReset.setPause({...opts,expected:after.raceModes,paused:false});
+      } finally {ref.off('value',listener);delete global.confirm}
+    }
+    await switchFromPause('APP-MODE');
     assert.equal((await mode('B',1)).unchanged,true);
     await assert.rejects(mode('A',1),/permanent/);
-    assert.equal((await get(ref(organiserDb,'raceDesk/APP-MODE/seq'))).val(),1);
     const unsupported=action=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action,event:'APP-MODE',session:'main',stage:'SS1'},()=>true);
     await assert.rejects(unsupported('reserve'),/Legacy manual-reservation operations are disabled|Autonomous operations are disabled/);
     await assert.rejects(unsupported('rotate'),/Legacy manual-reservation operations are disabled|Autonomous operations are disabled/);
     await assert.rejects(unsupported('sync'),/Legacy manual-reservation operations are disabled|Autonomous operations are disabled/);
-    const groupMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-GROUP',session:'main',mode:'B',version:0},()=>true);
-    assert.equal((await groupMode()).state.mode,'B','Plan B must permit the shared Plan A Group Rotation workflow');
+    await switchFromPause('APP-GROUP');
     const assignedMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-ASSIGNED',session:'main',mode:'B',version:0},()=>true);
     await assert.rejects(assignedMode(),/Complete or reset the current SS assignment before switching to Plan B/);
     const noDrawMode=()=>globalThis.BSARA_SPARK(asBrowser,{admin:true,uid:ORGANISER_UID},{action:'mode',event:'APP-NODRAW',session:'main',mode:'B',version:0},()=>true);
@@ -289,15 +307,9 @@ async function main() {
     await assertSucceeds(set(ref(organiserDb,'events/BOOK-TEST/drawLocks/0'),false));
     await assertFails(get(ref(assignedMarshalDb,'marshalStageReservations/BOOK-TEST/SS1')));
 
-    // Plan B uses the same Group Rotation workflow as Plan A.
-    await assertSucceeds(set(ref(organiserDb,'raceModes/GROUP-BLOCK-TEST'),{mode:'B',version:1}));
-
-    // Plan A -> Plan B is permitted for the organiser.
-    await assertSucceeds(set(ref(organiserDb, 'raceModes/PLAN-B-TEST'), { mode: 'B', version: 1 }));
-
-    // Repeating Plan B is idempotent; reverting B -> A is forbidden.
-    await assertSucceeds(set(ref(organiserDb, 'raceModes/PLAN-B-TEST'), { mode: 'B', version: 1 }));
-    await assertFails(set(ref(organiserDb, 'raceModes/PLAN-B-TEST'), { mode: 'A', version: 2 }));
+    // An existing assignment or event cannot skip the pause protocol.
+    await assertFails(set(ref(organiserDb,'raceModes/GROUP-BLOCK-TEST'),{mode:'B',version:1}));
+    await assertFails(set(ref(organiserDb,'raceModes/PLAN-B-TEST'),{mode:'A',version:2}));
 
     // Only an assigned, enabled Marshal session can read the mode.
     await assertSucceeds(get(ref(assignedMarshalDb, 'raceModes/PLAN-B-TEST')));
@@ -314,13 +326,17 @@ async function main() {
       runId: 'RUN-1', status: 'finish', source: 'timer', marshalName: 'Test Marshal', at: 1001, ms: 2345
     }));
 
-    // Preserve the existing six-digit stage unlock proof, bound to the exact live run.
-    const unlockHash='8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92';
-    await assertFails(set(ref(assignedMarshalDb,'stageResetAuthorizations/UNLOCK-TEST/SS1'),{authUid:'marshal-1',runId:'OTHER-RUN',pinHash:unlockHash,issuedAt:Date.now()}));
-    await assertFails(set(ref(assignedMarshalDb,'stageResetAuthorizations/UNLOCK-TEST/SS1'),{authUid:'marshal-1',runId:'RUN-1',pinHash:'wrong',issuedAt:Date.now()}));
-    await assertSucceeds(set(ref(assignedMarshalDb,'stageResetAuthorizations/UNLOCK-TEST/SS1'),{authUid:'marshal-1',runId:'RUN-1',pinHash:unlockHash,issuedAt:Date.now()}));
-    await assertSucceeds(set(ref(assignedMarshalDb,'stageLocks/UNLOCK-TEST/SS1'),null));
-    await assertSucceeds(set(ref(assignedMarshalDb,'marshalSessions/UNLOCK-TEST/marshal-1/activeLock'),null));
+    const proof=ref(assignedMarshalDb,'stageResetAuthorizations/UNLOCK-TEST/SS1');
+    const unlock={authUid:'marshal-1',runId:'RUN-1',pinHash:'demo-only',issuedAt:{'.sv':'timestamp'},session:'marshal-session-1',nonce:crypto.randomUUID()};
+    await assertFails(set(proof,{...unlock,runId:'OTHER-RUN'}));
+    await assertFails(set(proof,{...unlock,pinHash:'wrong'}));
+    await assertFails(set(proof,{...unlock,session:'expired'}));
+    global.confirm=()=>true;
+    try {
+      await SSReset.reset({db:assignedMarshalDb,id:'UNLOCK-TEST',phone:true,session:unlock.session,uid:unlock.authUid,stage:'SS1',digest:unlock.pinHash,valid:()=>true});
+    }finally{delete global.confirm}
+    assert.equal((await get(ref(assignedMarshalDb,'stageLocks/UNLOCK-TEST/SS1'))).exists(),false);
+    assert.equal((await get(ref(assignedMarshalDb,'marshalSessions/UNLOCK-TEST/marshal-1/activeLock'))).exists(),false);
 
     // Once Plan C is primary, mode changes and online race writes are blocked.
     await assertFails(set(ref(organiserDb, 'raceModes/PLAN-C-LOCK-TEST'), { mode: 'B', version: 1 }));

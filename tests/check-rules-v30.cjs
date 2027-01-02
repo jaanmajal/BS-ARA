@@ -22,10 +22,14 @@ assert.match(unlock,/marshalSessionId/,'Unlock proof is session-bound');
 assert.match(unlock,/runId/,'Unlock proof is run-bound');
 assert.match(unlock,/issuedAt.*15000/,'Unlock proof expires after 15 seconds');
 assert.match(unlock,/defaultHash/,'Default proof supported only without configured PIN');
-assert.equal(v30.stageResetAuthorizations.$eventId.$stage['.read'],v28.stageResetAuthorizations.$eventId.$stage['.read'],'Existing stage-unlock proof read scope must remain unchanged');
+assert.equal(v30.stageResetAuthorizations.$eventId.$stage['.read'],v30.marshalSessions.$eventId['.read'],'Only the organiser may read stage reset proofs');
+assert.match(v30.stageResetAuthorizations.$eventId.$stage['.read'],/^auth != null && auth.uid == '[a-zA-Z0-9]+'$/);
 assert.equal(v30.events.$eventId.dnfRosterCount['.write'],v28.events.$eventId.dnfRosterCount['.write'],'Plan A DNF roster writes must remain unchanged');
-assert.ok(v30.events.$eventId.results.$driverId.$stage['.write'].startsWith(v28.events.$eventId.results.$driverId.$stage['.write']),'Plan B retains the existing Plan A active-lock authorization baseline');
-assert.equal(v30.events.$eventId.penalties.$driverId.$stage['.write'],v28.events.$eventId.penalties.$driverId.$stage['.write'],'Plan B penalty authorization must be identical to the existing Plan A active-lock rule');
+// Pin both complete subtrees (write and validation) to merged #38, including
+// recovery protections introduced since v28. Changes require explicit review.
+const digest=x=>require('node:crypto').createHash('sha256').update(JSON.stringify(x)).digest('hex');
+assert.equal(digest(v30.events.$eventId.results),'ff00dabc288982333243c3c7590cfacd928d19f8b4d0e9d636002e4a71ac91ce');
+assert.equal(digest(v30.events.$eventId.penalties),'aa570dee17046203714fc8f918a577fc304607648957cd026ba3ffed3d8902e2');
 assert.doesNotMatch(v30.events.$eventId.results.$driverId.$stage['.write'],/marshalStageReservations/,'Plan B result writes do not require a separate reservation');
 assert.match(v30.events.$eventId.results.$driverId.$stage['.write'],/!data.exists\(\)/,'Plan B Marshal result writes remain one-time');
 assert.doesNotMatch(v30.raceModes.$eventId['.write'],/groupRotationV28/,'Plan B must be allowed with the existing Group Rotation workflow');

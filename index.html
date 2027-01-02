@@ -511,7 +511,11 @@ details[data-main-section]>summary:focus-visible{outline:2px solid #93c5fd;outli
 #luckyDrawPanel .ld-winner-table td:nth-child(3):before{content:'WINNER  ';font-size:10px;font-weight:800;color:#9bb6d5;display:inline}
 }
 @media(prefers-reduced-motion:reduce){#ldShowcaseOverlay .ld-spin .ld-number,#ldShowcaseOverlay .ld-won .ld-number,#ldShowcaseOverlay .ld-won .ld-name,#ldShowcaseOverlay .ld-confetti span{animation:none}}
-</style><link rel="stylesheet" href="v30/style.css?v=31working2"><style>#openCentre[hidden],#resizeTeam[hidden],#reviewBadge[hidden]{display:none!important}</style><link rel="stylesheet" href="mobile/app.css?v=menu2"><script defer src="mobile/app.js?v=events1"></script></head><body>
+</style><link rel="stylesheet" href="v30/style.css?v=31working2"><style>#openCentre[hidden],#resizeTeam[hidden],#reviewBadge[hidden]{display:none!important}</style><link rel="stylesheet" href="mobile/app.css?v=menu2"><script defer src="mobile/app.js?v=events1"></script><style>
+#bs28HomeCatchup button[data-v28-action="catchup"]{background:#1260bb;color:#fff;border:1px solid #75baff;font-weight:700}
+#bs28HomeCatchup button[data-v28-action="catchup"]:disabled{background:#475569;border-color:#64748b;opacity:1;cursor:not-allowed}
+</style>
+</head><body>
 <header><div class="brand"><img src="logo.png" alt="RC CRAWLER competition logo by TEC-ARTS CRAWLER" class="brand-logo"><div><h1>RC CRAWLER</h1><small>MAIN CONTROL · TEC-ARTS CRAWLER</small></div></div><span class="pill" id="status">Local mode</span></header>
 
 <div id="mainScoringFormatBanner" class="sync-health pending scoring-format-banner" role="status" aria-live="polite">SCORING FORMAT: NOT SELECTED</div>
@@ -2208,7 +2212,7 @@ async function reviewPendingRun(){if(!pendingRun||savingResult)return;applySorrc
 async function notifyNextDriver(savedId,s){const order=drawOrderState(s).order||[],index=order.indexOf(savedId),after=index>=0?order.slice(index+1).concat(order.slice(0,index+1)):order;const nextId=after.find(id=>id!==savedId&&!result(id,s));if(nextId){localStorage.setItem('bs28-test-selected-driver',nextId);$('driver').value=nextId;render();await showRaceModal('next',{stage:s+1,next:true,num:data.drivers[nextId]?.num||'?',name:data.drivers[nextId]?.name||'Unknown driver'})}else{render();await showRaceModal('next',{stage:s+1,next:false})}}
 async function commitPendingRun(){if(!pendingRun||savingResult)return;if(!BS28_SCORING.normalizeFormat(data.scoringFormat))return alert('Select a scoring format in Main Control before saving a result.');if((pendingRun.requiresStopConfirmation||pendingRun.source==='timer')&&!pendingRun.confirmed)return alert('Press CONFIRM STOP after reviewing the time and penalties with the driver.');applySorrcaPointOutIfNeeded(pendingRun.id,pendingRun.s);const item=clone(pendingRun),{id,s,status,overwriteAuthorized,source}=item;if(!data.drivers[id])return alert('The selected driver no longer exists.');if(status==='dnf'&&!validDnfGateCount(item))return alert('Before saving DNF, enter the number of gates cleared (0 to '+gateTotalForStage(s)+').');const existing=result(id,s);if(existing&&!overwriteAuthorized){if(!requireAdmin())return;if(!confirm('A result already exists for this driver and stage. Overwrite it?'))return;if(!requireAdmin())return}const before=clone(existing);const manualSource=source==='manual'||source==='manual-override';const r={runId:"main-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,12),marshalName:"ADMIN",status,ms:status==='dnf'?data.cutoffs[s]:status==='dns'?0:item.ms,at:Date.now(),source:source==='point-out'?'point-out':manualSource?'manual':'timer',...(status==='dnf'&&!usesSorrca2024Preset()?{gatesCleared:Number(item.gatesCleared),totalGates:gateTotalForStage(s)}:{}),...(item.pointOut?{pointOut:true,pointOutPenaltyPoints:Number(item.pointOutPenaltyPoints)||60}:{})};data.results[id]??={};data.results[id][s]=r;try{persist()}catch(e){if(before===null){delete data.results[id][s];if(!Object.keys(data.results[id]).length)delete data.results[id]}else data.results[id][s]=before;render();alert('The result could not be safely saved to this device storage. The pending run is still available. Export/clear browser storage before trying again.');return}const action=source==='point-out'?'SORRCA 60-point point-out recorded as DNF':source==='manual-override'?'timer result manually adjusted before save':source==='manual'?'manual stopwatch result saved':'timer result saved';recordHistory(action,id,s,before,r);savingResult=true;try{pendingRun=null;try{localStorage.removeItem(pendingRunKey);localStorage.removeItem(activeRunKey)}catch(e){}if(running){clearInterval(tick);tick=null;running=null;releaseWake()}try{localStorage.setItem(lastClockKey,'0')}catch(e){}$('clock').textContent='00:00.00';$('manualStatus').value='finish';$('manualTime').value='';$('manualTime').disabled=false;$('prepareManual').textContent='Prepare result for review';render();const outcome=await sendOrQueue('results/'+id+'/'+s,r);if(outcome.online){await completeControlRunAfterFirebaseConfirmation();$('quickPenaltyStatus').textContent='SAVED ONLINE - Firebase confirmed this result.';$('pendingStatus').textContent='SAVED ONLINE - Firebase confirmed this result.';$('manualStatusMessage').textContent='Result saved and verified on Firebase.';showSaveResultFeedback('online','✓ RESULT SAVED ONLINE — Firebase confirmed this result.')}else if(outcome.queued){$('quickPenaltyStatus').textContent='SAVED LOCALLY - WAITING TO SYNC. Keep this page open and reconnect to Firebase.';$('pendingStatus').textContent='WAITING TO SYNC - result is saved on this device; Firebase has not confirmed it yet.';$('manualStatusMessage').textContent='Result saved locally. It will upload when this device reconnects to the same Firebase Event ID.';showSaveResultFeedback('local','✓ RESULT SAVED ON THIS DEVICE — waiting for Firebase sync.')}else{$('quickPenaltyStatus').textContent='WARNING - local result exists, but the upload queue could not be persisted. Export JSON backup now.';$('pendingStatus').textContent='UPLOAD QUEUE ERROR - export a JSON backup before leaving this page.';$('manualStatusMessage').textContent='Upload queue could not be persisted. Export JSON backup immediately.';showSaveResultFeedback('error','⚠ SAVE WARNING — export a JSON backup before leaving this page.');alert('WARNING: the result is in the current page data, but its upload queue could not be saved. Export a JSON backup immediately and do not refresh.')}await notifyNextDriver(id,s);updateSafetyStatus()}catch(e){setMsg('Result saved locally, but sync needs attention: '+e.message,true);$('quickPenaltyStatus').textContent='Saved locally; sync needs attention. Check the warning above.';showSaveResultFeedback('error','⚠ Save/sync needs attention — check the warning and export a backup if needed.')}finally{savingResult=false;$('saveResult').disabled=!pendingRun}}
 function prepareManualResult(){if(!BS28_SCORING.normalizeFormat(data.scoringFormat))return alert('Select a scoring format in Main Control before preparing a result.');if(running)return alert('Stop the timer first, then you can use manual input to override its pending time before saving.');const status=$('manualStatus').value;const targetId=pendingRun?pendingRun.id:selected(),targetStage=pendingRun?pendingRun.s:stage;if(!targetId)return alert('Select a driver first.');let ms=status==='finish'?readManualDuration(pendingRun||result(targetId,targetStage)):status==='dnf'?data.cutoffs[targetStage]:0;if(status==='finish'&&(ms===null||ms<=0))return alert('Enter HH:MM:SS (milliseconds optional) or HHMMSS, for example 00:02:14 or 000214.');if(status==='finish'&&ms>=data.cutoffs[targetStage])return alert('A finish time must be below the SS cutoff. Choose DNF if the driver did not finish before cutoff.');if(pendingRun){const before=clone(pendingRun);const updated={...pendingRun,status,ms,source:pendingRun.source==='timer'||pendingRun.source==='manual-override'?'manual-override':'manual',manuallyAdjusted:true,adjustedAt:Date.now(),...(pendingRun.requiresStopConfirmation?{confirmed:false,confirmedAt:null}: {})};if(status==='dnf'){updated.totalGates=gateTotalForStage(targetStage);if(before.status!=='dnf')delete updated.gatesCleared}else{delete updated.gatesCleared;delete updated.totalGates}pendingRun=updated;localStorage.setItem(pendingRunKey,JSON.stringify(pendingRun));localStorage.setItem(lastClockKey,String(pendingRun.ms||0));recordHistory('pending result time/status updated before save',pendingRun.id,pendingRun.s,before,pendingRun);$('clock').textContent=fmt(pendingRun.ms||0);render();syncManualOverrideInputs();$('manualStatusMessage').textContent='Pending result updated. Review penalty tap counts under the timer, then press SAVE RESULT.';$('quickPenaltyStatus').textContent=status==='dnf'?'Pending DNF. Enter gates cleared in the timer panel before SAVE RESULT.':'Pending result updated. Penalty taps are unchanged; review them, then SAVE RESULT.';return}const id=targetId,s=targetStage;let overwriteAuthorized=false;if(result(id,s)){if(!requireAdmin())return;if(!confirm('A result already exists for this driver and stage. Prepare a replacement result?'))return;if(!requireAdmin())return;overwriteAuthorized=true;clearPreviousPenaltiesForNewAttempt(id,s)}localStorage.setItem(selectedDriverKey,id);setPendingRun({id,s,status,ms,source:'manual',overwriteAuthorized,...(status==='dnf'?{totalGates:gateTotalForStage(s)}:{})})}
-function updateClock(){if(!running)return;if(pendingRun&&pendingRun.requiresStopConfirmation&&!pendingRun.confirmed)return;const elapsed=Date.now()-running.startAt;$('clock').textContent=fmt(Math.min(elapsed,data.cutoffs[running.s]));if(elapsed>=data.cutoffs[running.s])prepareRunResult('dnf',data.cutoffs[running.s])}$('addStage').onclick=async()=>{if(!requireAdmin())return;if(running||pendingRun)return alert('Finish reviewing and save the current result first');if(data.cutoffs.length>=20)return alert('Maximum 20 stages');if(bs28Plan()){await bs28AddStage();return}data.cutoffs.push(600000);data.gateTotals.push(10);sync('cutoffs',data.cutoffs);sync('gateTotals',data.gateTotals)};$('removeStage').onclick=async()=>{if(!requireAdmin())return;if(running||pendingRun)return alert('Finish reviewing and save the current result first');const reason=bs28LastStageRemovalReason(data);if(reason)return alert(reason);if(data.groupRotationV28){await bs28RemoveLastStage();return}const s=data.cutoffs.length-1;if(!confirm('Remove SS'+(s+1)+'? It has no saved result or penalty history.'))return;if(!requireAdmin())return;data.cutoffs.pop();data.gateTotals.pop();data.drawOrders??={};data.drawLocks??={};delete data.drawOrders[s];delete data.drawLocks[s];const changes={cutoffs:data.cutoffs,gateTotals:data.gateTotals,['drawOrders/'+s]:null,['drawLocks/'+s]:null};for(const id of Object.keys(data.results)){if(data.results[id]?.[s]!==undefined){delete data.results[id][s];changes['results/'+id+'/'+s]=null}}for(const id of Object.keys(data.penalties||{})){if(data.penalties[id]?.[s]!==undefined){delete data.penalties[id][s];changes['penalties/'+id+'/'+s]=null}}stage=Math.min(stage,data.cutoffs.length-1);localStorage.setItem('bs28-stage',stage);persist();render();bs28RenderMain();Object.entries(changes).forEach(([p,v])=>sendOrQueue(p,v))};$('stageSelect').onchange=()=>{if(running||pendingRun){$('stageSelect').value=String(running?.s??pendingRun?.s??stage);return alert('Finish reviewing and save the current result first')}stage=Number($('stageSelect').value)||0;localStorage.setItem('bs28-stage',stage);render()};$('driver').onchange=()=>{if(running||pendingRun){$('driver').value=running?.id||pendingRun?.id||'';return}const id=selected();if(id)localStorage.setItem(selectedDriverKey,id);else localStorage.removeItem(selectedDriverKey);localStorage.setItem(lastClockKey,'0');$('clock').textContent='00:00.00';$('quickPenaltyStatus').textContent='';render()};$('dnfGatesCleared').addEventListener('input',()=>{if(!pendingRun||pendingRun.status!=='dnf')return;const raw=$('dnfGatesCleared').value;if(raw==='')delete pendingRun.gatesCleared;else pendingRun.gatesCleared=Number(raw);pendingRun.totalGates=gateTotalForStage(pendingRun.s);localStorage.setItem(pendingRunKey,JSON.stringify(pendingRun));updateDnfProgressUI()});function captureMainTimerView(){return {wasRunning:!!running,clockText:$('clock').textContent,driverId:selected(),stage};}
+function updateClock(){if(!running)return;if(pendingRun&&pendingRun.requiresStopConfirmation&&!pendingRun.confirmed)return;const elapsed=Date.now()-running.startAt;$('clock').textContent=fmt(Math.min(elapsed,data.cutoffs[running.s]));if(elapsed>=data.cutoffs[running.s])prepareRunResult('dnf',data.cutoffs[running.s])}$('addStage').onclick=async()=>{if(!requireAdmin())return;if(running||pendingRun)return alert('Finish reviewing and save the current result first');if(data.cutoffs.length>=20)return alert('Maximum 20 stages');if(bs28Plan()){await bs28AddStage();return}data.cutoffs.push(600000);data.gateTotals.push(10);sync('cutoffs',data.cutoffs);sync('gateTotals',data.gateTotals)};$('removeStage').onclick=async()=>{if(!requireAdmin())return;if(running||pendingRun)return alert('Finish reviewing and save the current result first');const reason=bs28LastStageRemovalReason(data);if(reason)return alert(reason);if(bs28Plan()){await bs28RemoveLastStage();return}const s=data.cutoffs.length-1;if(!confirm('Remove SS'+(s+1)+'? It has no saved result or penalty history.'))return;if(!requireAdmin())return;data.cutoffs.pop();data.gateTotals.pop();data.drawOrders??={};data.drawLocks??={};delete data.drawOrders[s];delete data.drawLocks[s];const changes={cutoffs:data.cutoffs,gateTotals:data.gateTotals,['drawOrders/'+s]:null,['drawLocks/'+s]:null};for(const id of Object.keys(data.results)){if(data.results[id]?.[s]!==undefined){delete data.results[id][s];changes['results/'+id+'/'+s]=null}}for(const id of Object.keys(data.penalties||{})){if(data.penalties[id]?.[s]!==undefined){delete data.penalties[id][s];changes['penalties/'+id+'/'+s]=null}}stage=Math.min(stage,data.cutoffs.length-1);localStorage.setItem('bs28-stage',stage);persist();render();bs28RenderMain();Object.entries(changes).forEach(([p,v])=>sendOrQueue(p,v))};$('stageSelect').onchange=()=>{if(running||pendingRun){$('stageSelect').value=String(running?.s??pendingRun?.s??stage);return alert('Finish reviewing and save the current result first')}stage=Number($('stageSelect').value)||0;localStorage.setItem('bs28-stage',stage);render()};$('driver').onchange=()=>{if(running||pendingRun){$('driver').value=running?.id||pendingRun?.id||'';return}const id=selected();if(id)localStorage.setItem(selectedDriverKey,id);else localStorage.removeItem(selectedDriverKey);localStorage.setItem(lastClockKey,'0');$('clock').textContent='00:00.00';$('quickPenaltyStatus').textContent='';render()};$('dnfGatesCleared').addEventListener('input',()=>{if(!pendingRun||pendingRun.status!=='dnf')return;const raw=$('dnfGatesCleared').value;if(raw==='')delete pendingRun.gatesCleared;else pendingRun.gatesCleared=Number(raw);pendingRun.totalGates=gateTotalForStage(pendingRun.s);localStorage.setItem(pendingRunKey,JSON.stringify(pendingRun));updateDnfProgressUI()});function captureMainTimerView(){return {wasRunning:!!running,clockText:$('clock').textContent,driverId:selected(),stage};}
 function restoreMainTimerView(view){if(!view||view.wasRunning||running||pendingRun)return;const sameMainSelection=stage===view.stage&&selected()===view.driverId;if(sameMainSelection){$('clock').textContent=view.clockText;return}localStorage.setItem(lastClockKey,'0');$('clock').textContent='00:00.00';}
 function clearCorrectionInputs(clearComparison=true){reviewed45=null;if($('editStatus'))$('editStatus').value='';if($('editTime'))$('editTime').value='';if($('editGatesCleared'))$('editGatesCleared').value='';document.querySelectorAll('#correctionPenaltyCounters input[data-correction-penalty-key]').forEach(input=>input.value='');if(clearComparison)correctionComparison=null;updateCorrectionInfo()}
 $('correctionDriver').onchange=()=>{correctionComparison=null;clearCorrectionInputs(false);renderCorrectionPenaltyControls();updateCorrectionInfo()};$('correctionStage').onchange=()=>{correctionComparison=null;clearCorrectionInputs(false);renderCorrectionPenaltyControls();updateCorrectionInfo()};$('correctionPenaltyCounters').addEventListener('click',e=>{const button=e.target.closest('button[data-correction-penalty-step]');if(!button||button.disabled)return;const row=button.closest('.correction-penalty-row'),input=row?.querySelector('input[data-correction-penalty-key]');if(!input||input.disabled)return;const raw=String(input.value??'').trim(),base=raw===''?Number(input.dataset.recordedCount||0):Number(raw),delta=Number(button.dataset.correctionPenaltyStep)||0;input.value=String(Math.max(0,Math.min(999,(Number.isFinite(base)?base:0)+delta)));correctionComparison=null;input.dispatchEvent(new Event('input',{bubbles:true}))});$('correctionPenaltyCounters').addEventListener('input',e=>{if(!e.target.matches('input[data-correction-penalty-key]'))return;correctionComparison=null;updateCorrectionPreview()});$('editStatus').onchange=()=>{correctionComparison=null;const status=$('editStatus').value;if(status==='clear'||status==='dns'){$('editTime').value='';$('editGatesCleared').value=''}else if(status==='finish')$('editGatesCleared').value='';else if(status==='dnf')$('editTime').value='';updateCorrectionInfo()};$('editTime').addEventListener('input',e=>{
@@ -3278,74 +3282,55 @@ function bs28LastStageRemovalReason(event){
  const cutoffs=bs28RawArray(event?.cutoffs);if(cutoffs.length<=1)return 'At least one SS must remain in the event.';
  const index=cutoffs.length-1,stage=bs28Core.ss(index);
  if(bs28StageHasHistory(event,stage))return stage+' has saved result or penalty history. It cannot be cancelled or removed.';
- const plan=event?.groupRotationV28,info=plan?.stages?.[stage],cancelled=!!(info?.cancelled||info?.included===false);
- if(plan?.stageOwners?.[stage])return stage+' is currently assigned to a group. It cannot be removed.';
- if(plan)for(const [groupId,group] of Object.entries(plan.groups||{}))if(group?.currentStage===stage)return stage+' is currently assigned to Group '+groupId+'.';
- if(cancelled)return null;
  if(bs28StageHasLegacyDraw(event,index))return stage+' already has a saved driver draw or draw lock.';
- if(info?.open)return stage+' is currently OPEN. Close it before removing it.';
- if(plan){
-  const opened=Object.values(plan.audit||{}).some(item=>item?.action==='OPEN_SS'&&String(item.stage)===stage);
-  if(opened)return stage+' has previously been opened. It cannot be removed unless it is cancelled first.';
-  for(const [groupId,group] of Object.entries(plan.groups||{})){
-   if(group?.lastStage===stage||group?.completedStages?.[stage])return stage+' has already been used by Group '+groupId+'.';
+ for(const plan of [event.groupRotationV28,event.groupDrawDraftV28].filter(Boolean)){
+  const info=plan.stages?.[stage];
+  if(info?.open||plan.stageOwners?.[stage]||Object.values(plan.preStartStages||{}).includes(stage))
+   return stage+' is open or assigned.';
+  for(const group of Object.values(plan.groups||{})){
+   if(group.currentStage===stage||group.lastStage===stage||group.completedStages?.[stage]||group.firstStartByStage?.[stage]||
+      Object.values(group.firstDriverHistory||{}).some(h=>h?.stage===stage))return stage+' has group history.';
   }
-  for(const orders of Object.values(plan.orders||{}))if(orders?.[stage])return stage+' already has an official group driver draw.';
-  for(const stages of Object.values(plan.lateCatchup||{}))if(stages?.[stage])return stage+' has a late-driver catch-up assignment.';
+  for(const rows of [plan.orders,plan.lateCatchup])if(Object.values(rows||{}).some(row=>row?.[stage]))return stage+' has a draw or catch-up assignment.';
+  if([...Object.values(plan.audit||{}),...Object.values(plan.processedRequests||{})].some(row=>
+     (row?.stage===stage||row?.destination===stage)&&!['ADD_SS','REMOVE_SS','CANCEL_SS'].includes(row.action)))return stage+' has prior activity.';
  }
  return null;
 }
-function bs28CanRemoveEmptyEventLocally(event){
- if(running||pendingRun)return false;
- const dataOwner=localStorage.getItem(dataEventKey)||localStorage.getItem(eventStorageKey)||window.RC_EVENT_ID||'bs28-test';
- if(dataOwner!==activeEventId())return false;
- if(Object.keys(event?.drivers||{}).length)return false;
- const hasResults=Object.values(event?.results||{}).some(byStage=>Array.isArray(byStage)?byStage.some(bs28HasStoredValue):Object.values(byStage||{}).some(bs28HasStoredValue));
- const hasPenalties=Object.values(event?.penalties||{}).some(byStage=>Array.isArray(byStage)?byStage.some(bs28HasStoredValue):Object.values(byStage||{}).some(bs28HasStoredValue));
- const hasDraws=Object.values(event?.drawOrders||{}).some(bs28HasStoredValue)||Object.values(event?.drawLocks||{}).some(value=>value===true);
- if(hasResults||hasPenalties||hasDraws)return false;
- const plan=event?.groupRotationV28;
- if(plan){
-  const hasLeaders=Object.values(plan.leaderSelections||{}).some(Boolean);
-  const hasGroups=Object.keys(plan.groups||{}).length>0;
-  const hasOwners=Object.keys(plan.stageOwners||{}).length>0;
-  const hasOrders=Object.values(plan.orders||{}).some(groupOrders=>Object.values(groupOrders||{}).some(bs28HasStoredValue));
-  const hasCatchup=Object.values(plan.lateCatchup||{}).some(stages=>Object.values(stages||{}).some(bs28HasStoredValue));
-  if(plan.enabled===true||plan.phase!=='SETUP'||plan.preparedGroups||hasLeaders||hasGroups||hasOwners||hasOrders||hasCatchup)return false;
+function bs28BuildLastStageRemoval(event,index,stage,at){
+ if(!event||index<1||stage!==bs28Core.ss(index)||bs28LastStageRemovalReason(event))return null;
+ const v=JSON.parse(JSON.stringify(event));
+ for(const key of ['cutoffs','gateTotals']){
+  const values=v[key];
+  if(!values||Object.keys(values).length!==index+1||!Array.from({length:index+1},(_,i)=>Number.isFinite(values[i])).every(Boolean))return null;
+  if(Array.isArray(values))values.pop();else delete values[index];
  }
- const unsafeQueuedChange=pending.some(item=>queueEventId(item)===activeEventId()&&!['scoringFormat','cutoffs','gateTotals','penaltyRules','penaltyTimeUnit','dnfUnclearedGateMinutes','groupRotationV28'].includes(String(item.path||'')));
- if(unsafeQueuedChange)return false;
- const firebaseReachable=!!(online&&connectedToServer&&dbRef&&navigator.onLine!==false);
- if(firebaseReachable)return false;
- return true;
-}
-function bs28BuildLastStageRemoval(event,index,stageName){
- if(!event)return null;
- const cut=bs28RawArray(event.cutoffs);
- if(cut.length!==index+1||index<1||stageName!==bs28Core.ss(index)||bs28LastStageRemovalReason(event))return null;
- const v=JSON.parse(JSON.stringify(event)),plan=v.groupRotationV28;
- if(plan){
-  delete plan.stages?.[stageName];delete plan.stageOwners?.[stageName];
-  for(const [groupId,group] of Object.entries(plan.groups||{})){
-   if(group.currentStage===stageName)return null;
-   if(group.lastStage===stageName)delete group.lastStage;
-   if(group.completedStages)delete group.completedStages[stageName];
-   if(plan.orders?.[groupId])delete plan.orders[groupId][stageName];
-  }
-  for(const [driverId,stages] of Object.entries(plan.lateCatchup||{})){if(stages&&typeof stages==='object'){delete stages[stageName];if(!Object.keys(stages).length)delete plan.lateCatchup[driverId]}}
-  plan.revision=(plan.revision||0)+1;plan.audit=plan.audit||{};for(const [auditId,item] of Object.entries(plan.audit))if(item?.action==='OPEN_SS'&&String(item.stage)===stageName)delete plan.audit[auditId];plan.audit['remove-'+Date.now()]={action:'REMOVE_SS',stage:stageName,wasCancelled:!!(event.groupRotationV28?.stages?.[stageName]?.cancelled||event.groupRotationV28?.stages?.[stageName]?.included===false),at:Date.now()};
- }
- cut.pop();v.cutoffs=cut;const gates=bs28RawArray(v.gateTotals);gates.splice(index,1);v.gateTotals=gates;
- v.drawOrders=v.drawOrders||{};v.drawLocks=v.drawLocks||{};delete v.drawOrders[index];delete v.drawLocks[index];
- for(const [driverId,byStage] of Object.entries(v.results||{})){
-  if(Array.isArray(byStage)){byStage.splice(index,1);if(!byStage.length)delete v.results[driverId]}
-  else if(byStage&&typeof byStage==='object'){delete byStage[String(index)];if(!Object.keys(byStage).length)delete v.results[driverId]}
- }
- for(const [driverId,byStage] of Object.entries(v.penalties||{})){
-  if(Array.isArray(byStage)){byStage.splice(index,1);if(!byStage.length)delete v.penalties[driverId]}
-  else if(byStage&&typeof byStage==='object'){delete byStage[String(index)];if(!Object.keys(byStage).length)delete v.penalties[driverId]}
- }
+ const plan=bs28UsablePlan(v.groupRotationV28)?v.groupRotationV28:v.groupDrawDraftV28;
+ if(!bs28UsablePlan(plan)||!plan.stages[stage]||plan.stages[stage].open!==false)return null;
+ delete plan.stages[stage];
+ plan.revision=(plan.revision||0)+1;
+ plan.audit??={};plan.audit['remove-'+at]={action:'REMOVE_SS',stage,at};
  return v;
+}
+async function bs28RemoveLastStage(){
+ const index=data.cutoffs.length-1,stage=bs28Core.ss(index),eid=activeEventId(),ref=dbRef,epoch=data.raceResetId;
+ if(!ref||!bs28CanWrite())return alert('Connect as active Main Control before removing an SS.');
+ if(!confirm('Remove '+stage+'? Only the final unused SS will be removed.')||!requireAdmin())return;
+ try{
+  const db=app.database(),at=Date.now();
+  const [lock,reservation,inbox]=await Promise.all(['stageLocks/'+eid+'/'+stage,'marshalStageReservations/'+eid+'/'+stage,'marshalRecoveryInbox/'+eid].map(path=>db.ref(path).get()));
+  if(lock.exists()||reservation.exists())throw Error('Active stage lock or reservation.');
+  if(Object.values(inbox.val()||{}).some(rows=>Object.values(rows||{}).some(r=>Number(r?.stageIndex)===index)))throw Error('Stage has recovery history.');
+  await ref.get();
+  const tx=await ref.transaction(event=>{
+   if(!bs28CanWrite()||dbRef!==ref||activeEventId()!==eid||event?.raceResetId!==epoch)return;
+   return bs28BuildLastStageRemoval(event,index,stage,at)??undefined;
+  },undefined,false);
+  if(!tx.committed)throw Error('Stage is in use or configuration changed. Refresh and retry.');
+  if(dbRef!==ref||activeEventId()!==eid)return;
+  data=normalizeData(tx.snapshot.val());render();bs28RenderMain();refreshMarshalLockStageOptions();bs28Schedule();
+  bs28Show(stage+' removed.');
+ }catch(e){const message='Could not remove '+stage+': '+e.message;bs28Show(message,true);alert(message);}
 }
 function bs28GroupIdsForCount(count,driverIds=Object.keys(data.drivers||{})){
  const n=Number(count),fallback=Array.from({length:Number.isInteger(n)&&n>=1&&n<=9?n:0},(_,i)=>String.fromCharCode(65+i));
@@ -3560,7 +3545,7 @@ function bs28RenderMain(){
   return '<div class="bs28-group"><b>GROUP '+bs28Clean(g)+' · PREPARATION</b><div><strong>LEADER · #'+bs28Clean(leader.num||'?')+' '+bs28Clean(leader.name||leaderId)+'</strong></div><div>STARTING SS · '+bs28Clean(start)+' · CLOSED</div><div>'+members.map(id=>'#'+bs28Clean(data.drivers[id]?.num||'?')+' '+bs28Clean(data.drivers[id]?.name||id)).join(' / ')+'</div></div>';
  }).join(''):'Confirm group assignments before starting the race.';
  if($('addStage'))$('addStage').disabled=!!(running||pendingRun)||(!!plan&&!bs28CanWrite());
- if($('removeStage')){const removeReason=bs28LastStageRemovalReason(data),localEmptyRemoval=bs28CanRemoveEmptyEventLocally(data),needsOnline=!!plan&&!bs28CanWrite()&&!localEmptyRemoval;$('removeStage').dataset.bs28Guard=plan?'1':'0';$('removeStage').disabled=!!running||!!pendingRun||!!removeReason||needsOnline;$('removeStage').title=(running||pendingRun?'Finish and save the current run before removing an SS.':removeReason)||(localEmptyRemoval?'Empty new event: remove this unused SS locally; the change will sync when Firebase reconnects.':needsOnline?'Connect Main Control to Firebase and ensure it owns the organiser session.':'Remove the final SS only if it has never been opened, assigned or used, or has been cancelled, and has no result/penalty history.');if($('removeStageReason'))$('removeStageReason').textContent=$('removeStage').title;}
+ if($('removeStage')){const removeReason=bs28LastStageRemovalReason(data),needsOnline=!!plan&&!bs28CanWrite();$('removeStage').dataset.bs28Guard=plan?'1':'0';$('removeStage').disabled=!!running||!!pendingRun||!!removeReason||needsOnline;$('removeStage').title=(running||pendingRun?'Finish and save the current run before removing an SS.':removeReason)||(needsOnline?'Connect Main Control to Firebase and ensure it owns the organiser session.':'Remove the final SS only if it has never been opened, assigned or used.');if($('removeStageReason'))$('removeStageReason').textContent=$('removeStage').title;}
  const lateGroup=$('bs28LateGroup');if(lateGroup){const old=lateGroup.value;lateGroup.innerHTML=bs28BaseGroups(plan).map(([id])=>`<option value="${id}">Group ${id}</option>`).join('');if(old&&lateGroup.querySelector('option[value="'+old+'"]'))lateGroup.value=old}
  $('bs28LatePanel').style.display=mode==='RACING'?'block':'none';
  const catchupTickets=[];Object.entries(plan.lateCatchup||{}).forEach(([id,stages])=>Object.entries(stages||{}).forEach(([s,t])=>{
@@ -3951,7 +3936,7 @@ async function bs28StartRace(){
    const groups={},owners={},orders={};
    for(const [id,config] of Object.entries(initial)){
     const prior=current.groups?.[id]||{};
-    groups[id]={...prior,id,type:'GROUP',leaderId:String(current.leaderSelections?.[id]||''),members:Object.fromEntries(proposed[id].map(driver=>[driver,true])),
+    groups[id]={...prior,id,type:'GROUP',leaderId:String(current.leaderSelections?.[id]||''),memberCount:proposed[id].length,members:Object.fromEntries(proposed[id].map(driver=>[driver,true])),
      currentStage:config.stage,lastStage:null,completedStages:prior.completedStages||{},status:'READY',visitIndex:0,
      firstDriverCounts:prior.firstDriverCounts||{},firstStartByStage:prior.firstStartByStage||{},firstDriverHistory:prior.firstDriverHistory||[]};
     owners[config.stage]=id;
@@ -3991,7 +3976,7 @@ async function bs28RegisterLate(){
  if(!confirm('Add late driver #'+num+' '+name+' to Group '+idGroup+'? Completed SS will become CATCH-UP REQUIRED, not DNS.'))return;
  try{const tx=await dbRef.transaction(ev=>{
   if(!ev?.groupRotationV28?.enabled||ev.drivers?.[id])return;const v=JSON.parse(JSON.stringify(ev)),p=v.groupRotationV28,g=p.groups[idGroup];if(!g||g.type==='CATCHUP')return;
-  v.drivers=v.drivers||{};v.drivers[id]={name,num};g.members=g.members||{};g.members[id]=true;
+  v.drivers=v.drivers||{};v.drivers[id]={name,num};g.members=g.members||{};g.members[id]=true;g.memberCount=bs28Core.memberIds(g.members).length;
   if(g.currentStage){const order=p.orders?.[idGroup]?.[g.currentStage];if(order&&!order.order.includes(id)){order.order.push(id);order.amendedAt=Date.now();}}
   p.lateCatchup=p.lateCatchup||{};p.lateCatchup[id]={};for(const s of Object.keys(g.completedStages||{}))if(p.stages[s]?.included&&!p.stages[s].cancelled&&g.completedStages[s])p.lateCatchup[id][s]={groupId:idGroup,status:'REQUIRED'};
   if(g.status==='FINISHED')g.status='CHOOSING';p.revision=(p.revision||0)+1;p.audit=p.audit||{};p.audit['late-'+id]={action:'LATE_ENTRY',driverId:id,groupId:idGroup,at:Date.now()};return v;

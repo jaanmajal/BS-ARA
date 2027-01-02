@@ -1,6 +1,6 @@
 'use strict';
 const CACHE_PREFIX='bsara-marshal-shell-';
-const CACHE_NAME=CACHE_PREFIX+'v23.5';
+const CACHE_NAME=CACHE_PREFIX+'v23.6';
 const CORE_FILES=[
  './mobile/plan-b-handover.js','./mobile/ss-reset.js','./mobile/plan-b-pin.js',
  './mobile/plan-c-switch.js','./mobile/plan-c-qr.js',

@@ -1,12 +1,24 @@
 'use strict';
 const assert=require('node:assert/strict');
-global.BS28=require('../bs28-core.js');require('../mobile/marshal-replay.js');require('../mobile/marshal-reservations.js');require('../mobile/spark-engine.js'); const apply=process.argv[2]==='trusted'?require('../operations/engine.cjs').apply:global.BSARA_SPARK_APPLY
+global.BS28=require('../bs28-core.js');require('../mobile/marshal-replay.js');require('../mobile/marshal-reservations.js');require('../mobile/spark-engine.js');
+// The reservation flow only exists in the legacy server. Test that the
+// production Spark client rejects it before exercising that server's logic.
+const apply=require('../operations/engine.cjs').apply;
 const admin={uid:'boss',admin:true},a={uid:'alpha',anonymous:true},b={uid:'beta',anonymous:true};
 const session=u=>u.uid+'-session';
 const id='OUTDOOR-79',stage='SS1';
 let root={events:{[id]:{drivers:{d1:{},d2:{}},raceResetId:'race1',drawLocks:[true],drawOrders:[['d1','d2']],cutoffs:[60000],gateTotals:[10],penaltyRules:[{id:'p',points:15,name:'Pole'}]}},
  controlSessions:{[id]:{activeSessionId:session(admin)}},marshalAccessControl:{[id]:{enabled:true,token:'test'}},
  marshalSessions:{[id]:Object.fromEntries([a,b].map(u=>[u.uid,{enabled:true,token:'test',marshalSessionId:session(u)}]))}};
+const spark=(action,eventState)=>global.BSARA_SPARK_APPLY(eventState,admin,
+ {event:id,session:session(admin),action,mode:'B',version:0,stage});
+const current=structuredClone(root);
+assert.throws(()=>spark('mode',current),/Start Group Rotation/);
+assert.equal(current.raceModes[id].mode,'A');
+current.raceModes[id]={mode:'B',version:1};
+for(const action of ['reserve','finish','sync'])assert.throws(()=>spark(action,current),/Legacy manual-reservation operations are disabled/);
+assert.deepEqual(current.events,root.events);
+console.log('PASS Spark refuses legacy reservation flow. Checking legacy server separately.');
 function call(actor,action,p={}){
  const next=structuredClone(root);
  const answer=apply(next,actor,{action,conflictKey:p.row?.runId,event:id,session:session(actor),stage,version:1,...p});
