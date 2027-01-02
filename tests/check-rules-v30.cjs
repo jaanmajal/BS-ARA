@@ -13,9 +13,16 @@ assert.doesNotMatch(runtime,/cloudfunctions\.net|httpsCallable|firebase-function
 const marshalHtml=fs.readFileSync(require('node:path').join(__dirname,'../marshal.html'),'utf8');
 assert.match(marshalHtml,/createPair:null/,'Plan B replay must use scoped penalties-first/result-final child writes, not an event-root batch update');
 assert.deepEqual(copy,v30,'Copy/paste Rules must exactly match canonical v30');
-assert.equal(v30.stageResetAuthorizations.$eventId.$stage['.write'],v28.stageResetAuthorizations.$eventId.$stage['.write'],'Existing stage-unlock proof flow must remain unchanged');
+const unlock=v30.stageResetAuthorizations.$eventId.$stage['.write'];
+assert.match(unlock,/planCFreeze484/,'Plan C freeze protects unlock proofs');
+assert.match(unlock,/planCPrimary47/,'Plan C primary protects unlock proofs');
+assert.match(unlock,/nonce/,'Unlock proof requires a nonce');
+assert.match(unlock,/ssPinConfig/,'Unlock proof uses configured PIN');
+assert.match(unlock,/marshalSessionId/,'Unlock proof is session-bound');
+assert.match(unlock,/runId/,'Unlock proof is run-bound');
+assert.match(unlock,/issuedAt.*15000/,'Unlock proof expires after 15 seconds');
+assert.match(unlock,/defaultHash/,'Default proof supported only without configured PIN');
 assert.equal(v30.stageResetAuthorizations.$eventId.$stage['.read'],v28.stageResetAuthorizations.$eventId.$stage['.read'],'Existing stage-unlock proof read scope must remain unchanged');
-assert.ok(JSON.stringify(v30.stageResetAuthorizations).includes('8d969eef'),'Existing legacy unlock proof hash must be preserved, not rotated');
 assert.equal(v30.events.$eventId.dnfRosterCount['.write'],v28.events.$eventId.dnfRosterCount['.write'],'Plan A DNF roster writes must remain unchanged');
 assert.ok(v30.events.$eventId.results.$driverId.$stage['.write'].startsWith(v28.events.$eventId.results.$driverId.$stage['.write']),'Plan B retains the existing Plan A active-lock authorization baseline');
 assert.equal(v30.events.$eventId.penalties.$driverId.$stage['.write'],v28.events.$eventId.penalties.$driverId.$stage['.write'],'Plan B penalty authorization must be identical to the existing Plan A active-lock rule');
