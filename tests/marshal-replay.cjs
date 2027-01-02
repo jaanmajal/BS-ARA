@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 require('../mobile/marshal-replay.js');require('../mobile/marshal-reservations.js');
 const {replay,assignment,sameVisit}=BSARA_REPLAY,R=BSARA_MARSHAL_RESERVATIONS;
 async function test(){
- const v={drivers:{d:{}},results:{},penalties:{},raceResetId:'one',drawOrders:[['d']]};
+ const v={drivers:{d:{}},results:{},penalties:{},raceResetId:'one',drawLocks:[true],drawOrders:[['d']]};
  const r={schema:3,eventId:'E',stageIndex:0,driverId:'d',authUid:'M',sessionId:'S',runId:'original',...assignment(v,0),result:{runId:'original',status:'finish',ms:12},penalties:[{count:1}]};
  const writes=[],claims=[];let ack=0,fail=true;
  const c={event:'E',uid:'M',session:'S',ready:()=>true,read:async()=>v,normalize:x=>x??null,equal:require('node:util').isDeepStrictEqual,

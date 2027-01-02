@@ -33,7 +33,7 @@ let driver='d105',agree=true;
 const c=vm.createContext({$,data,bs28Core:core,bs28Plan:()=>plan,bs28IsActive:()=>true,bs28IsFirebaseLive:()=>true,
  bs28LiveLocksReady:true,bs28LivePlanReady:true,bs28LivePlanEvent:eid,bs28LockEventId:eid,bs28ResultsEvent:eid,
  bs28Locks:locks,stage:0,activeEventId:()=>eid,selected:()=>driver,startOutboxEvent:eid,startPendingRows:[],
- bs28Starting:false,bs28Submitting:false,bs28Switching:false,replaying:false,flushing:false,connecting:false,disconnecting:false,
+ pinClaimBusy:false,selectAfterReset:false,resetSeen:{},bs28Requests:{},bs28Starting:false,bs28Submitting:false,bs28Switching:false,replaying:false,flushing:false,connecting:false,disconnecting:false,
  running:null,pendingRun:null,localStageLock:null,tick:null,releasing:false,faultReleaseBusy:false,savingResult:false,
  online:true,connectedToServer:true,navigator:{onLine:true},marshalSessionId:'s',marshalName:'Marshal',marshalLinkMode:true,
  marshalAccessRevoked:false,marshalSessionVerified:true,marshalLinkToken:"demo",startSession:gate,expiredMarshal:()=>false,auth:{currentUser:{uid:'phone'}},

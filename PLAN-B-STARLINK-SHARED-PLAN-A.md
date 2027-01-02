@@ -19,14 +19,16 @@ Enable Plan B while Group Rotation is active and before any SS is assigned. If a
 ## Result synchronisation
 
 - If connectivity drops during an active run, the Marshal can stop and save that result to the existing local outbox.
-- A new run requires a live Firebase connection and the normal Plan A stage-lock/session check. After reconnecting, pending results replay automatically; the Marshal can then continue.
+- Marshal v23.2 can time the remaining drivers on the same verified SS offline. While online, load the official assignment, driver order, session, results and lock status. Keep the page open on that phone. Do not transfer or reset the stage while it has unsynced runs.
+- Press SAVE RESULT for each driver. OFFLINE · READY allows the next driver in this assignment. An outstanding lock is allowed offline only when it matches a previously saved pending run on this device.
+- When Wi-Fi or mobile data returns, keep Marshal open. Sync starts automatically when timing and result review are idle. The phone reuses an exact matching lock or requests a lock for each queued run, verifies the score and penalties and releases its own lock. A reset, handover, different official score or conflicting lock can require review. Export the phone backup before recovery. Confirm zero pending and zero conflicts before moving to another SS.
 - The existing Plan A local result queue is retained. Pending penalties/results are replayed and verified automatically on reconnection.
 - Main only completes/releases a group stage after the official results are present in Firebase and the stage lock/recovery checks pass.
 - A Marshal cannot select a new SS while disconnected because the next assignment must be checked against the shared event state.
 
 ## Resume an assigned stage on Plan B
 
-Use this when an SS already belongs to a group and a new phone needs to continue the same order. Keep Main and the replacement phone online. Update both apps before attempting a handover. The Marshal header should show v23.1 or later.
+Use this when an SS already belongs to a group and a new phone needs to continue the same order. Keep Main and the replacement phone online. Update both apps before attempting a handover. The Marshal header should show v23.2 or later.
 
 1. Confirm the outgoing phone has stopped timing and synced its results. Preserve any pending results before changing phones. Leave the SS assigned.
 2. Open the event link on the replacement phone, save the Marshal name and select the assigned SS in Timer. The original authorised session can resume without another approval.

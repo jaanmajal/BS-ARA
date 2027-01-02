@@ -65,7 +65,7 @@
   const db=await open(),tx=db.transaction(RESULT_STORE,'readwrite'),done=transactionDone(tx),store=tx.objectStore(RESULT_STORE);
   const existing=await requestResult(store.get(id));
   const payload=clone(record.result);
-  const extra={schema:3,...(record.resetId?{resetId:record.resetId}:{}),order:clone(record.order||[]),penalties:clone(record.penalties||[]),authUid:record.authUid,sessionId:record.sessionId,
+  const extra={schema:3,...(record.sharedRequestId?{sharedRequestId:record.sharedRequestId,offlineStart:record.offlineStart||0}:{}),...(record.resetId?{resetId:record.resetId}:{}),order:clone(record.order||[]),penalties:clone(record.penalties||[]),authUid:record.authUid,sessionId:record.sessionId,
    reservationId:record.reservationId||'',groupId:record.groupId||'',drawId:record.drawId||'',epoch:record.epoch||'',
    marshalName:payload.marshalName||'',savedAt:payload.at};
   if(!extra.authUid||!extra.sessionId||payload.runId!==fields.runId||!Array.isArray(extra.penalties)){
@@ -180,5 +180,5 @@
   const row=await requestResult(tx.objectStore(META_STORE).get(String(key)));
   await done;return row?clone(row.value):null;
  }
- root.BSARA_OFFLINE_STORE=Object.freeze({open,putPending,listPending,listAll,markAcknowledged,markConflict,getSummary,saveReservation,getReservation,listReservations,clearReservation,setMeta,getMeta});
+ root.BSARA_OFFLINE_STORE=Object.freeze({sharedVisits:true,open,putPending,listPending,listAll,markAcknowledged,markConflict,getSummary,saveReservation,getReservation,listReservations,clearReservation,setMeta,getMeta});
 })(window);
