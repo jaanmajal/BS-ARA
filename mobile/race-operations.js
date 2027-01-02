@@ -88,7 +88,7 @@ function paint(){
   const mode=b.dataset.mode,active=mode===state.mode,locked=state.mode==='B'&&mode==='A';
   b.disabled=busy||locked||active||!loaded||(mode==='B'&&!paused());
   b.textContent=locked?'Plan A · Locked':active?'Plan '+mode+' · Active':mode==='A'?'Plan A · Online':'Plan B · Starlink';
-  b.title=locked?'Plan B is permanent for this event. Create a new event to use Plan A.':mode==='B'&&!active?'Switching to Plan B is permanent for this event.':'';
+  b.title=locked?'Plan B is permanent for this event. Create a new event to use Plan A.':mode==='B'&&!active?'This change is permanent for this event and cannot be reversed.':'';
   b.setAttribute('aria-pressed',String(active));
  }
  if(phone)controls.hidden=!modeB();
